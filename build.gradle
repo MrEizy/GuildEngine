@@ -27,6 +27,7 @@ sourceSets.main.resources {
 }
 
 repositories {
+    maven { url 'https://jitpack.io/' }
     // Add here additional repositories if required by some of the dependencies below.
 }
 
@@ -125,6 +126,8 @@ dependencies {
     // The group id is ignored when searching -- in this case, it is "blank"
     // implementation "blank:coolmod-${mc_version}:${coolmod_version}"
 
+    implementation 'com.github.OliverHesse:EasyGui:d71b1e115c'
+
     // Example mod dependency using a file as dependency
     // implementation files("libs/coolmod-${mc_version}-${coolmod_version}.jar")
 
@@ -147,6 +150,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            easy_gui_version       : easy_gui_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
