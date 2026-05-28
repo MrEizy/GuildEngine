@@ -1,0 +1,517 @@
+package net.zic.guildengine.organization;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.zic.guildengine.mission.MissionStatus;
+import net.zic.guildengine.mission.OrganizationMission;
+import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.treasury.OrganizationTreasury;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public final class Organization {
+
+    public static final String OWNER_ROLE_ID = "owner";
+    public static final String OFFICER_ROLE_ID = "officer";
+    public static final String MEMBER_ROLE_ID = "member";
+    public static final int CUSTOM_ROLE_PRIORITY = 25;
+
+    private static final Codec<UUID> UUID_CODEC =
+            Codec.STRING.xmap(UUID::fromString, UUID::toString);
+
+    public static final Codec<Organization> CODEC =
+            RecordCodecBuilder.create(instance -> instance.group(
+                    UUID_CODEC.fieldOf("id")
+                            .forGetter(Organization::id),
+
+                    Codec.STRING.fieldOf("name")
+                            .forGetter(Organization::name),
+
+                    UUID_CODEC.fieldOf("owner_id")
+                            .forGetter(Organization::ownerId),
+
+                    OrganizationMember.CODEC.listOf()
+                            .optionalFieldOf("members", List.of())
+                            .forGetter(Organization::membersForSaving),
+
+                    UUID_CODEC.listOf()
+                            .optionalFieldOf("pending_invites", List.of())
+                            .forGetter(Organization::legacyInvitesForSaving),
+
+                    OrganizationInvitation.CODEC.listOf()
+                            .optionalFieldOf("invitations", List.of())
+                            .forGetter(Organization::invitationsForSaving),
+
+                    OrganizationRole.CODEC.listOf()
+                            .optionalFieldOf("roles", List.of())
+                            .forGetter(Organization::rolesForSaving),
+
+                    OrganizationSettings.CODEC
+                            .optionalFieldOf("settings", OrganizationSettings.defaultsForLoad())
+                            .forGetter(Organization::settingsForSaving),
+
+                    OrganizationMission.CODEC.listOf()
+                            .optionalFieldOf("missions", List.of())
+                            .forGetter(Organization::missionsForSaving),
+
+                    OrganizationEmblem.CODEC
+                            .optionalFieldOf("emblem", OrganizationEmblem.defaultEmblem())
+                            .forGetter(Organization::emblemForSaving),
+
+                    OrganizationTreasury.CODEC
+                            .optionalFieldOf("treasury", OrganizationTreasury.empty())
+                            .forGetter(Organization::treasuryForSaving)
+            ).apply(instance, Organization::new));
+
+    private final UUID id;
+    private final UUID ownerId;
+
+    private final Map<UUID, OrganizationMember> members;
+    private final Map<UUID, OrganizationInvitation> invitations;
+    private final Map<String, OrganizationRole> roles;
+    private final Map<UUID, OrganizationMission> missions;
+    private final OrganizationSettings settings;
+
+    private String name;
+    private OrganizationEmblem emblem;
+    private final OrganizationTreasury treasury;
+
+    private Organization(
+            UUID id,
+            String name,
+            UUID ownerId,
+            List<OrganizationMember> savedMembers,
+            List<UUID> legacyPendingInvites,
+            List<OrganizationInvitation> savedInvitations,
+            List<OrganizationRole> savedRoles,
+            OrganizationSettings savedSettings,
+            List<OrganizationMission> savedMissions,
+            OrganizationEmblem savedEmblem,
+            OrganizationTreasury savedTreasury
+    ) {
+        this.id = id;
+        this.name = name;
+        this.ownerId = ownerId;
+
+        this.members = new LinkedHashMap<>();
+        this.invitations = new LinkedHashMap<>();
+        this.roles = new LinkedHashMap<>();
+        this.missions = new LinkedHashMap<>();
+        this.settings = savedSettings.copy();
+        this.emblem = savedEmblem;
+        this.treasury = savedTreasury.copy();
+
+        for (OrganizationRole role : savedRoles) {
+            roles.put(role.id(), role);
+        }
+
+        for (OrganizationMission mission : savedMissions) {
+
+            if (mission.status() != MissionStatus.CANCELLED) {
+                missions.put(mission.id(), mission);
+            }
+        }
+
+        ensureDefaultRoles();
+
+        for (OrganizationMember member : savedMembers) {
+            members.put(member.playerId(), member);
+        }
+
+        OrganizationMember savedOwner = members.get(ownerId);
+        String ownerName = savedOwner == null ? "" : savedOwner.lastKnownName();
+
+        members.put(
+                ownerId,
+                new OrganizationMember(ownerId, ownerName, OWNER_ROLE_ID)
+        );
+
+        for (OrganizationInvitation invitation : savedInvitations) {
+            invitations.put(invitation.playerId(), invitation);
+        }
+
+        for (UUID legacyInvite : legacyPendingInvites) {
+            invitations.putIfAbsent(
+                    legacyInvite,
+                    new OrganizationInvitation(legacyInvite, "")
+            );
+        }
+
+        for (UUID memberId : members.keySet()) {
+            invitations.remove(memberId);
+        }
+    }
+
+    public static Organization create(
+            String name,
+            UUID ownerId,
+            String ownerName,
+            boolean defaultFriendlyFire,
+            int defaultMemberLimit,
+            String defaultLeaderTitle,
+            String motto
+    ) {
+        return new Organization(
+                UUID.randomUUID(),
+                name,
+                ownerId,
+                List.of(new OrganizationMember(ownerId, ownerName, OWNER_ROLE_ID)),
+                List.of(),
+                List.of(),
+                List.of(
+                        OrganizationRole.ownerRole(),
+                        OrganizationRole.officerRole(),
+                        OrganizationRole.memberRole()
+                ),
+                OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, defaultLeaderTitle, motto),
+                List.of(),
+                OrganizationEmblem.defaultEmblem(),
+                OrganizationTreasury.empty()
+        );
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public UUID ownerId() {
+        return ownerId;
+    }
+
+    public boolean isOwner(UUID playerId) {
+        return ownerId.equals(playerId);
+    }
+
+    public Collection<OrganizationMember> members() {
+        return Collections.unmodifiableCollection(members.values());
+    }
+
+    public Collection<OrganizationInvitation> invitations() {
+        return Collections.unmodifiableCollection(invitations.values());
+    }
+
+    public Collection<OrganizationRole> roles() {
+        return Collections.unmodifiableCollection(roles.values());
+    }
+
+    public Collection<OrganizationMission> missions() {
+        return Collections.unmodifiableCollection(missions.values());
+    }
+
+    public OrganizationMission getMission(UUID missionId) {
+        return missions.get(missionId);
+    }
+
+    public void addMission(OrganizationMission mission) {
+        missions.put(mission.id(), mission);
+    }
+
+    public boolean removeMission(UUID missionId) {
+        return missions.remove(missionId) != null;
+    }
+
+    public OrganizationSettings settings() {
+        return settings;
+    }
+
+    public OrganizationEmblem emblem() {
+        return emblem;
+    }
+
+    public OrganizationTreasury treasury() {
+        return treasury;
+    }
+
+    public boolean setEmblem(OrganizationEmblem emblem) {
+        if (this.emblem.equals(emblem)) {
+            return false;
+        }
+
+        this.emblem = emblem;
+        return true;
+    }
+
+    public int memberCount() {
+        return members.size();
+    }
+
+    public boolean containsMember(UUID playerId) {
+        return members.containsKey(playerId);
+    }
+
+    public OrganizationMember getMember(UUID playerId) {
+        return members.get(playerId);
+    }
+
+    public OrganizationRole getRole(String roleId) {
+        return roles.get(roleId);
+    }
+
+    public OrganizationRole getMemberRole(UUID playerId) {
+        OrganizationMember member = members.get(playerId);
+
+        if (member == null) {
+            return null;
+        }
+
+        return roles.getOrDefault(member.roleId(), roles.get(MEMBER_ROLE_ID));
+    }
+
+    public boolean hasPermission(
+            UUID playerId,
+            OrganizationPermission permission
+    ) {
+        if (isOwner(playerId)) {
+            return true;
+        }
+
+        OrganizationRole role = getMemberRole(playerId);
+
+        return role != null && role.hasPermission(permission);
+    }
+
+    public boolean hasPendingInvite(UUID playerId) {
+        return invitations.containsKey(playerId);
+    }
+
+    public Set<UUID> pendingInvites() {
+        return Collections.unmodifiableSet(
+                new LinkedHashSet<>(invitations.keySet())
+        );
+    }
+
+    public boolean addInvitation(UUID playerId) {
+        return addInvitation(playerId, "");
+    }
+
+    public boolean addInvitation(UUID playerId, String playerName) {
+        if (containsMember(playerId) || invitations.containsKey(playerId)) {
+            return false;
+        }
+
+        invitations.put(
+                playerId,
+                new OrganizationInvitation(playerId, playerName)
+        );
+
+        return true;
+    }
+
+    public boolean removeInvitation(UUID playerId) {
+        return invitations.remove(playerId) != null;
+    }
+
+    public boolean addMember(UUID playerId, String playerName) {
+        if (containsMember(playerId)) {
+            return false;
+        }
+
+        members.put(
+                playerId,
+                new OrganizationMember(playerId, playerName, MEMBER_ROLE_ID)
+        );
+
+        invitations.remove(playerId);
+
+        return true;
+    }
+
+    public boolean removeMember(UUID playerId) {
+        if (isOwner(playerId)) {
+            return false;
+        }
+
+        return members.remove(playerId) != null;
+    }
+
+    public boolean setMemberRole(UUID playerId, String roleId) {
+        if (isOwner(playerId) || !members.containsKey(playerId) || !roles.containsKey(roleId)) {
+            return false;
+        }
+
+        OrganizationMember member = members.get(playerId);
+
+        if (member.roleId().equals(roleId)) {
+            return false;
+        }
+
+        members.put(
+                playerId,
+                new OrganizationMember(
+                        member.playerId(),
+                        member.lastKnownName(),
+                        roleId
+                )
+        );
+
+        return true;
+    }
+
+    public boolean setRolePermission(
+            String roleId,
+            OrganizationPermission permission,
+            boolean enabled
+    ) {
+        if (OWNER_ROLE_ID.equals(roleId)) {
+            return false;
+        }
+
+        OrganizationRole role = roles.get(roleId);
+
+        if (role == null) {
+            return false;
+        }
+
+        return role.setPermission(permission, enabled);
+    }
+
+    public boolean isCustomRole(String roleId) {
+        return roleId != null
+                && !OWNER_ROLE_ID.equals(roleId)
+                && !OFFICER_ROLE_ID.equals(roleId)
+                && !MEMBER_ROLE_ID.equals(roleId);
+    }
+
+    public int customRoleCount() {
+        return (int) roles.keySet().stream()
+                .filter(this::isCustomRole)
+                .count();
+    }
+
+    public boolean hasRoleNamed(String displayName) {
+        return roles.values().stream()
+                .anyMatch(role -> role.displayName().equalsIgnoreCase(displayName));
+    }
+
+    public OrganizationRole createCustomRole(String displayName) {
+        String roleId = "custom_" + UUID.randomUUID().toString().replace("-", "");
+        OrganizationRole role = OrganizationRole.create(
+                roleId,
+                displayName,
+                CUSTOM_ROLE_PRIORITY,
+                List.of()
+        );
+
+        roles.put(roleId, role);
+        return role;
+    }
+
+    public boolean renameCustomRole(String roleId, String displayName) {
+        if (!isCustomRole(roleId)) {
+            return false;
+        }
+
+        OrganizationRole role = roles.get(roleId);
+        return role != null && role.rename(displayName);
+    }
+
+
+    public boolean deleteCustomRole(String roleId) {
+        if (!isCustomRole(roleId) || roles.remove(roleId) == null) {
+            return false;
+        }
+
+        for (OrganizationMember member : List.copyOf(members.values())) {
+            if (roleId.equals(member.roleId())) {
+                members.put(
+                        member.playerId(),
+                        new OrganizationMember(
+                                member.playerId(),
+                                member.lastKnownName(),
+                                MEMBER_ROLE_ID
+                        )
+                );
+            }
+        }
+
+        return true;
+    }
+
+    public boolean updateKnownName(UUID playerId, String playerName) {
+        OrganizationMember member = members.get(playerId);
+
+        if (member == null || member.lastKnownName().equals(playerName)) {
+            return false;
+        }
+
+        members.put(
+                playerId,
+                new OrganizationMember(
+                        member.playerId(),
+                        playerName,
+                        member.roleId()
+                )
+        );
+
+        return true;
+    }
+
+    public boolean updateInvitationKnownName(UUID playerId, String playerName) {
+        OrganizationInvitation invitation = invitations.get(playerId);
+
+        if (invitation == null || invitation.lastKnownName().equals(playerName)) {
+            return false;
+        }
+
+        invitations.put(
+                playerId,
+                new OrganizationInvitation(playerId, playerName)
+        );
+
+        return true;
+    }
+
+    public void rename(String newName) {
+        this.name = newName;
+    }
+
+    private void ensureDefaultRoles() {
+
+        roles.put(OWNER_ROLE_ID, OrganizationRole.ownerRole());
+        roles.putIfAbsent(OFFICER_ROLE_ID, OrganizationRole.officerRole());
+        roles.putIfAbsent(MEMBER_ROLE_ID, OrganizationRole.memberRole());
+    }
+
+    private List<OrganizationMember> membersForSaving() {
+        return List.copyOf(members.values());
+    }
+
+    private List<UUID> legacyInvitesForSaving() {
+        return List.of();
+    }
+
+    private List<OrganizationInvitation> invitationsForSaving() {
+        return List.copyOf(invitations.values());
+    }
+
+    private List<OrganizationRole> rolesForSaving() {
+        return List.copyOf(roles.values());
+    }
+
+    private List<OrganizationMission> missionsForSaving() {
+        return List.copyOf(missions.values());
+    }
+
+    private OrganizationSettings settingsForSaving() {
+        return settings;
+    }
+
+    private OrganizationEmblem emblemForSaving() {
+        return emblem;
+    }
+
+    private OrganizationTreasury treasuryForSaving() {
+        return treasury;
+    }
+}

@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "pole": "minecraft:block/dark_oak_planks",
+    "cloth": "minecraft:block/black_wool",
+    "particle": "minecraft:block/black_wool"
+  },
+  "elements": [
+    {
+      "from": [13, 0, 7],
+      "to": [15, 16, 9],
+      "faces": {
+        "north": { "texture": "#pole" },
+        "east": { "texture": "#pole" },
+        "south": { "texture": "#pole" },
+        "west": { "texture": "#pole" },
+        "up": { "texture": "#pole" },
+        "down": { "texture": "#pole" }
+      }
+    },
+    {
+      "from": [2.25, 4.45, 7.45],
+      "to": [13, 14.7, 8.55],
+      "faces": {
+        "north": { "texture": "#cloth" },
+        "east": { "texture": "#cloth" },
+        "south": { "texture": "#cloth" },
+        "west": { "texture": "#cloth" },
+        "up": { "texture": "#cloth" },
+        "down": { "texture": "#cloth" }
+      }
+    }
+  ]
+}

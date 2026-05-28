@@ -1,0 +1,300 @@
+package net.zic.guildengine.client.ui.container;
+
+import net.lucent.easygui.gui.RenderableElement;
+import net.lucent.easygui.gui.UIFrame;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.minecraft.network.chat.Component;
+import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.element.UiButton;
+import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.network.payload.DashboardActionPayload;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationPermission;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+public final class RolesPanel extends UiSurface {
+
+    private final UIFrame frame;
+    private final OrganizationDashboardPayload payload;
+    private final Consumer<OrganizationDashboardPayload.RoleView> renameRoleAction;
+    private final Consumer<String> selectedRoleChanged;
+
+    private final RenderableElement editorHost;
+    private final ScrollableRoleList roleList;
+
+    private String selectedRoleId;
+
+    public RolesPanel(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            Runnable createRoleAction,
+            Consumer<OrganizationDashboardPayload.RoleView> renameRoleAction,
+            String initialRoleId,
+            Consumer<String> selectedRoleChanged
+    ) {
+        super(
+                frame,
+                8,
+                84,
+                GuildEngineTheme.DASHBOARD_WIDTH - 16,
+                258,
+                GuildEngineTheme.PANEL,
+                GuildEngineTheme.BORDER
+        );
+
+        this.frame = frame;
+        this.payload = payload;
+        this.renameRoleAction = renameRoleAction;
+        this.selectedRoleChanged = selectedRoleChanged;
+
+        addChild(new UiText(
+                frame,
+                18,
+                16,
+                300,
+                18,
+                Component.translatable("gui.guildengine.roles.title"),
+                GuildEngineTheme.GOLD,
+                1.4f
+        ));
+
+        if (!payload.hasOrganization()) {
+            addChild(new UiText(
+                    frame,
+                    18,
+                    50,
+                    420,
+                    14,
+                    Component.translatable("gui.guildengine.roles.no_organization", payload.singularName()),
+                    GuildEngineTheme.TEXT_MUTED,
+                    0.9f
+            ));
+
+            roleList = null;
+            editorHost = null;
+            return;
+        }
+
+        addChild(new UiText(
+                frame,
+                18,
+                39,
+                520,
+                12,
+                Component.translatable(payload.viewerIsOwner()
+                        ? "gui.guildengine.roles.description.owner"
+                        : "gui.guildengine.roles.description.member", payload.singularName()),
+                GuildEngineTheme.TEXT_MUTED,
+                0.84f
+        ));
+
+        List<OrganizationDashboardPayload.RoleView> roles = payload.roles();
+
+        selectedRoleId = chooseInitialRole(roles, initialRoleId, payload.viewerIsOwner());
+
+        roleList = new ScrollableRoleList(
+                frame,
+                18,
+                60,
+                167,
+                187,
+                roles,
+                selectedRoleId,
+                payload.viewerIsOwner(),
+                createRoleAction,
+                this::selectRole
+        );
+
+        editorHost = new RenderableElement(frame, 0, 0);
+
+        addChild(roleList);
+        addChild(editorHost);
+
+        selectRole(selectedRoleId);
+    }
+
+    private void selectRole(String roleId) {
+        OrganizationDashboardPayload.RoleView role = findRole(roleId);
+
+        if (role == null) {
+            return;
+        }
+
+        selectedRoleId = role.roleId();
+
+        if (roleList != null) {
+            roleList.setSelectedRole(selectedRoleId);
+        }
+
+        if (editorHost != null) {
+            editorHost.removeChildren();
+            editorHost.addChild(createRoleEditor(role));
+        }
+
+        selectedRoleChanged.accept(selectedRoleId);
+    }
+
+    private RenderableElement createRoleEditor(
+            OrganizationDashboardPayload.RoleView role
+    ) {
+        UiSurface editor = new UiSurface(
+                frame,
+                195,
+                60,
+                421,
+                187,
+                GuildEngineTheme.PANEL_RAISED,
+                GuildEngineTheme.BORDER
+        );
+
+        boolean custom = isCustomRole(role.roleId());
+        boolean editable = payload.viewerIsOwner()
+                && !Organization.OWNER_ROLE_ID.equals(role.roleId());
+
+        editor.addChild(new UiText(
+                frame,
+                12,
+                10,
+                180,
+                13,
+                role.displayComponent(),
+                GuildEngineTheme.GOLD_MUTED,
+                1.0f
+        ));
+
+        editor.addChild(new UiText(
+                frame,
+                12,
+                28,
+                205,
+                11,
+                roleTypeText(role),
+                GuildEngineTheme.TEXT_MUTED,
+                0.73f
+        ));
+
+        if (custom && payload.viewerIsOwner()) {
+            editor.addChild(new UiButton(
+                    frame,
+                    253,
+                    8,
+                    72,
+                    21,
+                    Component.translatable("gui.guildengine.rename"),
+                    () -> renameRoleAction.accept(role)
+            ));
+
+            UiButton delete = new UiButton(
+                    frame,
+                    333,
+                    8,
+                    74,
+                    21,
+                    Component.translatable("gui.guildengine.roles.delete"),
+                    () -> ClientPacketDistributor.sendToServer(
+                            DashboardActionPayload.deleteRole(role.roleId())
+                    )
+            );
+
+            delete.setDanger(true);
+            editor.addChild(delete);
+        }
+
+        OrganizationPermission[] permissions = OrganizationPermission.values();
+
+        for (int index = 0; index < permissions.length; index++) {
+            OrganizationPermission permission = permissions[index];
+            int column = index / 4;
+            int row = index % 4;
+            int x = 12 + column * 134;
+            int y = 57 + row * 29;
+            boolean enabled = role.hasPermission(permission);
+
+            editor.addChild(new UiText(
+                    frame,
+                    x,
+                    y + 7,
+                    86,
+                    11,
+                    Component.translatable(permission.translationKey()),
+                    GuildEngineTheme.TEXT_MUTED,
+                    0.57f
+            ));
+
+            UiButton toggle = new UiButton(
+                    frame,
+                    x + 88,
+                    y + 2,
+                    39,
+                    19,
+                    Component.translatable(enabled ? "gui.guildengine.state.on" : "gui.guildengine.state.off"),
+                    editable
+                            ? () -> ClientPacketDistributor.sendToServer(
+                                    DashboardActionPayload.setRolePermission(
+                                            role.roleId(),
+                                            permission.id(),
+                                            !enabled
+                                    )
+                            )
+                            : null
+            );
+
+            toggle.setDisabled(!editable);
+            editor.addChild(toggle);
+        }
+
+        return editor;
+    }
+
+    private OrganizationDashboardPayload.RoleView findRole(String roleId) {
+        return payload.roles().stream()
+                .filter(role -> role.roleId().equals(roleId))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static String chooseInitialRole(
+            List<OrganizationDashboardPayload.RoleView> roles,
+            String requestedRoleId,
+            boolean owner
+    ) {
+        if (requestedRoleId != null && !requestedRoleId.isBlank()
+                && roles.stream().anyMatch(role -> role.roleId().equals(requestedRoleId))) {
+            return requestedRoleId;
+        }
+
+        if (owner) {
+            return roles.stream()
+                    .filter(role -> Organization.OFFICER_ROLE_ID.equals(role.roleId()))
+                    .map(OrganizationDashboardPayload.RoleView::roleId)
+                    .findFirst()
+                    .orElse(roles.isEmpty() ? "" : roles.get(0).roleId());
+        }
+
+        return roles.isEmpty() ? "" : roles.get(0).roleId();
+    }
+
+    private static Component roleTypeText(OrganizationDashboardPayload.RoleView role) {
+        if (Organization.OWNER_ROLE_ID.equals(role.roleId())) {
+            return Component.translatable("gui.guildengine.roles.type.owner");
+        }
+
+        if (Organization.OFFICER_ROLE_ID.equals(role.roleId())) {
+            return Component.translatable("gui.guildengine.roles.type.officer");
+        }
+
+        if (Organization.MEMBER_ROLE_ID.equals(role.roleId())) {
+            return Component.translatable("gui.guildengine.roles.type.member");
+        }
+
+        return Component.translatable("gui.guildengine.roles.type.custom");
+    }
+
+    private static boolean isCustomRole(String roleId) {
+        return roleId != null && roleId.startsWith("custom_");
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "guildengine:block/organization_flag"
+    }
+  }
+}

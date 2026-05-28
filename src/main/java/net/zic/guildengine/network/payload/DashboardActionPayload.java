@@ -1,0 +1,223 @@
+package net.zic.guildengine.network.payload;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.zic.guildengine.GuildEngine;
+
+public record DashboardActionPayload(
+        String action,
+        String targetId,
+        String value,
+        boolean enabled
+) implements CustomPacketPayload {
+
+    public static final String ACCEPT_INVITATION = "accept_invitation";
+    public static final String DECLINE_INVITATION = "decline_invitation";
+    public static final String JOIN_OPEN_ORGANIZATION = "join_open_organization";
+    public static final String INVITE_PLAYER = "invite_player";
+    public static final String CANCEL_INVITATION = "cancel_invitation";
+    public static final String KICK_MEMBER = "kick_member";
+    public static final String SET_MEMBER_ROLE = "set_member_role";
+    public static final String SET_ROLE_PERMISSION = "set_role_permission";
+    public static final String SET_FRIENDLY_FIRE = "set_friendly_fire";
+    public static final String SET_RECRUITMENT_MODE = "set_recruitment_mode";
+    public static final String SET_MEMBER_LIMIT = "set_member_limit";
+    public static final String LEAVE_ORGANIZATION = "leave_organization";
+    public static final String DISBAND_ORGANIZATION = "disband_organization";
+    public static final String CREATE_ORGANIZATION = "create_organization";
+    public static final String RENAME_ORGANIZATION = "rename_organization";
+    public static final String SET_LEADER_TITLE = "set_leader_title";
+    public static final String SET_MOTTO = "set_motto";
+    public static final String SEND_CHAT_MESSAGE = "send_chat_message";
+    public static final String CREATE_ROLE = "create_role";
+    public static final String RENAME_ROLE = "rename_role";
+    public static final String DELETE_ROLE = "delete_role";
+    public static final String PROPOSE_ALLIANCE = "propose_alliance";
+    public static final String ACCEPT_ALLIANCE_REQUEST = "accept_alliance_request";
+    public static final String DECLINE_ALLIANCE_REQUEST = "decline_alliance_request";
+    public static final String CANCEL_ALLIANCE_REQUEST = "cancel_alliance_request";
+    public static final String END_ALLIANCE = "end_alliance";
+    public static final String UPGRADE_TERRITORY_ANCHOR = "upgrade_territory_anchor";
+    public static final String RENAME_TERRITORY_ANCHOR = "rename_territory_anchor";
+    public static final String SET_EMBLEM = "set_emblem";
+    public static final String DEPOSIT_TREASURY_STACK = "deposit_treasury_stack";
+    public static final String WITHDRAW_TREASURY_STACK = "withdraw_treasury_stack";
+
+    public static final Type<DashboardActionPayload> TYPE =
+            new Type<>(Identifier.fromNamespaceAndPath(
+                    GuildEngine.MODID,
+                    "dashboard_action"
+            ));
+
+    public static final StreamCodec<ByteBuf, DashboardActionPayload> STREAM_CODEC =
+            StreamCodec.composite(
+                    ByteBufCodecs.STRING_UTF8,
+                    DashboardActionPayload::action,
+
+                    ByteBufCodecs.STRING_UTF8,
+                    DashboardActionPayload::targetId,
+
+                    ByteBufCodecs.STRING_UTF8,
+                    DashboardActionPayload::value,
+
+                    ByteBufCodecs.BOOL,
+                    DashboardActionPayload::enabled,
+
+                    DashboardActionPayload::new
+            );
+
+    public static DashboardActionPayload acceptInvitation(String organizationId) {
+        return new DashboardActionPayload(ACCEPT_INVITATION, organizationId, "", false);
+    }
+
+    public static DashboardActionPayload declineInvitation(String organizationId) {
+        return new DashboardActionPayload(DECLINE_INVITATION, organizationId, "", false);
+    }
+
+    public static DashboardActionPayload joinOpenOrganization(String organizationId) {
+        return new DashboardActionPayload(JOIN_OPEN_ORGANIZATION, organizationId, "", false);
+    }
+
+    public static DashboardActionPayload invitePlayer(String playerId) {
+        return new DashboardActionPayload(INVITE_PLAYER, playerId, "", false);
+    }
+
+    public static DashboardActionPayload cancelInvitation(String playerId) {
+        return new DashboardActionPayload(CANCEL_INVITATION, playerId, "", false);
+    }
+
+    public static DashboardActionPayload kickMember(String playerId) {
+        return new DashboardActionPayload(KICK_MEMBER, playerId, "", false);
+    }
+
+    public static DashboardActionPayload setMemberRole(String playerId, String roleId) {
+        return new DashboardActionPayload(SET_MEMBER_ROLE, playerId, roleId, false);
+    }
+
+    public static DashboardActionPayload setRolePermission(
+            String roleId,
+            String permissionId,
+            boolean enabled
+    ) {
+        return new DashboardActionPayload(SET_ROLE_PERMISSION, roleId, permissionId, enabled);
+    }
+
+    public static DashboardActionPayload setFriendlyFire(boolean enabled) {
+        return new DashboardActionPayload(SET_FRIENDLY_FIRE, "", "", enabled);
+    }
+
+    public static DashboardActionPayload setRecruitmentMode(String modeId) {
+        return new DashboardActionPayload(SET_RECRUITMENT_MODE, "", modeId, false);
+    }
+
+    public static DashboardActionPayload setMemberLimit(int memberLimit) {
+        return new DashboardActionPayload(
+                SET_MEMBER_LIMIT,
+                "",
+                Integer.toString(memberLimit),
+                false
+        );
+    }
+
+    public static DashboardActionPayload leaveOrganization() {
+        return new DashboardActionPayload(LEAVE_ORGANIZATION, "", "", false);
+    }
+
+    public static DashboardActionPayload disbandOrganization() {
+        return new DashboardActionPayload(DISBAND_ORGANIZATION, "", "", false);
+    }
+
+    public static DashboardActionPayload createOrganization(String name, String motto) {
+        return new DashboardActionPayload(CREATE_ORGANIZATION, motto, name, false);
+    }
+
+    public static DashboardActionPayload createOrganization(String name) {
+        return createOrganization(name, "");
+    }
+
+    public static DashboardActionPayload renameOrganization(String name) {
+        return new DashboardActionPayload(RENAME_ORGANIZATION, "", name, false);
+    }
+
+    public static DashboardActionPayload setLeaderTitle(String title) {
+        return new DashboardActionPayload(SET_LEADER_TITLE, "", title, false);
+    }
+
+    public static DashboardActionPayload setMotto(String motto) {
+        return new DashboardActionPayload(SET_MOTTO, "", motto, false);
+    }
+
+    public static DashboardActionPayload sendChatMessage(String message) {
+        return new DashboardActionPayload(SEND_CHAT_MESSAGE, "", message, false);
+    }
+
+    public static DashboardActionPayload createRole(String displayName) {
+        return new DashboardActionPayload(CREATE_ROLE, "", displayName, false);
+    }
+
+    public static DashboardActionPayload renameRole(String roleId, String displayName) {
+        return new DashboardActionPayload(RENAME_ROLE, roleId, displayName, false);
+    }
+
+    public static DashboardActionPayload deleteRole(String roleId) {
+        return new DashboardActionPayload(DELETE_ROLE, roleId, "", false);
+    }
+
+    public static DashboardActionPayload proposeAlliance(String organizationId) {
+        return new DashboardActionPayload(PROPOSE_ALLIANCE, organizationId, "", false);
+    }
+
+    public static DashboardActionPayload acceptAllianceRequest(String requestId) {
+        return new DashboardActionPayload(ACCEPT_ALLIANCE_REQUEST, requestId, "", false);
+    }
+
+    public static DashboardActionPayload declineAllianceRequest(String requestId) {
+        return new DashboardActionPayload(DECLINE_ALLIANCE_REQUEST, requestId, "", false);
+    }
+
+    public static DashboardActionPayload cancelAllianceRequest(String requestId) {
+        return new DashboardActionPayload(CANCEL_ALLIANCE_REQUEST, requestId, "", false);
+    }
+
+    public static DashboardActionPayload endAlliance(String allianceId) {
+        return new DashboardActionPayload(END_ALLIANCE, allianceId, "", false);
+    }
+
+    public static DashboardActionPayload upgradeTerritoryAnchor(String anchorId) {
+        return new DashboardActionPayload(UPGRADE_TERRITORY_ANCHOR, anchorId, "", false);
+    }
+
+    public static DashboardActionPayload renameTerritoryAnchor(String anchorId, String displayName) {
+        return new DashboardActionPayload(RENAME_TERRITORY_ANCHOR, anchorId, displayName, false);
+    }
+
+    public static DashboardActionPayload setEmblem(String encodedEmblem) {
+        return new DashboardActionPayload(SET_EMBLEM, "", encodedEmblem, false);
+    }
+
+    public static DashboardActionPayload depositTreasuryStack(int inventorySlot) {
+        return new DashboardActionPayload(
+                DEPOSIT_TREASURY_STACK,
+                Integer.toString(inventorySlot),
+                "",
+                false
+        );
+    }
+
+    public static DashboardActionPayload withdrawTreasuryStack(int treasurySlot) {
+        return new DashboardActionPayload(
+                WITHDRAW_TREASURY_STACK,
+                Integer.toString(treasurySlot),
+                "",
+                false
+        );
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

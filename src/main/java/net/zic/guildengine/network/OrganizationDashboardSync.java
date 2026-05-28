@@ -1,0 +1,76 @@
+package net.zic.guildengine.network;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationMember;
+
+import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
+
+
+public final class OrganizationDashboardSync {
+
+    private OrganizationDashboardSync() {
+    }
+
+    public static void openFor(ServerPlayer player) {
+        openFor(player, "dashboard");
+    }
+
+    public static void openFor(ServerPlayer player, String initialPanelId) {
+        PacketDistributor.sendToPlayer(
+                player,
+                OrganizationDashboardPayload.openFor(player, initialPanelId)
+        );
+    }
+
+    public static void silentlyRefresh(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(
+                player,
+                OrganizationDashboardPayload.syncFor(player)
+        );
+    }
+
+    public static void silentlyRefreshTerritoryMap(
+            ServerPlayer player,
+            int centerChunkX,
+            int centerChunkZ,
+            int radius
+    ) {
+        PacketDistributor.sendToPlayer(
+                player,
+                OrganizationDashboardPayload.syncForTerritoryMap(
+                        player,
+                        centerChunkX,
+                        centerChunkZ,
+                        radius
+                )
+        );
+    }
+
+    public static void silentlyRefreshOnlinePlayers(
+            MinecraftServer server,
+            Collection<UUID> playerIds
+    ) {
+        for (UUID playerId : playerIds) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+
+            if (player != null) {
+                silentlyRefresh(player);
+            }
+        }
+    }
+
+    public static void addOrganizationMembers(
+            Set<UUID> targets,
+            Organization organization
+    ) {
+        for (OrganizationMember member : organization.members()) {
+            targets.add(member.playerId());
+        }
+    }
+}

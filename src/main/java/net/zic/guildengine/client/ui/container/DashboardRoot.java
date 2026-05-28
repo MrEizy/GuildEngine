@@ -1,0 +1,464 @@
+package net.zic.guildengine.client.ui.container;
+
+import net.lucent.easygui.gui.RenderableElement;
+import net.lucent.easygui.gui.UIFrame;
+import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.zic.guildengine.client.ui.AllianceSection;
+import net.zic.guildengine.client.ui.ConfirmationAction;
+import net.zic.guildengine.client.ui.DashboardInputHandler;
+import net.zic.guildengine.client.ui.DashboardTab;
+import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.TerritoryMapViewState;
+import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
+
+public final class DashboardRoot extends UiSurface {
+
+    private final UIFrame frame;
+    private final OrganizationDashboardPayload payload;
+
+    private final DashboardNavigationBar navigation;
+    private final RenderableElement contentHost;
+
+    private DashboardTab activeTab;
+    private RenderableElement activePanel;
+    private boolean confirmationVisible;
+
+    private String editingRoleId = "";
+    private String editingRoleName = "";
+    private String selectedRoleId = "";
+    private String selectedMissionId = "";
+    private String selectedTerritoryAnchorId = "";
+    private String editingTerritoryAnchorId = "";
+    private String editingTerritoryAnchorName = "";
+    private AllianceSection selectedAllianceSection = AllianceSection.ALLIES;
+    private TerritoryMapViewState territoryMapViewState;
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload
+    ) {
+        this(frame, payload, DashboardTab.DASHBOARD);
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab
+    ) {
+        this(frame, payload, initialTab, "", "");
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab,
+            String initialRoleId
+    ) {
+        this(frame, payload, initialTab, initialRoleId, "");
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab,
+            String initialRoleId,
+            String initialMissionId
+    ) {
+        this(frame, payload, initialTab, initialRoleId, initialMissionId, AllianceSection.ALLIES);
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab,
+            String initialRoleId,
+            String initialMissionId,
+            AllianceSection initialAllianceSection
+    ) {
+        this(frame, payload, initialTab, initialRoleId, initialMissionId, initialAllianceSection, "");
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab,
+            String initialRoleId,
+            String initialMissionId,
+            AllianceSection initialAllianceSection,
+            String initialTerritoryAnchorId
+    ) {
+        this(
+                frame,
+                payload,
+                initialTab,
+                initialRoleId,
+                initialMissionId,
+                initialAllianceSection,
+                initialTerritoryAnchorId,
+                null
+        );
+    }
+
+    public DashboardRoot(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            DashboardTab initialTab,
+            String initialRoleId,
+            String initialMissionId,
+            AllianceSection initialAllianceSection,
+            String initialTerritoryAnchorId,
+            TerritoryMapViewState initialTerritoryMapViewState
+    ) {
+        super(
+                frame,
+                0,
+                0,
+                GuildEngineTheme.DASHBOARD_WIDTH,
+                GuildEngineTheme.DASHBOARD_HEIGHT,
+                GuildEngineTheme.ROOT,
+                GuildEngineTheme.BORDER_BRIGHT
+        );
+
+        this.frame = frame;
+        this.payload = payload;
+        this.selectedRoleId = initialRoleId == null ? "" : initialRoleId;
+        this.selectedMissionId = initialMissionId == null ? "" : initialMissionId;
+        this.selectedAllianceSection = initialAllianceSection == null
+                ? AllianceSection.ALLIES
+                : initialAllianceSection;
+        this.selectedTerritoryAnchorId = initialTerritoryAnchorId == null
+                ? ""
+                : initialTerritoryAnchorId;
+        this.territoryMapViewState = initialTerritoryMapViewState == null
+                ? TerritoryMapViewState.fromPayload(payload, true)
+                : new TerritoryMapViewState(
+                        payload.territoryMapCenterChunkX(),
+                        payload.territoryMapCenterChunkZ(),
+                        payload.territoryMapRadius(),
+                        initialTerritoryMapViewState.followingPlayer()
+                );
+
+        getPositioning().setXPositioningRule(PositioningRules.CENTER);
+        getPositioning().setYPositioningRule(PositioningRules.CENTER);
+        getPositioning().setX(-GuildEngineTheme.DASHBOARD_WIDTH / 2);
+        getPositioning().setY(-GuildEngineTheme.DASHBOARD_HEIGHT / 2);
+
+        addChild(new DashboardHeader(frame, payload));
+
+        navigation = new DashboardNavigationBar(frame, payload, this::openTab);
+        addChild(navigation);
+
+        contentHost = new RenderableElement(frame, 0, 0);
+        addChild(contentHost);
+
+        openTab(safeInitialTab(initialTab));
+    }
+
+    public DashboardTab getActiveTab() {
+        return activeTab;
+    }
+
+    public String getSelectedRoleId() {
+        return selectedRoleId;
+    }
+
+    public String getSelectedMissionId() {
+        return selectedMissionId;
+    }
+
+    public AllianceSection getSelectedAllianceSection() {
+        return selectedAllianceSection;
+    }
+
+    public String getSelectedTerritoryAnchorId() {
+        return selectedTerritoryAnchorId;
+    }
+
+    public TerritoryMapViewState getTerritoryMapViewState() {
+        return territoryMapViewState;
+    }
+
+    public void requestTerritoryMapView(TerritoryMapViewState requestedState) {
+        territoryMapViewState = requestedState;
+        ClientPacketDistributor.sendToServer(
+                new TerritoryMapRequestPayload(
+                        requestedState.centerChunkX(),
+                        requestedState.centerChunkZ(),
+                        requestedState.radius()
+                )
+        );
+    }
+
+    public void refreshTerritoryMapForPlayerChunk(int chunkX, int chunkZ) {
+        if (territoryMapViewState.followingPlayer()) {
+            requestTerritoryMapView(territoryMapViewState.centredOnPlayer(chunkX, chunkZ));
+            return;
+        }
+
+        requestTerritoryMapView(territoryMapViewState);
+    }
+
+
+    public DashboardTab getRefreshTab(OrganizationDashboardPayload updatedPayload) {
+        if (activeTab == DashboardTab.CREATE && updatedPayload.hasOrganization()) {
+            return DashboardTab.DASHBOARD;
+        }
+
+        if (activeTab == DashboardTab.RENAME
+                || activeTab == DashboardTab.RENAME_LEADER_TITLE
+                || activeTab == DashboardTab.EDIT_MOTTO) {
+            return DashboardTab.SETTINGS;
+        }
+
+        if (activeTab == DashboardTab.CREATE_ROLE || activeTab == DashboardTab.RENAME_ROLE) {
+            return DashboardTab.ROLES;
+        }
+
+        if (activeTab == DashboardTab.CREATE_MISSION) {
+            return DashboardTab.MISSIONS;
+        }
+
+        if (activeTab == DashboardTab.RENAME_TERRITORY_ANCHOR) {
+            return DashboardTab.TERRITORY;
+        }
+
+        return safeInitialTab(activeTab);
+    }
+
+    public boolean charTyped(CharacterEvent event) {
+        return activePanel instanceof DashboardInputHandler inputHandler
+                && inputHandler.charTyped(event);
+    }
+
+    public boolean keyPressed(KeyEvent event) {
+        return activePanel instanceof DashboardInputHandler inputHandler
+                && inputHandler.keyPressed(event);
+    }
+
+    public void openTab(DashboardTab tab) {
+        tab = safeInitialTab(tab);
+
+        if (tab == activeTab && !confirmationVisible) {
+            navigation.select(tab);
+            return;
+        }
+
+        activePanel = createPanel(tab);
+        contentHost.removeChildren();
+        contentHost.addChild(activePanel);
+
+        confirmationVisible = false;
+        activeTab = tab;
+        navigation.select(tab);
+    }
+
+    private void openConfirmation(ConfirmationAction action) {
+        activePanel = new ConfirmationPanel(
+                frame,
+                payload,
+                action,
+                () -> openTab(DashboardTab.SETTINGS)
+        );
+
+        contentHost.removeChildren();
+        contentHost.addChild(activePanel);
+
+        confirmationVisible = true;
+        activeTab = DashboardTab.SETTINGS;
+        navigation.select(DashboardTab.SETTINGS);
+    }
+
+    private RenderableElement createPanel(DashboardTab tab) {
+        return switch (tab) {
+            case DASHBOARD -> new DashboardHomePanel(frame, payload, this::openTab);
+            case MEMBERS -> new MembersPanel(frame, payload);
+            case RECRUIT -> new RecruitPanel(frame, payload);
+            case INVITATIONS -> new InvitationsPanel(frame, payload);
+            case ROLES -> new RolesPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.CREATE_ROLE),
+                    this::openRenameRole,
+                    selectedRoleId,
+                    this::rememberSelectedRole
+            );
+            case SETTINGS -> new SettingsPanel(
+                    frame,
+                    payload,
+                    this::openConfirmation,
+                    this::openTab
+            );
+            case APPEARANCE -> new AppearancePanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.SETTINGS)
+            );
+            case CHAT -> new ChatPanel(frame, payload);
+            case TREASURY -> new TreasuryPanel(frame, payload);
+            case MISSIONS -> new MissionsPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.CREATE_MISSION),
+                    selectedMissionId,
+                    this::rememberSelectedMission
+            );
+            case CREATE_MISSION -> new CreateMissionPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.MISSIONS)
+            );
+            case ALLIANCES -> new AlliancesPanel(
+                    frame,
+                    payload,
+                    selectedAllianceSection,
+                    this::rememberAllianceSection
+            );
+            case TERRITORY -> new TerritoryPanel(
+                    frame,
+                    payload,
+                    selectedTerritoryAnchorId,
+                    territoryMapViewState,
+                    this::rememberSelectedTerritoryAnchor,
+                    this::requestTerritoryMapView,
+                    this::openRenameTerritoryAnchor
+            );
+            case EMBLEM -> new EmblemBuilderPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.DASHBOARD)
+            );
+            case CREATE -> new CreateOrganizationPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.DASHBOARD)
+            );
+            case RENAME -> new RenameOrganizationPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.SETTINGS)
+            );
+            case RENAME_LEADER_TITLE -> new RenameLeaderTitlePanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.SETTINGS)
+            );
+            case EDIT_MOTTO -> new EditMottoPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.SETTINGS)
+            );
+            case CREATE_ROLE -> new CreateRolePanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.ROLES)
+            );
+            case RENAME_ROLE -> new RenameRolePanel(
+                    frame,
+                    payload,
+                    editingRoleId,
+                    editingRoleName,
+                    () -> openTab(DashboardTab.ROLES)
+            );
+            case RENAME_TERRITORY_ANCHOR -> new RenameTerritoryAnchorPanel(
+                    frame,
+                    payload,
+                    editingTerritoryAnchorId,
+                    editingTerritoryAnchorName,
+                    () -> openTab(DashboardTab.TERRITORY)
+            );
+        };
+    }
+
+    private void rememberSelectedRole(String roleId) {
+        selectedRoleId = roleId == null ? "" : roleId;
+    }
+
+    private void rememberSelectedMission(String missionId) {
+        selectedMissionId = missionId == null ? "" : missionId;
+    }
+
+    private void rememberAllianceSection(AllianceSection section) {
+        selectedAllianceSection = section == null ? AllianceSection.ALLIES : section;
+    }
+
+    private void rememberSelectedTerritoryAnchor(String anchorId) {
+        selectedTerritoryAnchorId = anchorId == null ? "" : anchorId;
+    }
+
+    private void openRenameRole(OrganizationDashboardPayload.RoleView role) {
+        editingRoleId = role.roleId();
+        editingRoleName = role.displayName();
+        selectedRoleId = role.roleId();
+        openTab(DashboardTab.RENAME_ROLE);
+    }
+
+    private void openRenameTerritoryAnchor(OrganizationDashboardPayload.TerritoryAnchorView anchor) {
+        editingTerritoryAnchorId = anchor.anchorId();
+        editingTerritoryAnchorName = anchor.displayName();
+        selectedTerritoryAnchorId = anchor.anchorId();
+        openTab(DashboardTab.RENAME_TERRITORY_ANCHOR);
+    }
+
+    private DashboardTab safeInitialTab(DashboardTab tab) {
+        if (tab == DashboardTab.CREATE) {
+            return payload.hasOrganization() ? DashboardTab.DASHBOARD : tab;
+        }
+
+        if (!payload.hasOrganization()) {
+            return switch (tab) {
+                case DASHBOARD, RECRUIT, INVITATIONS, SETTINGS, APPEARANCE -> tab;
+                case TERRITORY -> payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY)
+                        ? tab
+                        : DashboardTab.DASHBOARD;
+                default -> DashboardTab.DASHBOARD;
+            };
+        }
+
+        if (tab == DashboardTab.RENAME_LEADER_TITLE && !payload.viewerIsOwner()) {
+            return DashboardTab.SETTINGS;
+        }
+
+        if ((tab == DashboardTab.RENAME || tab == DashboardTab.EDIT_MOTTO)
+                && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.CHANGE_SETTINGS)) {
+            return DashboardTab.SETTINGS;
+        }
+
+        if ((tab == DashboardTab.CREATE_ROLE || tab == DashboardTab.RENAME_ROLE)
+                && !payload.viewerIsOwner()) {
+            return DashboardTab.ROLES;
+        }
+
+        if (tab == DashboardTab.CREATE_MISSION
+                && (!payload.featureEnabled(OrganizationDashboardPayload.FEATURE_MISSIONS)
+                || !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.ASSIGN_MISSIONS))) {
+            return DashboardTab.DASHBOARD;
+        }
+
+        if (tab == DashboardTab.RENAME_TERRITORY_ANCHOR
+                && (!payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY)
+                || !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.CLAIM_TERRITORY))) {
+            return DashboardTab.DASHBOARD;
+        }
+
+        if (tab == DashboardTab.EMBLEM
+                && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS)) {
+            return DashboardTab.DASHBOARD;
+        }
+
+        if ((tab == DashboardTab.CHAT && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_CHAT))
+                || (tab == DashboardTab.TREASURY && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TREASURY))
+                || (tab == DashboardTab.MISSIONS && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_MISSIONS))
+                || (tab == DashboardTab.ALLIANCES && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_ALLIANCES))
+                || (tab == DashboardTab.TERRITORY && !payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY))) {
+            return DashboardTab.DASHBOARD;
+        }
+
+        return tab;
+    }
+
+}

@@ -1,0 +1,154 @@
+package net.zic.guildengine.treasury;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+
+public final class OrganizationTreasury {
+
+    public static final Codec<OrganizationTreasury> CODEC =
+            RecordCodecBuilder.create(instance -> instance.group(
+                    TreasurySlot.CODEC.listOf()
+                            .optionalFieldOf("slots", List.of())
+                            .forGetter(OrganizationTreasury::slotsForSaving)
+            ).apply(instance, OrganizationTreasury::new));
+
+    private final Map<Integer, ItemStack> stacks = new LinkedHashMap<>();
+
+    private OrganizationTreasury(List<TreasurySlot> savedSlots) {
+        for (TreasurySlot slot : savedSlots) {
+            if (slot.slot() >= 0 && !slot.stack().isEmpty()) {
+                stacks.put(slot.slot(), slot.stack().copy());
+            }
+        }
+    }
+
+    public static OrganizationTreasury empty() {
+        return new OrganizationTreasury(List.of());
+    }
+
+    public OrganizationTreasury copy() {
+        return new OrganizationTreasury(slotsForSaving());
+    }
+
+    public List<TreasurySlot> occupiedSlots(int capacity) {
+        List<TreasurySlot> visible = new ArrayList<>();
+
+        for (Map.Entry<Integer, ItemStack> entry : stacks.entrySet()) {
+            if (entry.getKey() >= 0 && entry.getKey() < capacity && !entry.getValue().isEmpty()) {
+                visible.add(new TreasurySlot(entry.getKey(), entry.getValue()));
+            }
+        }
+
+        visible.sort(java.util.Comparator.comparingInt(TreasurySlot::slot));
+        return List.copyOf(visible);
+    }
+
+    public int occupiedSlotCount(int capacity) {
+        return occupiedSlots(capacity).size();
+    }
+
+    public int itemCount(int capacity) {
+        return occupiedSlots(capacity).stream()
+                .mapToInt(slot -> slot.stack().getCount())
+                .sum();
+    }
+
+
+    public ItemStack insert(ItemStack input, int capacity) {
+        ItemStack remaining = input.copy();
+
+        if (remaining.isEmpty() || capacity <= 0) {
+            return remaining;
+        }
+
+        for (int slot = 0; slot < capacity && !remaining.isEmpty(); slot++) {
+            ItemStack stored = stacks.get(slot);
+
+            if (stored == null || stored.isEmpty()
+                    || !ItemStack.isSameItemSameComponents(stored, remaining)
+                    || stored.getCount() >= stored.getMaxStackSize()) {
+                continue;
+            }
+
+            int moved = Math.min(
+                    remaining.getCount(),
+                    stored.getMaxStackSize() - stored.getCount()
+            );
+
+            stored.grow(moved);
+            remaining.shrink(moved);
+        }
+
+        for (int slot = 0; slot < capacity && !remaining.isEmpty(); slot++) {
+            ItemStack stored = stacks.get(slot);
+
+            if (stored != null && !stored.isEmpty()) {
+                continue;
+            }
+
+            int moved = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+            ItemStack deposited = remaining.copy();
+            deposited.setCount(moved);
+            stacks.put(slot, deposited);
+            remaining.shrink(moved);
+        }
+
+        return remaining;
+    }
+
+    public ItemStack extract(int slot, int capacity) {
+        if (slot < 0 || slot >= capacity) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stack = stacks.remove(slot);
+        return stack == null ? ItemStack.EMPTY : stack;
+    }
+
+
+    public ItemStack extractAmount(int slot, int amount, int capacity) {
+        if (slot < 0 || slot >= capacity || amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stored = stacks.get(slot);
+        if (stored == null || stored.isEmpty() || amount > stored.getCount()) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack extracted = stored.copy();
+        extracted.setCount(amount);
+        stored.shrink(amount);
+        if (stored.isEmpty()) {
+            stacks.remove(slot);
+        }
+        return extracted;
+    }
+
+    public boolean canInsertFully(ItemStack input, int capacity) {
+        if (input.isEmpty()) {
+            return true;
+        }
+        return copy().insert(input, capacity).isEmpty();
+    }
+
+    private List<TreasurySlot> slotsForSaving() {
+        List<TreasurySlot> saved = new ArrayList<>();
+
+        for (Map.Entry<Integer, ItemStack> entry : stacks.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
+                saved.add(new TreasurySlot(entry.getKey(), entry.getValue()));
+            }
+        }
+
+        saved.sort(java.util.Comparator.comparingInt(TreasurySlot::slot));
+        return List.copyOf(saved);
+    }
+}

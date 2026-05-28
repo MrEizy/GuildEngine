@@ -1,0 +1,46 @@
+package net.zic.guildengine.network.handler;
+
+import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.zic.guildengine.client.screen.OrganizationDashboardScreen;
+import net.zic.guildengine.client.ui.DashboardTab;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
+
+public final class GuildEngineClientPayloadHandler {
+
+    private GuildEngineClientPayloadHandler() {
+    }
+
+    public static void handleOpenTerritoryFlagDashboard(
+            OpenTerritoryFlagDashboardPayload payload,
+            IPayloadContext context
+    ) {
+        Minecraft.getInstance().setScreen(
+                new OrganizationDashboardScreen(
+                        payload.dashboard(),
+                        DashboardTab.TERRITORY,
+                        payload.anchorId()
+                )
+        );
+    }
+
+    public static void handleOrganizationDashboard(
+            OrganizationDashboardPayload payload,
+            IPayloadContext context
+    ) {
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft.screen instanceof OrganizationDashboardScreen dashboard) {
+            dashboard.applyPayload(payload);
+            return;
+        }
+
+
+        if (payload.openScreen()) {
+            minecraft.setScreen(
+                    new OrganizationDashboardScreen(payload)
+            );
+        }
+    }
+}
