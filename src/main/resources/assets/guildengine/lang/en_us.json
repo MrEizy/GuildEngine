@@ -805,5 +805,13 @@
   "gui.guildengine.emblem.symbol.hammer": "Hammer",
   "gui.guildengine.emblem.symbol.book": "Book",
   "gui.guildengine.emblem.symbol.tower": "Tower",
-  "gui.guildengine.emblem.symbol.wave": "Wave"
+  "gui.guildengine.emblem.symbol.wave": "Wave",
+  "item.guildengine.organization_token": "Organization Token",
+  "gui.guildengine.hero.issue_token": "Token",
+  "message.guildengine.organization_token.issued": "Organization token issued.",
+  "tooltip.guildengine.organization_token.unbound": "Unbound organization token",
+  "tooltip.guildengine.organization_token.organization": "Organization: %s",
+  "tooltip.guildengine.organization_token.rank": "Rank: %s",
+  "tooltip.guildengine.organization_token.bound_to": "Bearer: %s",
+  "message.guildengine.organization_token.refreshed": "Organization token refreshed."
 }

@@ -147,6 +147,9 @@ public final class DashboardActionHandler {
             case DashboardActionPayload.UPGRADE_ORGANIZATION_TIER ->
                     FeatureDashboardActions.upgradeOrganizationTier(player, tierManager);
 
+            case DashboardActionPayload.ISSUE_ORGANIZATION_TOKEN ->
+                    OrganizationDashboardActions.issueOrganizationToken(player, manager);
+
             default -> player.sendSystemMessage(
                     Component.translatable("message.guildengine.dashboard.unknown_action")
             );

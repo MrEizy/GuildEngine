@@ -2,7 +2,9 @@ package net.zic.guildengine.network.handler;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.common.item.custom.OrganizationTokenItem;
 import net.zic.guildengine.chat.OrganizationChatService;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.organization.Organization;
@@ -41,6 +43,49 @@ public final class OrganizationDashboardActions {
             case NO_PERMISSION -> notice(sender, "message.guildengine.emblem.no_permission");
             case NO_CHANGE -> notice(sender, "message.guildengine.emblem.no_change");
         }
+    }
+
+
+    public static void issueOrganizationToken(
+            ServerPlayer sender,
+            OrganizationManager manager
+    ) {
+        if (!Config.ENABLE_EMBLEMS.get()) {
+            notice(sender, "message.guildengine.emblem.disabled");
+            return;
+        }
+
+        Optional<Organization> organization =
+                manager.findOrganizationForPlayer(sender.getUUID());
+
+        if (organization.isEmpty()) {
+            notice(sender, "message.guildengine.not_in_organization", singular());
+            return;
+        }
+
+        Organization resolved = organization.get();
+        ItemStack token = OrganizationTokenItem.createFor(
+                resolved,
+                sender.getUUID(),
+                sender.getName().getString()
+        );
+
+        for (int slot = 0; slot < sender.getInventory().getContainerSize(); slot++) {
+            ItemStack carried = sender.getInventory().getItem(slot);
+
+            if (carried.getItem() instanceof OrganizationTokenItem
+                    && OrganizationTokenItem.isBoundTo(carried, sender.getUUID())) {
+                sender.getInventory().setItem(slot, token);
+                notice(sender, "message.guildengine.organization_token.refreshed");
+                return;
+            }
+        }
+
+        if (!sender.getInventory().add(token)) {
+            sender.drop(token, false);
+        }
+
+        notice(sender, "message.guildengine.organization_token.issued");
     }
 
     public static void acceptInvitation(

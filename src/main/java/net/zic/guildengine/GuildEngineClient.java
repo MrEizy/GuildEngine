@@ -8,13 +8,16 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.zic.guildengine.client.input.GuildEngineInputHandler;
 import net.zic.guildengine.client.render.OrganizationFlagBlockEntityRenderer;
+import net.zic.guildengine.client.render.item.OrganizationTokenSpecialRenderer;
 import net.zic.guildengine.common.block.ModBlockEntities;
 import net.zic.guildengine.network.handler.GuildEngineClientPayloadHandler;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -28,6 +31,7 @@ public class GuildEngineClient {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modEventBus.addListener(this::registerClientPayloadHandlers);
         modEventBus.addListener(this::registerEntityRenderers);
+        modEventBus.addListener(this::registerSpecialModelRenderers);
         modEventBus.addListener(GuildEngineInputHandler::registerBindings);
         NeoForge.EVENT_BUS.addListener(GuildEngineInputHandler::onClientTick);
 
@@ -41,6 +45,13 @@ public class GuildEngineClient {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.ORGANIZATION_FLAG.get(),
                 OrganizationFlagBlockEntityRenderer::new
+        );
+    }
+
+    private void registerSpecialModelRenderers(RegisterSpecialModelRendererEvent event) {
+        event.register(
+                Identifier.fromNamespaceAndPath(GuildEngine.MODID, "organization_token"),
+                OrganizationTokenSpecialRenderer.Unbaked.CODEC
         );
     }
 

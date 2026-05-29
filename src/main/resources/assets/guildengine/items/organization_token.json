@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "guildengine:item/organization_token_base",
+    "model": {
+      "type": "guildengine:organization_token"
+    }
+  }
+}

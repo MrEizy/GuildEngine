@@ -2,12 +2,15 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.EmblemDisplay;
 import net.zic.guildengine.client.ui.element.StatCard;
+import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationRoleText;
 
@@ -26,7 +29,21 @@ public final class OrganizationHeroPanel extends UiSurface {
         );
 
         if (payload.hasOrganization()) {
-            addChild(new EmblemDisplay(frame, 18, 22, 62, payload.emblem()));
+            boolean tokensEnabled = payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS);
+            addChild(new EmblemDisplay(frame, 18, tokensEnabled ? 10 : 22, 62, payload.emblem()));
+
+            if (tokensEnabled) {
+                addChild(new UiButton(
+                        frame,
+                        18,
+                        78,
+                        62,
+                        18,
+                        Component.translatable("gui.guildengine.hero.issue_token"),
+                        () -> ClientPacketDistributor.sendToServer(DashboardActionPayload.issueOrganizationToken())
+                ));
+            }
+
             buildAffiliatedContent(frame, payload);
             return;
         }
