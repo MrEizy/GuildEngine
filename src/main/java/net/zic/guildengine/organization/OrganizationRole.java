@@ -67,18 +67,26 @@ public final class OrganizationRole {
     }
 
     public static OrganizationRole ownerRole() {
+        return ownerRole(OrganizationRoleText.translated("gui.guildengine.role.owner"));
+    }
+
+    public static OrganizationRole ownerRole(String displayName) {
         return create(
                 Organization.OWNER_ROLE_ID,
-                "Owner",
+                displayName,
                 100,
                 EnumSet.allOf(OrganizationPermission.class)
         );
     }
 
     public static OrganizationRole memberRole() {
+        return memberRole(OrganizationRoleText.translated("gui.guildengine.role.member"));
+    }
+
+    public static OrganizationRole memberRole(String displayName) {
         return create(
                 Organization.MEMBER_ROLE_ID,
-                "Member",
+                displayName,
                 10,
                 EnumSet.noneOf(OrganizationPermission.class)
         );

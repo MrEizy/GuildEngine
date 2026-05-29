@@ -16,6 +16,7 @@ import net.zic.guildengine.mission.MissionObjectiveType;
 import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 import java.util.List;
 
@@ -582,11 +583,13 @@ public record OrganizationDashboardPayload(
         }
 
         public Component displayComponent() {
-            return switch (roleId) {
-                case Organization.OWNER_ROLE_ID -> Component.translatable("gui.guildengine.role.owner");
-                case Organization.MEMBER_ROLE_ID -> Component.translatable("gui.guildengine.role.member");
-                default -> Component.literal(displayName);
+            String fallbackTranslationKey = switch (roleId) {
+                case Organization.OWNER_ROLE_ID -> "gui.guildengine.role.owner";
+                case Organization.MEMBER_ROLE_ID -> "gui.guildengine.role.member";
+                default -> "gui.guildengine.role.member";
             };
+
+            return OrganizationRoleText.component(displayName, fallbackTranslationKey);
         }
     }
 

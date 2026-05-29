@@ -289,7 +289,7 @@ public final class OrganizationDashboardActions {
             String requestedName
     ) {
         OrganizationManager.CustomRoleStatus status =
-                manager.renameCustomRole(sender.getUUID(), roleId, requestedName);
+                manager.renameRole(sender.getUUID(), roleId, requestedName);
 
         switch (status) {
             case SUCCESS -> notice(sender, "message.guildengine.role.renamed", requestedName.strip());
@@ -297,7 +297,7 @@ public final class OrganizationDashboardActions {
             case NO_PERMISSION -> notice(sender, "message.guildengine.role.rename_owner_only");
             case INVALID_NAME -> notice(sender, "message.guildengine.role.invalid_name");
             case NAME_TAKEN -> notice(sender, "message.guildengine.role.name_taken");
-            case INVALID_ROLE -> notice(sender, "message.guildengine.role.rename_custom_only");
+            case INVALID_ROLE -> notice(sender, "message.guildengine.role.rename_invalid");
             case ROLE_LIMIT_REACHED -> notice(sender, "message.guildengine.role.operation_unavailable");
             case NO_CHANGE -> notice(sender, "message.guildengine.role.no_change");
         }
@@ -430,13 +430,15 @@ public final class OrganizationDashboardActions {
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedName,
-            String requestedMotto
+            String requestedMotto,
+            String requestedPresetId
     ) {
         OrganizationManager.CreationStatus status = manager.createOrganization(
                 sender.getUUID(),
                 sender.getName().getString(),
                 requestedName,
-                requestedMotto
+                requestedMotto,
+                requestedPresetId
         );
 
         switch (status) {
@@ -448,6 +450,9 @@ public final class OrganizationDashboardActions {
             ));
             case INVALID_MOTTO -> notice(sender, Component.translatable(
                     "message.guildengine.motto.invalid"
+            ));
+            case PRESET_ROLE_LIMIT -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.preset_role_limit"
             ));
             case NAME_TAKEN -> notice(sender, Component.translatable(
                     "message.guildengine.organization.name_taken", singular()

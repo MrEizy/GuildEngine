@@ -11,6 +11,7 @@ public record DashboardActionPayload(
         String action,
         String targetId,
         String value,
+        String extraValue,
         boolean enabled
 ) implements CustomPacketPayload {
 
@@ -64,38 +65,50 @@ public record DashboardActionPayload(
                     ByteBufCodecs.STRING_UTF8,
                     DashboardActionPayload::value,
 
+                    ByteBufCodecs.STRING_UTF8,
+                    DashboardActionPayload::extraValue,
+
                     ByteBufCodecs.BOOL,
                     DashboardActionPayload::enabled,
 
                     DashboardActionPayload::new
             );
 
+    private static DashboardActionPayload simple(
+            String action,
+            String targetId,
+            String value,
+            boolean enabled
+    ) {
+        return new DashboardActionPayload(action, targetId, value, "", enabled);
+    }
+
     public static DashboardActionPayload acceptInvitation(String organizationId) {
-        return new DashboardActionPayload(ACCEPT_INVITATION, organizationId, "", false);
+        return simple(ACCEPT_INVITATION, organizationId, "", false);
     }
 
     public static DashboardActionPayload declineInvitation(String organizationId) {
-        return new DashboardActionPayload(DECLINE_INVITATION, organizationId, "", false);
+        return simple(DECLINE_INVITATION, organizationId, "", false);
     }
 
     public static DashboardActionPayload joinOpenOrganization(String organizationId) {
-        return new DashboardActionPayload(JOIN_OPEN_ORGANIZATION, organizationId, "", false);
+        return simple(JOIN_OPEN_ORGANIZATION, organizationId, "", false);
     }
 
     public static DashboardActionPayload invitePlayer(String playerId) {
-        return new DashboardActionPayload(INVITE_PLAYER, playerId, "", false);
+        return simple(INVITE_PLAYER, playerId, "", false);
     }
 
     public static DashboardActionPayload cancelInvitation(String playerId) {
-        return new DashboardActionPayload(CANCEL_INVITATION, playerId, "", false);
+        return simple(CANCEL_INVITATION, playerId, "", false);
     }
 
     public static DashboardActionPayload kickMember(String playerId) {
-        return new DashboardActionPayload(KICK_MEMBER, playerId, "", false);
+        return simple(KICK_MEMBER, playerId, "", false);
     }
 
     public static DashboardActionPayload setMemberRole(String playerId, String roleId) {
-        return new DashboardActionPayload(SET_MEMBER_ROLE, playerId, roleId, false);
+        return simple(SET_MEMBER_ROLE, playerId, roleId, false);
     }
 
     public static DashboardActionPayload setRolePermission(
@@ -103,19 +116,19 @@ public record DashboardActionPayload(
             String permissionId,
             boolean enabled
     ) {
-        return new DashboardActionPayload(SET_ROLE_PERMISSION, roleId, permissionId, enabled);
+        return simple(SET_ROLE_PERMISSION, roleId, permissionId, enabled);
     }
 
     public static DashboardActionPayload setFriendlyFire(boolean enabled) {
-        return new DashboardActionPayload(SET_FRIENDLY_FIRE, "", "", enabled);
+        return simple(SET_FRIENDLY_FIRE, "", "", enabled);
     }
 
     public static DashboardActionPayload setRecruitmentMode(String modeId) {
-        return new DashboardActionPayload(SET_RECRUITMENT_MODE, "", modeId, false);
+        return simple(SET_RECRUITMENT_MODE, "", modeId, false);
     }
 
     public static DashboardActionPayload setMemberLimit(int memberLimit) {
-        return new DashboardActionPayload(
+        return simple(
                 SET_MEMBER_LIMIT,
                 "",
                 Integer.toString(memberLimit),
@@ -124,83 +137,87 @@ public record DashboardActionPayload(
     }
 
     public static DashboardActionPayload leaveOrganization() {
-        return new DashboardActionPayload(LEAVE_ORGANIZATION, "", "", false);
+        return simple(LEAVE_ORGANIZATION, "", "", false);
     }
 
     public static DashboardActionPayload disbandOrganization() {
-        return new DashboardActionPayload(DISBAND_ORGANIZATION, "", "", false);
+        return simple(DISBAND_ORGANIZATION, "", "", false);
+    }
+
+    public static DashboardActionPayload createOrganization(String name, String motto, String presetId) {
+        return new DashboardActionPayload(CREATE_ORGANIZATION, motto, name, presetId, false);
     }
 
     public static DashboardActionPayload createOrganization(String name, String motto) {
-        return new DashboardActionPayload(CREATE_ORGANIZATION, motto, name, false);
+        return createOrganization(name, motto, "blank");
     }
 
     public static DashboardActionPayload createOrganization(String name) {
-        return createOrganization(name, "");
+        return createOrganization(name, "", "blank");
     }
 
     public static DashboardActionPayload renameOrganization(String name) {
-        return new DashboardActionPayload(RENAME_ORGANIZATION, "", name, false);
+        return simple(RENAME_ORGANIZATION, "", name, false);
     }
 
     public static DashboardActionPayload setLeaderTitle(String title) {
-        return new DashboardActionPayload(SET_LEADER_TITLE, "", title, false);
+        return simple(SET_LEADER_TITLE, "", title, false);
     }
 
     public static DashboardActionPayload setMotto(String motto) {
-        return new DashboardActionPayload(SET_MOTTO, "", motto, false);
+        return simple(SET_MOTTO, "", motto, false);
     }
 
     public static DashboardActionPayload sendChatMessage(String message) {
-        return new DashboardActionPayload(SEND_CHAT_MESSAGE, "", message, false);
+        return simple(SEND_CHAT_MESSAGE, "", message, false);
     }
 
     public static DashboardActionPayload createRole(String displayName) {
-        return new DashboardActionPayload(CREATE_ROLE, "", displayName, false);
+        return simple(CREATE_ROLE, "", displayName, false);
     }
 
     public static DashboardActionPayload renameRole(String roleId, String displayName) {
-        return new DashboardActionPayload(RENAME_ROLE, roleId, displayName, false);
+        return simple(RENAME_ROLE, roleId, displayName, false);
     }
 
     public static DashboardActionPayload deleteRole(String roleId) {
-        return new DashboardActionPayload(DELETE_ROLE, roleId, "", false);
+        return simple(DELETE_ROLE, roleId, "", false);
     }
 
     public static DashboardActionPayload proposeAlliance(String organizationId) {
-        return new DashboardActionPayload(PROPOSE_ALLIANCE, organizationId, "", false);
+        return simple(PROPOSE_ALLIANCE, organizationId, "", false);
     }
 
     public static DashboardActionPayload acceptAllianceRequest(String requestId) {
-        return new DashboardActionPayload(ACCEPT_ALLIANCE_REQUEST, requestId, "", false);
+        return simple(ACCEPT_ALLIANCE_REQUEST, requestId, "", false);
     }
 
     public static DashboardActionPayload declineAllianceRequest(String requestId) {
-        return new DashboardActionPayload(DECLINE_ALLIANCE_REQUEST, requestId, "", false);
+        return simple(DECLINE_ALLIANCE_REQUEST, requestId, "", false);
     }
 
     public static DashboardActionPayload cancelAllianceRequest(String requestId) {
-        return new DashboardActionPayload(CANCEL_ALLIANCE_REQUEST, requestId, "", false);
+        return simple(CANCEL_ALLIANCE_REQUEST, requestId, "", false);
     }
 
     public static DashboardActionPayload endAlliance(String allianceId) {
-        return new DashboardActionPayload(END_ALLIANCE, allianceId, "", false);
+        return simple(END_ALLIANCE, allianceId, "", false);
     }
 
     public static DashboardActionPayload upgradeTerritoryAnchor(String anchorId) {
-        return new DashboardActionPayload(UPGRADE_TERRITORY_ANCHOR, anchorId, "", false);
+        return simple(UPGRADE_TERRITORY_ANCHOR, anchorId, "", false);
     }
 
     public static DashboardActionPayload renameTerritoryAnchor(String anchorId, String displayName) {
-        return new DashboardActionPayload(RENAME_TERRITORY_ANCHOR, anchorId, displayName, false);
+        return simple(RENAME_TERRITORY_ANCHOR, anchorId, displayName, false);
     }
 
     public static DashboardActionPayload setEmblem(String encodedEmblem) {
-        return new DashboardActionPayload(SET_EMBLEM, "", encodedEmblem, false);
+        return simple(SET_EMBLEM, "", encodedEmblem, false);
     }
 
     public static DashboardActionPayload depositTreasuryStack(int inventorySlot, int amount) {
-        return new DashboardActionPayload(
+        return simple(
                 DEPOSIT_TREASURY_STACK,
                 Integer.toString(inventorySlot),
                 Integer.toString(amount),
@@ -213,7 +230,7 @@ public record DashboardActionPayload(
     }
 
     public static DashboardActionPayload withdrawTreasuryStack(int treasurySlot, int amount) {
-        return new DashboardActionPayload(
+        return simple(
                 WITHDRAW_TREASURY_STACK,
                 Integer.toString(treasurySlot),
                 Integer.toString(amount),
@@ -226,7 +243,7 @@ public record DashboardActionPayload(
     }
 
     public static DashboardActionPayload upgradeOrganizationTier() {
-        return new DashboardActionPayload(UPGRADE_ORGANIZATION_TIER, "", "", false);
+        return simple(UPGRADE_ORGANIZATION_TIER, "", "", false);
     }
 
     @Override

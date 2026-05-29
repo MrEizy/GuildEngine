@@ -11,6 +11,7 @@ import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 import java.util.List;
 
@@ -187,12 +188,11 @@ public final class ScrollableChatMessageList extends UiSurface {
     }
 
     private static Component roleDisplayName(OrganizationDashboardPayload.ChatMessageView message) {
-        return switch (message.roleId()) {
-            case Organization.MEMBER_ROLE_ID -> Component.translatable("gui.guildengine.role.member");
-            default -> message.roleName().isBlank()
-                    ? Component.translatable("gui.guildengine.role.member")
-                    : Component.literal(message.roleName());
-        };
+        String fallbackTranslationKey = Organization.OWNER_ROLE_ID.equals(message.roleId())
+                ? "gui.guildengine.role.owner"
+                : "gui.guildengine.role.member";
+
+        return OrganizationRoleText.component(message.roleName(), fallbackTranslationKey);
     }
 
     private int maximumScrollOffset() {

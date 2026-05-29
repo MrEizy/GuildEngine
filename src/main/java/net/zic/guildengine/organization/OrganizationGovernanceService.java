@@ -172,7 +172,7 @@ public final class OrganizationGovernanceService {
         return CustomRoleStatus.SUCCESS;
     }
 
-    public CustomRoleStatus renameCustomRole(
+    public CustomRoleStatus renameRole(
             UUID senderId,
             String roleId,
             String requestedName
@@ -186,11 +186,16 @@ public final class OrganizationGovernanceService {
         Organization organization = result.get();
         OrganizationRole editedRole = organization.getRole(roleId);
 
-        if (!organization.isCustomRole(roleId) || editedRole == null) {
+        if (editedRole == null || Organization.OWNER_ROLE_ID.equals(roleId)) {
             return CustomRoleStatus.INVALID_ROLE;
         }
 
-        if (!canManageIntermediateRole(organization, senderId, editedRole)) {
+        if (Organization.MEMBER_ROLE_ID.equals(roleId)) {
+            if (!organization.isOwner(senderId)) {
+                return CustomRoleStatus.NO_PERMISSION;
+            }
+        } else if (!organization.isCustomRole(roleId)
+                || !canManageIntermediateRole(organization, senderId, editedRole)) {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
@@ -208,7 +213,7 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.NAME_TAKEN;
         }
 
-        organization.renameCustomRole(roleId, roleName);
+        organization.renameRole(roleId, roleName);
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;

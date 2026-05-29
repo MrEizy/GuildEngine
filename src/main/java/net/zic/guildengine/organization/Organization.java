@@ -6,6 +6,7 @@ import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.treasury.OrganizationTreasury;
+import net.zic.guildengine.organization.preset.OrganizationPreset;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -161,7 +162,8 @@ public final class Organization {
             boolean defaultFriendlyFire,
             int defaultMemberLimit,
             String defaultLeaderTitle,
-            String motto
+            String motto,
+            OrganizationPreset preset
     ) {
         return new Organization(
                 UUID.randomUUID(),
@@ -170,11 +172,8 @@ public final class Organization {
                 List.of(new OrganizationMember(ownerId, ownerName, OWNER_ROLE_ID)),
                 List.of(),
                 List.of(),
-                List.of(
-                        OrganizationRole.ownerRole(),
-                        OrganizationRole.memberRole()
-                ),
-                OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, defaultLeaderTitle, motto),
+                preset.createRoles(),
+                OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, preset.leaderTitle(defaultLeaderTitle), motto),
                 List.of(),
                 OrganizationEmblem.defaultEmblem(),
                 OrganizationTreasury.empty(),
@@ -424,8 +423,8 @@ public final class Organization {
         return role;
     }
 
-    public boolean renameCustomRole(String roleId, String displayName) {
-        if (!isCustomRole(roleId)) {
+    public boolean renameRole(String roleId, String displayName) {
+        if (OWNER_ROLE_ID.equals(roleId)) {
             return false;
         }
 
@@ -494,8 +493,14 @@ public final class Organization {
     }
 
     private void ensureDefaultRoles() {
+        OrganizationRole savedOwner = roles.get(OWNER_ROLE_ID);
 
-        roles.put(OWNER_ROLE_ID, OrganizationRole.ownerRole());
+        roles.put(
+                OWNER_ROLE_ID,
+                savedOwner == null
+                        ? OrganizationRole.ownerRole()
+                        : OrganizationRole.ownerRole(savedOwner.displayName())
+        );
         roles.putIfAbsent(MEMBER_ROLE_ID, OrganizationRole.memberRole());
     }
 

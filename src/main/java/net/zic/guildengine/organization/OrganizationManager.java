@@ -55,6 +55,16 @@ public final class OrganizationManager {
         return membership.createOrganization(ownerId, ownerName, requestedName, requestedMotto);
     }
 
+    public CreationStatus createOrganization(
+            UUID ownerId,
+            String ownerName,
+            String requestedName,
+            String requestedMotto,
+            String requestedPresetId
+    ) {
+        return membership.createOrganization(ownerId, ownerName, requestedName, requestedMotto, requestedPresetId);
+    }
+
     public InviteStatus inviteMember(UUID senderId, UUID targetId) {
         return membership.inviteMember(senderId, targetId);
     }
@@ -116,8 +126,8 @@ public final class OrganizationManager {
         return governance.createCustomRole(senderId, requestedName);
     }
 
-    public CustomRoleStatus renameCustomRole(UUID senderId, String roleId, String requestedName) {
-        return governance.renameCustomRole(senderId, roleId, requestedName);
+    public CustomRoleStatus renameRole(UUID senderId, String roleId, String requestedName) {
+        return governance.renameRole(senderId, roleId, requestedName);
     }
 
     public CustomRoleStatus deleteCustomRole(UUID senderId, String roleId) {
@@ -168,6 +178,7 @@ public final class OrganizationManager {
         SUCCESS,
         INVALID_NAME,
         INVALID_MOTTO,
+        PRESET_ROLE_LIMIT,
         NAME_TAKEN,
         ALREADY_IN_ORGANIZATION
     }

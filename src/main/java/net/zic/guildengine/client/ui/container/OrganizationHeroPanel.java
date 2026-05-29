@@ -9,6 +9,7 @@ import net.zic.guildengine.client.ui.element.StatCard;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 import java.util.function.Consumer;
 
@@ -88,10 +89,18 @@ public final class OrganizationHeroPanel extends UiSurface {
                 frame, 500, 57, 96,
                 Component.translatable("gui.guildengine.hero.role"),
                 payload.viewerIsOwner()
-                        ? Component.literal(payload.leaderTitle())
-                        : Component.translatable("gui.guildengine.hero.position.member"),
+                        ? OrganizationRoleText.component(payload.leaderTitle(), "gui.guildengine.role.owner")
+                        : viewerRoleDisplayName(payload),
                 GuildEngineTheme.GOLD_MUTED
         ));
+    }
+
+    private static Component viewerRoleDisplayName(OrganizationDashboardPayload payload) {
+        return payload.roles().stream()
+                .filter(role -> role.roleId().equals(payload.viewerRoleId()))
+                .map(OrganizationDashboardPayload.RoleView::displayComponent)
+                .findFirst()
+                .orElse(Component.translatable("gui.guildengine.role.member"));
     }
 
     private void buildUnaffiliatedContent(UIFrame frame, OrganizationDashboardPayload payload) {

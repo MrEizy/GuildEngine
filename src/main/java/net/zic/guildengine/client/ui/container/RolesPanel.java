@@ -154,6 +154,7 @@ public final class RolesPanel extends UiSurface {
 
         boolean intermediate = isIntermediateRole(role.roleId());
         boolean editable = canManageRole(role);
+        boolean renamable = canRenameRole(role);
 
         editor.addChild(new UiText(
                 frame,
@@ -177,17 +178,19 @@ public final class RolesPanel extends UiSurface {
                 0.73f
         ));
 
-        if (intermediate && editable) {
+        if (renamable) {
             editor.addChild(new UiButton(
                     frame,
-                    253,
+                    intermediate ? 253 : 333,
                     8,
                     72,
                     21,
                     Component.translatable("gui.guildengine.rename"),
                     () -> renameRoleAction.accept(role)
             ));
+        }
 
+        if (intermediate && editable) {
             UiButton delete = new UiButton(
                     frame,
                     333,
@@ -315,6 +318,15 @@ public final class RolesPanel extends UiSurface {
         return canManageRoles()
                 && viewerRole != null
                 && viewerRole.authorityScore() > role.authorityScore();
+    }
+
+
+    private boolean canRenameRole(OrganizationDashboardPayload.RoleView role) {
+        if (Organization.MEMBER_ROLE_ID.equals(role.roleId())) {
+            return payload.viewerIsOwner();
+        }
+
+        return isIntermediateRole(role.roleId()) && canManageRole(role);
     }
 
     private static boolean isIntermediateRole(String roleId) {

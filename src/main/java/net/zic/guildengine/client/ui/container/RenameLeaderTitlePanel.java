@@ -13,6 +13,7 @@ import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 public final class RenameLeaderTitlePanel extends UiSurface implements DashboardInputHandler {
 
@@ -71,7 +72,7 @@ public final class RenameLeaderTitlePanel extends UiSurface implements Dashboard
         titleInput = new UiTextInput(
                 frame, 17, 36, 391, 29,
                 Component.translatable("gui.guildengine.title_editor.placeholder"),
-                payload.leaderTitle(),
+                OrganizationRoleText.editableValue(payload.leaderTitle()),
                 32,
                 this::submit
         );

@@ -15,6 +15,7 @@ import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 public final class RenameRolePanel extends UiSurface implements DashboardInputHandler {
 
@@ -71,7 +72,10 @@ public final class RenameRolePanel extends UiSurface implements DashboardInputHa
                 45,
                 565,
                 12,
-                Component.translatable("gui.guildengine.role_editor.rename_description", currentName),
+                Component.translatable(
+                        "gui.guildengine.role_editor.rename_description",
+                        OrganizationRoleText.component(currentName, "gui.guildengine.role.member")
+                ),
                 GuildEngineTheme.TEXT_MUTED,
                 0.86f
         ));
@@ -104,7 +108,7 @@ public final class RenameRolePanel extends UiSurface implements DashboardInputHa
                 391,
                 29,
                 Component.translatable("gui.guildengine.role_editor.rename_placeholder"),
-                currentName,
+                OrganizationRoleText.editableValue(currentName),
                 20,
                 name -> submit(roleId, name)
         );
@@ -152,10 +156,12 @@ public final class RenameRolePanel extends UiSurface implements DashboardInputHa
     }
 
     private static boolean mayRenameRole(OrganizationDashboardPayload payload, String roleId) {
-        if (roleId == null
-                || Organization.OWNER_ROLE_ID.equals(roleId)
-                || Organization.MEMBER_ROLE_ID.equals(roleId)) {
+        if (roleId == null || Organization.OWNER_ROLE_ID.equals(roleId)) {
             return false;
+        }
+
+        if (Organization.MEMBER_ROLE_ID.equals(roleId)) {
+            return payload.viewerIsOwner();
         }
 
         OrganizationDashboardPayload.RoleView role = payload.roles().stream()

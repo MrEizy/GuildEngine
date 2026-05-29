@@ -12,6 +12,7 @@ import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRoleText;
 
 import java.util.List;
 
@@ -116,7 +117,7 @@ public final class MembersPanel extends UiSurface {
             ));
 
             Component roleName = member.owner()
-                    ? Component.literal(payload.leaderTitle())
+                    ? OrganizationRoleText.component(payload.leaderTitle(), "gui.guildengine.role.owner")
                     : roleDisplayName(payload, member.roleId());
 
             if (!member.owner()

@@ -5,6 +5,7 @@ import net.zic.guildengine.Config;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
+import net.zic.guildengine.organization.preset.OrganizationPreset;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +36,7 @@ public final class OrganizationMembershipService {
             String ownerName,
             String requestedName
     ) {
-        return createOrganization(ownerId, ownerName, requestedName, "");
+        return createOrganization(ownerId, ownerName, requestedName, "", OrganizationPreset.BLANK.id());
     }
 
     public CreationStatus createOrganization(
@@ -44,8 +45,19 @@ public final class OrganizationMembershipService {
             String requestedName,
             String requestedMotto
     ) {
+        return createOrganization(ownerId, ownerName, requestedName, requestedMotto, OrganizationPreset.BLANK.id());
+    }
+
+    public CreationStatus createOrganization(
+            UUID ownerId,
+            String ownerName,
+            String requestedName,
+            String requestedMotto,
+            String requestedPresetId
+    ) {
         String name = requestedName.strip();
         String motto = requestedMotto == null ? "" : requestedMotto.strip();
+        OrganizationPreset preset = OrganizationPreset.fromId(requestedPresetId);
 
         if (!OrganizationInputPolicy.isValidName(name)) {
             return CreationStatus.INVALID_NAME;
@@ -63,6 +75,13 @@ public final class OrganizationMembershipService {
             return CreationStatus.NAME_TAKEN;
         }
 
+        if (preset.intermediateRoleCount() > Math.min(
+                Config.MAX_CUSTOM_ROLES.get(),
+                OrganizationTierCatalog.tiers().getFirst().maximumCustomRoles()
+        )) {
+            return CreationStatus.PRESET_ROLE_LIMIT;
+        }
+
         data.addOrganization(
                 Organization.create(
                         name,
@@ -71,7 +90,8 @@ public final class OrganizationMembershipService {
                         Config.DEFAULT_FRIENDLY_FIRE.get(),
                         Config.MAX_MEMBERS.get(),
                         Config.LEADER_TITLE.get(),
-                        motto
+                        motto,
+                        preset
                 )
         );
 

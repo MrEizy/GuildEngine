@@ -91,7 +91,7 @@ public final class DashboardActionHandler {
                     OrganizationDashboardActions.disbandOrganization(player, manager);
 
             case DashboardActionPayload.CREATE_ORGANIZATION ->
-                    OrganizationDashboardActions.createOrganization(player, manager, payload.value(), payload.targetId());
+                    OrganizationDashboardActions.createOrganization(player, manager, payload.value(), payload.targetId(), payload.extraValue());
 
             case DashboardActionPayload.RENAME_ORGANIZATION ->
                     OrganizationDashboardActions.renameOrganization(player, manager, payload.value());
