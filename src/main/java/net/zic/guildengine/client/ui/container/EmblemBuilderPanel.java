@@ -10,6 +10,7 @@ import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiStepSlider;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.emblem.EmblemLayer;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -23,7 +24,8 @@ public final class EmblemBuilderPanel extends UiSurface {
 
     private OrganizationEmblem draft;
     private EmblemDisplay preview;
-    private boolean placementMode;
+    private boolean layersMode;
+    private int selectedLayerIndex;
 
     public EmblemBuilderPanel(
             UIFrame frame,
@@ -57,6 +59,7 @@ public final class EmblemBuilderPanel extends UiSurface {
         }
 
         this.draft = payload.emblem().toEmblem();
+        this.selectedLayerIndex = Math.max(0, draft.layers().size() - 1);
 
         addChild(new UiText(frame, 18, 39, 386, 12,
                 Component.translatable(editable
@@ -77,18 +80,18 @@ public final class EmblemBuilderPanel extends UiSurface {
 
         UiButton design = new UiButton(frame, 425, 31, 86, 20,
                 Component.translatable("gui.guildengine.emblem.design"), () -> {
-            placementMode = false;
+            layersMode = false;
             rebuildControls();
         });
-        UiButton placement = new UiButton(frame, 520, 31, 96, 20,
-                Component.translatable("gui.guildengine.emblem.position"), () -> {
-            placementMode = true;
+        UiButton layers = new UiButton(frame, 520, 31, 96, 20,
+                Component.translatable("gui.guildengine.emblem.layers"), () -> {
+            layersMode = true;
             rebuildControls();
         });
         design.setDisabled(!editable);
-        placement.setDisabled(!editable);
+        layers.setDisabled(!editable);
         addChild(design);
-        addChild(placement);
+        addChild(layers);
 
         addChild(controlsHost);
         rebuildControls();
@@ -105,73 +108,153 @@ public final class EmblemBuilderPanel extends UiSurface {
 
     private void rebuildControls() {
         controlsHost.removeChildren();
-        if (placementMode) {
-            buildPlacementControls();
+
+        if (layersMode) {
+            buildLayerControls();
         } else {
             buildDesignControls();
         }
     }
 
     private void buildDesignControls() {
-        addChoiceRow(234, 58, "gui.guildengine.emblem.background", draft.background().translationKey(),
+        controlsHost.addChild(new UiText(frame, 234, 59, 370, 11,
+                Component.translatable("gui.guildengine.emblem.design.description"),
+                GuildEngineTheme.TEXT_MUTED, 0.74f));
+        addChoiceRow(234, 87, "gui.guildengine.emblem.background",
+                Component.translatable(draft.background().translationKey()),
                 () -> update(draft.withBackground(draft.background().previous())),
                 () -> update(draft.withBackground(draft.background().next())));
-        addChoiceRow(234, 101, "gui.guildengine.emblem.background_color", draft.backgroundColor().translationKey(),
+        addChoiceRow(428, 87, "gui.guildengine.emblem.background_color",
+                Component.translatable(draft.backgroundColor().translationKey()),
                 () -> update(draft.withBackgroundColor(draft.backgroundColor().previous())),
                 () -> update(draft.withBackgroundColor(draft.backgroundColor().next())));
-        addChoiceRow(234, 144, "gui.guildengine.emblem.primary_symbol", draft.primarySymbol().translationKey(),
-                () -> update(draft.withPrimarySymbol(draft.primarySymbol().previous())),
-                () -> update(draft.withPrimarySymbol(draft.primarySymbol().next())));
-        addChoiceRow(234, 187, "gui.guildengine.emblem.primary_color", draft.primaryColor().translationKey(),
-                () -> update(draft.withPrimaryColor(draft.primaryColor().previous())),
-                () -> update(draft.withPrimaryColor(draft.primaryColor().next())));
-        addChoiceRow(428, 58, "gui.guildengine.emblem.secondary_symbol", draft.secondarySymbol().translationKey(),
-                () -> update(draft.withSecondarySymbol(draft.secondarySymbol().previous())),
-                () -> update(draft.withSecondarySymbol(draft.secondarySymbol().next())));
-        addChoiceRow(428, 101, "gui.guildengine.emblem.secondary_color", draft.secondaryColor().translationKey(),
-                () -> update(draft.withSecondaryColor(draft.secondaryColor().previous())),
-                () -> update(draft.withSecondaryColor(draft.secondaryColor().next())));
-        addChoiceRow(428, 144, "gui.guildengine.emblem.border", draft.border().translationKey(),
+        addChoiceRow(234, 144, "gui.guildengine.emblem.border",
+                Component.translatable(draft.border().translationKey()),
                 () -> update(draft.withBorder(draft.border().previous())),
                 () -> update(draft.withBorder(draft.border().next())));
-        addChoiceRow(428, 187, "gui.guildengine.emblem.border_color", draft.borderColor().translationKey(),
+        addChoiceRow(428, 144, "gui.guildengine.emblem.border_color",
+                Component.translatable(draft.borderColor().translationKey()),
                 () -> update(draft.withBorderColor(draft.borderColor().previous())),
                 () -> update(draft.withBorderColor(draft.borderColor().next())));
     }
 
-    private void buildPlacementControls() {
-        controlsHost.addChild(new UiText(frame, 234, 61, 360, 11,
-                Component.translatable("gui.guildengine.emblem.placement.description"),
-                GuildEngineTheme.TEXT_MUTED, 0.74f));
+    private void buildLayerControls() {
+        EmblemLayer layer = draft.layer(selectedLayerIndex);
 
-        addSliderRow(234, 87, "gui.guildengine.emblem.primary_x", draft.primaryOffsetX(), value ->
-                update(draft.withPrimaryOffsetX(value)));
-        addSliderRow(428, 87, "gui.guildengine.emblem.primary_y", draft.primaryOffsetY(), value ->
-                update(draft.withPrimaryOffsetY(value)));
-        addSliderRow(234, 141, "gui.guildengine.emblem.secondary_x", draft.secondaryOffsetX(), value ->
-                update(draft.withSecondaryOffsetX(value)));
-        addSliderRow(428, 141, "gui.guildengine.emblem.secondary_y", draft.secondaryOffsetY(), value ->
-                update(draft.withSecondaryOffsetY(value)));
+        addChoiceRow(234, 58, "gui.guildengine.emblem.layer",
+                Component.translatable(
+                        "gui.guildengine.emblem.layer_value",
+                        selectedLayerIndex + 1,
+                        draft.layers().size()
+                ),
+                () -> selectLayer(-1),
+                () -> selectLayer(1));
 
-        UiButton reset = new UiButton(frame, 234, 195, 110, 21,
-                Component.translatable("gui.guildengine.emblem.reset_position"), () ->
-                update(draft.resetOffsets()));
+        UiButton add = new UiButton(frame, 428, 70, 86, 20,
+                Component.translatable("gui.guildengine.emblem.add_layer"), this::addLayer);
+        UiButton remove = new UiButton(frame, 522, 70, 94, 20,
+                Component.translatable("gui.guildengine.emblem.remove_layer"), this::removeLayer);
+        add.setDisabled(!editable || draft.layers().size() >= OrganizationEmblem.MAX_LAYERS);
+        remove.setDisabled(!editable);
+        controlsHost.addChild(add);
+        controlsHost.addChild(remove);
+
+        addChoiceRow(234, 100, "gui.guildengine.emblem.symbol",
+                Component.translatable(layer.symbol().translationKey()),
+                () -> update(draft.withLayerSymbol(selectedLayerIndex, layer.symbol().previous())),
+                () -> update(draft.withLayerSymbol(selectedLayerIndex, layer.symbol().next())));
+        addChoiceRow(428, 100, "gui.guildengine.emblem.symbol_color",
+                Component.translatable(layer.color().translationKey()),
+                () -> update(draft.withLayerColor(selectedLayerIndex, layer.color().previous())),
+                () -> update(draft.withLayerColor(selectedLayerIndex, layer.color().next())));
+
+        addSliderRow(234, 143, "gui.guildengine.emblem.layer_x",
+                layer.offsetX(), EmblemLayer.MIN_OFFSET, EmblemLayer.MAX_OFFSET, EmblemLayer.OFFSET_STEP,
+                signed(layer.offsetX()), value -> update(draft.withLayerOffsetX(selectedLayerIndex, value)));
+        addSliderRow(428, 143, "gui.guildengine.emblem.layer_y",
+                layer.offsetY(), EmblemLayer.MIN_OFFSET, EmblemLayer.MAX_OFFSET, EmblemLayer.OFFSET_STEP,
+                signed(layer.offsetY()), value -> update(draft.withLayerOffsetY(selectedLayerIndex, value)));
+        addSliderRow(234, 185, "gui.guildengine.emblem.layer_scale",
+                layer.scale(), EmblemLayer.MIN_SCALE, EmblemLayer.MAX_SCALE, EmblemLayer.SCALE_STEP,
+                layer.scale() + "%", value -> update(draft.withLayerScale(selectedLayerIndex, value)));
+
+        UiButton lower = new UiButton(frame, 428, 196, 55, 20,
+                Component.translatable("gui.guildengine.emblem.lower_layer"), this::lowerLayer);
+        UiButton raise = new UiButton(frame, 489, 196, 55, 20,
+                Component.translatable("gui.guildengine.emblem.raise_layer"), this::raiseLayer);
+        UiButton reset = new UiButton(frame, 550, 196, 66, 20,
+                Component.translatable("gui.guildengine.emblem.reset_layer"), () ->
+                update(draft.resetLayerPlacement(selectedLayerIndex)));
+        lower.setDisabled(!editable || selectedLayerIndex == 0);
+        raise.setDisabled(!editable || selectedLayerIndex >= draft.layers().size() - 1);
         reset.setDisabled(!editable);
+        controlsHost.addChild(lower);
+        controlsHost.addChild(raise);
         controlsHost.addChild(reset);
+    }
+
+    private void selectLayer(int direction) {
+        int count = draft.layers().size();
+        selectedLayerIndex = (selectedLayerIndex + direction + count) % count;
+        rebuildControls();
+    }
+
+    private void addLayer() {
+        if (!editable || draft.layers().size() >= OrganizationEmblem.MAX_LAYERS) {
+            return;
+        }
+
+        draft = draft.addLayer();
+        selectedLayerIndex = draft.layers().size() - 1;
+        preview.setEmblem(draft);
+        rebuildControls();
+    }
+
+    private void removeLayer() {
+        if (!editable) {
+            return;
+        }
+
+        draft = draft.removeLayer(selectedLayerIndex);
+        selectedLayerIndex = Math.min(selectedLayerIndex, draft.layers().size() - 1);
+        preview.setEmblem(draft);
+        rebuildControls();
+    }
+
+    private void lowerLayer() {
+        if (!editable || selectedLayerIndex <= 0) {
+            return;
+        }
+
+        draft = draft.lowerLayer(selectedLayerIndex);
+        selectedLayerIndex--;
+        preview.setEmblem(draft);
+        rebuildControls();
+    }
+
+    private void raiseLayer() {
+        if (!editable || selectedLayerIndex >= draft.layers().size() - 1) {
+            return;
+        }
+
+        draft = draft.raiseLayer(selectedLayerIndex);
+        selectedLayerIndex++;
+        preview.setEmblem(draft);
+        rebuildControls();
     }
 
     private void addChoiceRow(
             int x,
             int y,
             String labelKey,
-            String valueKey,
+            Component value,
             Runnable previous,
             Runnable next
     ) {
         controlsHost.addChild(new UiText(frame, x, y, 150, 10,
                 Component.translatable(labelKey), GuildEngineTheme.TEXT_MUTED, 0.68f));
         controlsHost.addChild(new UiText(frame, x + 29, y + 16, 114, 11,
-                Component.translatable(valueKey), GuildEngineTheme.TEXT_PRIMARY, 0.78f).centered());
+                value, GuildEngineTheme.TEXT_PRIMARY, 0.78f).centered());
 
         UiButton previousButton = new UiButton(frame, x, y + 12, 24, 20,
                 Component.translatable("gui.guildengine.control.left"), previous);
@@ -188,18 +271,18 @@ public final class EmblemBuilderPanel extends UiSurface {
             int y,
             String labelKey,
             int value,
+            int minimum,
+            int maximum,
+            int step,
+            String displayValue,
             java.util.function.IntConsumer changed
     ) {
         controlsHost.addChild(new UiText(frame, x, y, 162, 10,
-                Component.translatable("gui.guildengine.emblem.offset_value",
-                        Component.translatable(labelKey), signed(value)),
+                Component.translatable("gui.guildengine.emblem.value",
+                        Component.translatable(labelKey), displayValue),
                 GuildEngineTheme.TEXT_MUTED, 0.68f));
         UiStepSlider slider = new UiStepSlider(
-                frame, x, y + 14, 170, value,
-                OrganizationEmblem.MIN_SYMBOL_OFFSET,
-                OrganizationEmblem.MAX_SYMBOL_OFFSET,
-                OrganizationEmblem.SYMBOL_OFFSET_STEP,
-                changed
+                frame, x, y + 12, 170, value, minimum, maximum, step, changed
         );
         slider.setActive(editable);
         controlsHost.addChild(slider);
@@ -207,6 +290,7 @@ public final class EmblemBuilderPanel extends UiSurface {
 
     private void update(OrganizationEmblem updated) {
         draft = updated;
+        selectedLayerIndex = Math.max(0, Math.min(selectedLayerIndex, draft.layers().size() - 1));
         preview.setEmblem(draft);
         rebuildControls();
     }

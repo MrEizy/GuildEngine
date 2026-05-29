@@ -4,25 +4,18 @@ import java.util.Arrays;
 
 public enum EmblemBorder {
 
-    NONE("none", "None"),
-    CLASSIC("classic", "Classic"),
-    DOUBLE("double", "Double"),
-    RUNED("runed", "Runed");
+    NONE("none"),
+    CLASSIC("classic"),
+    DOUBLE("double");
 
     private final String id;
-    private final String displayName;
 
-    private EmblemBorder(String id, String displayName) {
+    EmblemBorder(String id) {
         this.id = id;
-        this.displayName = displayName;
     }
 
     public String id() {
         return id;
-    }
-
-    public String displayName() {
-        return displayName;
     }
 
     public String translationKey() {
@@ -40,6 +33,10 @@ public enum EmblemBorder {
     }
 
     public static EmblemBorder fromId(String id) {
+        if ("runed".equals(id)) {
+            return CLASSIC;
+        }
+
         return Arrays.stream(values())
                 .filter(border -> border.id.equals(id))
                 .findFirst()

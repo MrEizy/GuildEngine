@@ -2,6 +2,7 @@ package net.zic.guildengine.client.render.emblem;
 
 import net.zic.guildengine.emblem.EmblemBackground;
 import net.zic.guildengine.emblem.EmblemBorder;
+import net.zic.guildengine.emblem.EmblemLayer;
 import net.zic.guildengine.emblem.EmblemSymbol;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 
@@ -11,24 +12,199 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-
 public final class EmblemRasterizer {
 
     public static final int DETAILED_CANVAS_SIZE = 96;
     public static final int MARKER_CANVAS_SIZE = 16;
 
     private static final int PANEL = 0xFF211D17;
-
     private static final int LAYER_FIELD = 0;
     private static final int LAYER_BORDER = 1;
-    private static final int LAYER_BACKGROUND = 2;
-    private static final int LAYER_PRIMARY = 3;
-    private static final int LAYER_SECONDARY = 4;
-    private static final int LAYER_DETAILS = 5;
+    private static final int LAYER_BACKGROUND = 4;
+    private static final int LAYER_SYMBOL_BASE = 10;
+
+    private static final String[] STAR_GLYPH = {
+            "........#........",
+            "........#........",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            "......#####......",
+            "....#########....",
+            "#################",
+            "....#########....",
+            "......#####......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            "........#........",
+            "........#........",
+            ".................",
+            "................."
+    };
+
+    private static final String[] SWORD_GLYPH = {
+            "........#........",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            "...###########...",
+            "....#########....",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            "................."
+    };
+
+    private static final String[] FLAME_GLYPH = {
+            "..........#......",
+            ".........##......",
+            "........###......",
+            ".......####..#...",
+            "......#####.##...",
+            ".....#########...",
+            "....##########...",
+            "...#########.....",
+            "..##########.....",
+            "..###########....",
+            "...##########....",
+            "....########.....",
+            "....#######......",
+            ".....######......",
+            "......####.......",
+            ".......##........",
+            "........#........"
+    };
+
+    private static final String[] LEAF_GLYPH = {
+            ".............#...",
+            "...........###...",
+            ".........#####...",
+            ".......#######...",
+            ".....#########...",
+            "...###########...",
+            "..############...",
+            ".############....",
+            ".###########.....",
+            "..#########......",
+            "...#######.......",
+            "....#####........",
+            ".....###.........",
+            "......##.........",
+            ".....##..........",
+            "....##...........",
+            "...#............."
+    };
+
+    private static final String[] SUN_GLYPH = {
+            "........#........",
+            "........#........",
+            "....#...#...#....",
+            ".....#######.....",
+            "...###########...",
+            "...###########...",
+            "...###########...",
+            ".###############.",
+            "#################",
+            ".###############.",
+            "...###########...",
+            "...###########...",
+            "...###########...",
+            ".....#######.....",
+            "....#...#...#....",
+            "........#........",
+            "........#........"
+    };
+
+    private static final String[] LOTUS_GLYPH = {
+            "........#........",
+            ".......###.......",
+            "......#####......",
+            ".....#######.....",
+            "..#...#####...#..",
+            ".###..#####..###.",
+            "#####.#####.#####",
+            ".#####.###.#####.",
+            "..#####.#.#####..",
+            "...###########...",
+            "....#########....",
+            "..#############..",
+            ".###############.",
+            "..#############..",
+            "....#########....",
+            ".................",
+            "................."
+    };
+
+    private static final String[] WINGS_GLYPH = {
+            "#...............#",
+            "###...........###",
+            "#####.......#####",
+            "#######...#######",
+            ".######...######.",
+            "..#####...#####..",
+            "..#####...#####..",
+            "...####...####...",
+            "...####...####...",
+            "....###...###....",
+            "....###...###....",
+            ".....##...##.....",
+            ".....##...##.....",
+            "......#...#......",
+            ".................",
+            ".................",
+            "................."
+    };
+
+    private static final String[] HAMMER_GLYPH = {
+            "..#############..",
+            ".###############.",
+            ".###############.",
+            ".###############.",
+            "..#############..",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            ".......###.......",
+            "......#####......",
+            ".......###.......",
+            "................."
+    };
+
+    private static final String[] BOOK_GLYPH = {
+            "...#####.#####...",
+            "..######.######..",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            ".#######.#######.",
+            "..######.######..",
+            "...#####.#####...",
+            ".......#.#.......",
+            "........#........"
+    };
 
     private EmblemRasterizer() {
     }
-
 
     public static EmblemRenderPlan flattenedDetailed(OrganizationEmblem emblem) {
         return flatten(detailed(emblem));
@@ -43,52 +219,205 @@ public final class EmblemRasterizer {
         int size = DETAILED_CANVAS_SIZE;
 
         canvas.rect(0, 0, size, size, PANEL, LAYER_FIELD);
+        drawBackground(canvas, emblem, size);
 
-        if (emblem.border() == EmblemBorder.NONE) {
-            drawShape(canvas, emblem.background(), emblem.backgroundColor().argb(), 8, 8, size - 16, LAYER_BACKGROUND);
-        } else {
-            drawBorder(canvas, emblem, 4, 4, size - 8);
-            drawShape(canvas, emblem.background(), emblem.backgroundColor().argb(), 12, 12, size - 24, LAYER_BACKGROUND);
-        }
+        for (int index = 0; index < emblem.layers().size(); index++) {
+            EmblemLayer layer = emblem.layers().get(index);
 
-        int primaryX = size / 2 + scaleOffset(emblem.primaryOffsetX(), size);
-        int primaryY = size / 2 + scaleOffset(emblem.primaryOffsetY(), size);
-        int secondaryX = Math.round(size * 0.72F) + scaleOffset(emblem.secondaryOffsetX(), size);
-        int secondaryY = Math.round(size * 0.72F) + scaleOffset(emblem.secondaryOffsetY(), size);
+            if (layer.symbol() == EmblemSymbol.NONE) {
+                continue;
+            }
 
-        drawSymbol(canvas, emblem.primarySymbol(), emblem.primaryColor().argb(), primaryX, primaryY, size / 2, LAYER_PRIMARY);
-
-        if (emblem.secondarySymbol() != EmblemSymbol.NONE) {
-            drawSymbol(canvas, emblem.secondarySymbol(), emblem.secondaryColor().argb(), secondaryX, secondaryY, size / 4, LAYER_SECONDARY);
-        }
-
-        if (emblem.border() == EmblemBorder.RUNED) {
-            int color = emblem.borderColor().argb();
-            rune(canvas, 9, 9, color);
-            rune(canvas, size - 15, 9, color);
-            rune(canvas, 9, size - 15, color);
-            rune(canvas, size - 15, size - 15, color);
+            int centerX = size / 2 + scaleOffset(layer.offsetX(), size);
+            int centerY = size / 2 + scaleOffset(layer.offsetY(), size);
+            int symbolSize = Math.max(8, (size * 5 / 12) * layer.scale() / 100);
+            drawSymbol(
+                    canvas,
+                    layer.symbol(),
+                    layer.color().argb(),
+                    centerX,
+                    centerY,
+                    symbolSize,
+                    LAYER_SYMBOL_BASE + index * 2
+            );
         }
 
         return canvas.build();
     }
-
 
     public static EmblemRenderPlan marker(OrganizationEmblem emblem) {
         Builder canvas = new Builder(MARKER_CANVAS_SIZE);
         int size = MARKER_CANVAS_SIZE;
 
-        int border = emblem.border() == EmblemBorder.NONE
-                ? emblem.backgroundColor().argb()
-                : emblem.borderColor().argb();
+        canvas.rect(0, 0, size, size, PANEL, LAYER_FIELD);
+        drawBackground(canvas, emblem, size);
 
-        canvas.rect(0, 0, size, size, border, LAYER_BORDER);
-        drawShape(canvas, emblem.background(), emblem.backgroundColor().argb(), 2, 2, size - 4, LAYER_BACKGROUND);
-        drawMarkerSymbol(canvas, emblem.primarySymbol(), emblem.primaryColor().argb());
+        for (int index = 0; index < emblem.layers().size(); index++) {
+            EmblemLayer layer = emblem.layers().get(index);
+
+            if (layer.symbol() == EmblemSymbol.NONE) {
+                continue;
+            }
+
+            int centerX = size / 2 + scaleOffset(layer.offsetX(), size);
+            int centerY = size / 2 + scaleOffset(layer.offsetY(), size);
+            int symbolSize = Math.max(4, (size * 5 / 12) * layer.scale() / 100);
+            drawSymbol(
+                    canvas,
+                    layer.symbol(),
+                    layer.color().argb(),
+                    centerX,
+                    centerY,
+                    symbolSize,
+                    LAYER_SYMBOL_BASE + index * 2
+            );
+        }
 
         return canvas.build();
     }
 
+    private static void drawBackground(Builder canvas, OrganizationEmblem emblem, int size) {
+        if (emblem.border() == EmblemBorder.NONE) {
+            int inset = Math.max(1, size / 12);
+            boolean[][] field = createShapeMask(emblem.background(), size - inset * 2);
+            paintMask(canvas, field, inset, inset, emblem.backgroundColor().argb(), LAYER_BACKGROUND);
+            return;
+        }
+
+        int outerInset = Math.max(1, size / 16);
+        boolean[][] outer = createShapeMask(emblem.background(), size - outerInset * 2);
+
+        if (emblem.border() == EmblemBorder.CLASSIC) {
+            int width = Math.max(1, size / 32);
+            paintMask(canvas, outer, outerInset, outerInset, emblem.borderColor().argb(), LAYER_BORDER);
+            paintMask(
+                    canvas,
+                    erodeMask(outer, width),
+                    outerInset,
+                    outerInset,
+                    emblem.backgroundColor().argb(),
+                    LAYER_BACKGROUND
+            );
+            return;
+        }
+
+        int width = Math.max(1, size / 48);
+        boolean[][] gap = erodeMask(outer, width);
+        boolean[][] innerBorder = erodeMask(gap, width);
+        boolean[][] field = erodeMask(innerBorder, width);
+
+        paintMask(canvas, outer, outerInset, outerInset, emblem.borderColor().argb(), LAYER_BORDER);
+        paintMask(canvas, gap, outerInset, outerInset, PANEL, LAYER_BORDER + 1);
+        paintMask(canvas, innerBorder, outerInset, outerInset, emblem.borderColor().argb(), LAYER_BORDER + 2);
+        paintMask(canvas, field, outerInset, outerInset, emblem.backgroundColor().argb(), LAYER_BACKGROUND);
+    }
+
+    private static boolean[][] createShapeMask(EmblemBackground shape, int size) {
+        boolean[][] mask = new boolean[size][size];
+        int center = size / 2;
+
+        for (int row = 0; row < size; row++) {
+            int inset = switch (shape) {
+                case SHIELD -> shieldInset(row, size);
+                case BANNER -> Math.max(1, size / 20);
+                case DIAMOND -> Math.max(0, Math.abs(size - 1 - row * 2) / 2);
+                case ROUND -> roundedInset(row, size);
+            };
+
+            int left = inset;
+            int right = size - inset;
+
+            if (shape == EmblemBackground.BANNER && row >= size * 3 / 4) {
+                int notch = Math.max(1, (row - size * 3 / 4 + 1) / 2);
+                fillMaskRow(mask, row, left, center - notch);
+                fillMaskRow(mask, row, center + notch, right);
+            } else {
+                fillMaskRow(mask, row, left, right);
+            }
+        }
+
+        return mask;
+    }
+
+    private static void fillMaskRow(boolean[][] mask, int row, int left, int right) {
+        for (int column = Math.max(0, left); column < Math.min(mask[row].length, right); column++) {
+            mask[row][column] = true;
+        }
+    }
+
+    private static boolean[][] erodeMask(boolean[][] source, int amount) {
+        boolean[][] result = source;
+
+        for (int step = 0; step < amount; step++) {
+            boolean[][] next = new boolean[result.length][result.length];
+
+            for (int row = 0; row < result.length; row++) {
+                for (int column = 0; column < result[row].length; column++) {
+                    next[row][column] = isFilled(result, column, row)
+                            && isFilled(result, column - 1, row)
+                            && isFilled(result, column + 1, row)
+                            && isFilled(result, column, row - 1)
+                            && isFilled(result, column, row + 1);
+                }
+            }
+
+            result = next;
+        }
+
+        return result;
+    }
+
+    private static boolean isFilled(boolean[][] mask, int column, int row) {
+        return row >= 0
+                && row < mask.length
+                && column >= 0
+                && column < mask[row].length
+                && mask[row][column];
+    }
+
+    private static void paintMask(
+            Builder canvas,
+            boolean[][] mask,
+            int left,
+            int top,
+            int color,
+            int layer
+    ) {
+        for (int row = 0; row < mask.length; row++) {
+            int start = -1;
+
+            for (int column = 0; column <= mask[row].length; column++) {
+                boolean filled = column < mask[row].length && mask[row][column];
+
+                if (filled && start < 0) {
+                    start = column;
+                } else if (!filled && start >= 0) {
+                    canvas.rect(left + start, top + row, left + column, top + row + 1, color, layer);
+                    start = -1;
+                }
+            }
+        }
+    }
+
+    private static int shieldInset(int row, int size) {
+        int shoulder = Math.max(1, size / 20);
+        int taperStart = size * 7 / 12;
+
+        if (row < taperStart) {
+            return shoulder;
+        }
+
+        int taperRows = Math.max(1, size - taperStart);
+        int taper = (row - taperStart) * (size / 2 - shoulder) / taperRows;
+        return Math.min(size / 2 - 1, shoulder + taper);
+    }
+
+    private static int roundedInset(int row, int size) {
+        double radius = size / 2.0;
+        double y = row + 0.5 - radius;
+        double width = Math.sqrt(Math.max(0.0, radius * radius - y * y));
+        return Math.max(0, (int) Math.floor(radius - width));
+    }
 
     private static EmblemRenderPlan flatten(EmblemRenderPlan plan) {
         int size = plan.canvasSize();
@@ -151,6 +480,173 @@ public final class EmblemRasterizer {
         return new EmblemRenderPlan(size, List.copyOf(flattened));
     }
 
+    private static void drawSymbol(
+            Builder canvas,
+            EmblemSymbol symbol,
+            int color,
+            int centerX,
+            int centerY,
+            int size,
+            int layer
+    ) {
+        int half = Math.max(2, size / 2);
+        int stroke = Math.max(1, size / 10);
+
+        switch (symbol) {
+            case NONE -> {
+            }
+            case STAR -> drawGlyph(canvas, STAR_GLYPH, centerX, centerY, size, color, layer);
+            case MOUNTAIN -> {
+                int peak = Math.max(stroke * 2, half * 3 / 4);
+                fillTriangle(canvas, centerX - peak / 3, centerY - peak,
+                        peak + peak / 2, peak, color, layer);
+                fillTriangle(canvas, centerX + peak / 2, centerY - peak / 2,
+                        peak, peak * 2 / 3, color, layer);
+                canvas.rect(centerX - half, centerY + peak / 2,
+                        centerX + half, centerY + peak / 2 + stroke, color, layer);
+            }
+            case SWORD -> drawGlyph(canvas, SWORD_GLYPH, centerX, centerY, size, color, layer);
+            case FLAME -> drawGlyph(canvas, FLAME_GLYPH, centerX, centerY, size, color, layer);
+            case LEAF -> drawGlyph(canvas, LEAF_GLYPH, centerX, centerY, size, color, layer);
+            case CROWN -> {
+                canvas.rect(centerX - half, centerY + stroke,
+                        centerX + half, centerY + half / 2 + stroke, color, layer);
+                fillTriangle(canvas, centerX - half * 2 / 3, centerY - half / 2,
+                        half / 2 + stroke, half / 3, color, layer);
+                fillTriangle(canvas, centerX, centerY - half,
+                        half + stroke, half / 3, color, layer);
+                fillTriangle(canvas, centerX + half * 2 / 3, centerY - half / 2,
+                        half / 2 + stroke, half / 3, color, layer);
+                canvas.rect(centerX - half, centerY + half / 2 + stroke,
+                        centerX + half, centerY + half / 2 + stroke * 2, color, layer);
+            }
+            case TRIANGLE -> fillTriangle(canvas, centerX, centerY - half,
+                    half * 2, half, color, layer);
+            case CIRCLE -> fillEllipse(canvas, centerX, centerY, half, half, color, layer);
+            case SQUARE -> canvas.rect(centerX - half, centerY - half,
+                    centerX + half, centerY + half, color, layer);
+            case SUN -> drawGlyph(canvas, SUN_GLYPH, centerX, centerY, size, color, layer);
+            case MOON -> drawMoon(canvas, centerX, centerY, half, stroke, color, layer);
+            case LOTUS -> drawGlyph(canvas, LOTUS_GLYPH, centerX, centerY, size, color, layer);
+            case WINGS -> drawGlyph(canvas, WINGS_GLYPH, centerX, centerY, size, color, layer);
+            case HAMMER -> drawGlyph(canvas, HAMMER_GLYPH, centerX, centerY, size, color, layer);
+            case BOOK -> drawGlyph(canvas, BOOK_GLYPH, centerX, centerY, size, color, layer);
+            case TOWER -> {
+                canvas.rect(centerX - half / 2, centerY - half / 2,
+                        centerX + half / 2, centerY + half, color, layer);
+                canvas.rect(centerX - half / 2 - stroke, centerY - half / 2 - stroke * 2,
+                        centerX + half / 2 + stroke, centerY - half / 2, color, layer);
+                canvas.rect(centerX - half / 2, centerY - half / 2 - stroke * 3,
+                        centerX - half / 2 + stroke * 2, centerY - half / 2, color, layer);
+                canvas.rect(centerX + half / 2 - stroke * 2, centerY - half / 2 - stroke * 3,
+                        centerX + half / 2, centerY - half / 2, color, layer);
+                canvas.rect(centerX - stroke, centerY + half / 2,
+                        centerX + stroke, centerY + half, PANEL, layer + 1);
+            }
+            case WAVE -> {
+                for (int row = 0; row < 3; row++) {
+                    int y = centerY - half / 2 + row * stroke * 3;
+                    canvas.rect(centerX - half, y,
+                            centerX - stroke, y + stroke, color, layer);
+                    canvas.rect(centerX - stroke, y - stroke,
+                            centerX + half / 2, y, color, layer);
+                    canvas.rect(centerX + half / 2, y,
+                            centerX + half, y + stroke, color, layer);
+                }
+            }
+        }
+    }
+
+    private static void drawGlyph(
+            Builder canvas,
+            String[] glyph,
+            int centerX,
+            int centerY,
+            int size,
+            int color,
+            int layer
+    ) {
+        int drawSize = Math.max(4, size);
+        int left = centerX - drawSize / 2;
+        int top = centerY - drawSize / 2;
+        int sourceWidth = glyph[0].length();
+        int sourceHeight = glyph.length;
+
+        for (int row = 0; row < drawSize; row++) {
+            String sourceRow = glyph[row * sourceHeight / drawSize];
+            int start = -1;
+
+            for (int column = 0; column <= drawSize; column++) {
+                boolean filled = column < drawSize
+                        && sourceRow.charAt(column * sourceWidth / drawSize) != '.';
+
+                if (filled && start < 0) {
+                    start = column;
+                } else if (!filled && start >= 0) {
+                    canvas.rect(left + start, top + row, left + column, top + row + 1, color, layer);
+                    start = -1;
+                }
+            }
+        }
+    }
+
+    private static void drawMoon(
+            Builder canvas,
+            int centerX,
+            int centerY,
+            int half,
+            int stroke,
+            int color,
+            int layer
+    ) {
+        for (int row = -half; row <= half; row++) {
+            double normalized = row / (double) Math.max(1, half);
+            int extent = (int) Math.round(Math.sqrt(Math.max(0.0, 1.0 - normalized * normalized)) * half);
+            int inner = Math.max(stroke, extent / 2);
+            canvas.rect(centerX - extent, centerY + row,
+                    centerX - inner + stroke, centerY + row + 1, color, layer);
+        }
+    }
+
+    private static void fillTriangle(
+            Builder canvas,
+            int centerX,
+            int top,
+            int height,
+            int maximumHalfWidth,
+            int color,
+            int layer
+    ) {
+        for (int row = 0; row < height; row++) {
+            int width = Math.max(1, maximumHalfWidth * (row + 1) / height);
+            canvas.rect(centerX - width, top + row,
+                    centerX + width, top + row + 1, color, layer);
+        }
+    }
+
+    private static void fillEllipse(
+            Builder canvas,
+            int centerX,
+            int centerY,
+            int radiusX,
+            int radiusY,
+            int color,
+            int layer
+    ) {
+        for (int row = -radiusY; row <= radiusY; row++) {
+            double normalized = row / (double) Math.max(1, radiusY);
+            int width = Math.max(1, (int) Math.round(
+                    Math.sqrt(Math.max(0.0, 1.0 - normalized * normalized)) * radiusX
+            ));
+            canvas.rect(centerX - width, centerY + row,
+                    centerX + width, centerY + row + 1, color, layer);
+        }
+    }
+
+    private static int scaleOffset(int value, int size) {
+        return Math.round(size * (value / 100.0F));
+    }
+
     private record RunKey(int left, int right, int color) {
     }
 
@@ -172,184 +668,6 @@ public final class EmblemRasterizer {
         private EmblemPrimitive toPrimitive() {
             return new EmblemPrimitive(left, top, right, bottom, color, 0);
         }
-    }
-
-    private static void drawBorder(
-            Builder canvas,
-            OrganizationEmblem emblem,
-            int left,
-            int top,
-            int size
-    ) {
-        int color = emblem.borderColor().argb();
-        drawShape(canvas, emblem.background(), color, left, top, size, LAYER_BORDER);
-
-        if (emblem.border() == EmblemBorder.DOUBLE) {
-            drawShape(canvas, emblem.background(), PANEL, left + 4, top + 4, size - 8, LAYER_BORDER);
-            drawShape(canvas, emblem.background(), color, left + 8, top + 8, size - 16, LAYER_BORDER);
-        }
-    }
-
-    private static void drawShape(
-            Builder canvas,
-            EmblemBackground shape,
-            int color,
-            int left,
-            int top,
-            int size,
-            int layer
-    ) {
-        int right = left + size;
-        int bottom = top + size;
-        int unit = Math.max(2, size / 12);
-
-        switch (shape) {
-            case SHIELD -> {
-                canvas.rect(left + unit, top, right - unit, bottom - unit * 3, color, layer);
-                canvas.rect(left + unit * 2, bottom - unit * 3, right - unit * 2, bottom - unit * 2, color, layer);
-                canvas.rect(left + unit * 3, bottom - unit * 2, right - unit * 3, bottom - unit, color, layer);
-                canvas.rect(left + size / 2 - unit, bottom - unit, left + size / 2 + unit, bottom, color, layer);
-            }
-            case BANNER -> {
-                canvas.rect(left + unit, top, right - unit, bottom - unit * 2, color, layer);
-                canvas.rect(left + unit, bottom - unit * 2, left + size / 2 - 1, bottom, color, layer);
-                canvas.rect(left + size / 2 + 1, bottom - unit * 2, right - unit, bottom, color, layer);
-            }
-            case DIAMOND -> {
-                int center = left + size / 2;
-                int quarter = Math.max(2, size / 4);
-                canvas.rect(center - quarter, top, center + quarter, bottom, color, layer);
-                canvas.rect(left, top + quarter, right, bottom - quarter, color, layer);
-                canvas.rect(center - quarter - unit, top + quarter / 2,
-                        center + quarter + unit, bottom - quarter / 2, color, layer);
-            }
-            case ROUND -> {
-                int edge = Math.max(2, size / 6);
-                canvas.rect(left + edge, top, right - edge, bottom, color, layer);
-                canvas.rect(left, top + edge, right, bottom - edge, color, layer);
-                canvas.rect(left + edge / 2, top + edge / 2,
-                        right - edge / 2, bottom - edge / 2, color, layer);
-            }
-        }
-    }
-
-    private static void drawSymbol(
-            Builder canvas,
-            EmblemSymbol symbol,
-            int color,
-            int centerX,
-            int centerY,
-            int size,
-            int layer
-    ) {
-        int half = Math.max(3, size / 2);
-        int stroke = Math.max(2, size / 10);
-
-        switch (symbol) {
-            case NONE -> {
-            }
-            case STAR -> {
-                canvas.rect(centerX - stroke, centerY - half, centerX + stroke, centerY + half, color, layer);
-                canvas.rect(centerX - half, centerY - stroke, centerX + half, centerY + stroke, color, layer);
-                canvas.rect(centerX - half / 2, centerY - half / 2,
-                        centerX + half / 2, centerY + half / 2, color, layer);
-            }
-            case MOUNTAIN -> {
-                for (int row = 0; row <= half; row += stroke) {
-                    int spread = Math.max(stroke, row);
-                    canvas.rect(centerX - spread, centerY - half / 2 + row,
-                            centerX + spread, centerY - half / 2 + row + stroke, color, layer);
-                }
-                canvas.rect(centerX - stroke, centerY - half / 2,
-                        centerX + stroke, centerY - half / 2 + stroke * 2, PANEL, layer + 1);
-            }
-            case SWORD -> {
-                canvas.rect(centerX - stroke, centerY - half, centerX + stroke, centerY + half / 2, color, layer);
-                canvas.rect(centerX - stroke * 2, centerY - half, centerX + stroke * 2, centerY - half + stroke * 2, color, layer);
-                canvas.rect(centerX - half / 2, centerY + half / 3,
-                        centerX + half / 2, centerY + half / 3 + stroke * 2, color, layer);
-                canvas.rect(centerX - Math.max(1, stroke / 2), centerY + half / 2,
-                        centerX + Math.max(1, stroke / 2), centerY + half, color, layer);
-            }
-            case FLAME -> {
-                canvas.rect(centerX - stroke * 2, centerY, centerX + stroke * 2, centerY + half / 2, color, layer);
-                canvas.rect(centerX - stroke, centerY - half / 2, centerX + stroke * 2, centerY + half / 3, color, layer);
-                canvas.rect(centerX, centerY - half, centerX + stroke * 2, centerY - half / 4, color, layer);
-                canvas.rect(centerX - stroke * 3, centerY + half / 3,
-                        centerX + stroke * 3, centerY + half / 2 + stroke, color, layer);
-            }
-            case LEAF -> {
-                canvas.rect(centerX - half / 2, centerY - half / 2,
-                        centerX + half / 3, centerY + half / 3, color, layer);
-                canvas.rect(centerX - half / 3, centerY - half / 2 - stroke,
-                        centerX + half / 2, centerY, color, layer);
-                canvas.rect(centerX - Math.max(1, stroke / 2), centerY,
-                        centerX + Math.max(1, stroke / 2), centerY + half, color, layer);
-            }
-            case CROWN -> {
-                canvas.rect(centerX - half, centerY, centerX + half, centerY + half / 3, color, layer);
-                canvas.rect(centerX - half, centerY - half / 2,
-                        centerX - half + stroke * 2, centerY, color, layer);
-                canvas.rect(centerX - stroke, centerY - half,
-                        centerX + stroke, centerY, color, layer);
-                canvas.rect(centerX + half - stroke * 2, centerY - half / 2,
-                        centerX + half, centerY, color, layer);
-                canvas.rect(centerX - half, centerY + half / 3,
-                        centerX + half, centerY + half / 3 + stroke, color, layer);
-            }
-            case TRIANGLE -> {
-                for (int row = 0; row <= half; row += stroke) {
-                    int spread = Math.max(stroke, row);
-                    canvas.rect(centerX - spread, centerY - half + row * 2,
-                            centerX + spread, centerY - half + row * 2 + stroke * 2, color, layer);
-                }
-            }
-            case CIRCLE -> {
-                int edge = Math.max(stroke, half / 3);
-                canvas.rect(centerX - half + edge, centerY - half,
-                        centerX + half - edge, centerY + half, color, layer);
-                canvas.rect(centerX - half, centerY - half + edge,
-                        centerX + half, centerY + half - edge, color, layer);
-            }
-            case SQUARE -> canvas.rect(
-                    centerX - half,
-                    centerY - half,
-                    centerX + half,
-                    centerY + half,
-                    color,
-                    layer
-            );
-        }
-    }
-
-    private static void drawMarkerSymbol(Builder canvas, EmblemSymbol symbol, int color) {
-        switch (symbol) {
-            case NONE -> {
-            }
-            case SQUARE -> canvas.rect(6, 6, 10, 10, color, LAYER_PRIMARY);
-            case TRIANGLE, MOUNTAIN -> {
-                canvas.rect(7, 5, 9, 7, color, LAYER_PRIMARY);
-                canvas.rect(6, 7, 10, 9, color, LAYER_PRIMARY);
-                canvas.rect(5, 9, 11, 11, color, LAYER_PRIMARY);
-            }
-            case CIRCLE -> {
-                canvas.rect(6, 5, 10, 11, color, LAYER_PRIMARY);
-                canvas.rect(5, 6, 11, 10, color, LAYER_PRIMARY);
-            }
-            default -> {
-                canvas.rect(7, 4, 9, 12, color, LAYER_PRIMARY);
-                canvas.rect(4, 7, 12, 9, color, LAYER_PRIMARY);
-            }
-        }
-    }
-
-    private static void rune(Builder canvas, int x, int y, int color) {
-        canvas.rect(x, y, x + 4, y + 4, color, LAYER_DETAILS);
-        canvas.rect(x + 4, y + 4, x + 6, y + 6, color, LAYER_DETAILS);
-    }
-
-    private static int scaleOffset(int value, int size) {
-        return Math.round(size * (value / 100.0F));
     }
 
     private static final class Builder {

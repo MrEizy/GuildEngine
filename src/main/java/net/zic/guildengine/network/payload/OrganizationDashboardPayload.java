@@ -362,38 +362,12 @@ public record OrganizationDashboardPayload(
         return TYPE;
     }
 
-    public record EmblemView(
-            String backgroundId,
-            String backgroundColorId,
-            String primarySymbolId,
-            String primaryColorId,
-            String secondarySymbolId,
-            String secondaryColorId,
-            String borderId,
-            String borderColorId,
-            int primaryOffsetX,
-            int primaryOffsetY,
-            int secondaryOffsetX,
-            int secondaryOffsetY
-    ) {
+    public record EmblemView(String encodedEmblem) {
         public static final StreamCodec<ByteBuf, EmblemView> STREAM_CODEC =
                 StreamCodec.ofMember(EmblemView::encode, EmblemView::decode);
 
         public static EmblemView from(OrganizationEmblem emblem) {
-            return new EmblemView(
-                    emblem.background().id(),
-                    emblem.backgroundColor().id(),
-                    emblem.primarySymbol().id(),
-                    emblem.primaryColor().id(),
-                    emblem.secondarySymbol().id(),
-                    emblem.secondaryColor().id(),
-                    emblem.border().id(),
-                    emblem.borderColor().id(),
-                    emblem.primaryOffsetX(),
-                    emblem.primaryOffsetY(),
-                    emblem.secondaryOffsetX(),
-                    emblem.secondaryOffsetY()
-            );
+            return new EmblemView(emblem.toWire());
         }
 
         public static EmblemView defaultView() {
@@ -401,52 +375,16 @@ public record OrganizationDashboardPayload(
         }
 
         public OrganizationEmblem toEmblem() {
-            return OrganizationEmblem.fromWire(String.join(";",
-                    backgroundId,
-                    backgroundColorId,
-                    primarySymbolId,
-                    primaryColorId,
-                    secondarySymbolId,
-                    secondaryColorId,
-                    borderId,
-                    borderColorId,
-                    Integer.toString(primaryOffsetX),
-                    Integer.toString(primaryOffsetY),
-                    Integer.toString(secondaryOffsetX),
-                    Integer.toString(secondaryOffsetY)
-            )).orElse(OrganizationEmblem.defaultEmblem());
+            return OrganizationEmblem.fromWire(encodedEmblem)
+                    .orElse(OrganizationEmblem.defaultEmblem());
         }
 
         private void encode(ByteBuf buffer) {
-            ByteBufCodecs.STRING_UTF8.encode(buffer, backgroundId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, backgroundColorId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, primarySymbolId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, primaryColorId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, secondarySymbolId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, secondaryColorId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, borderId);
-            ByteBufCodecs.STRING_UTF8.encode(buffer, borderColorId);
-            ByteBufCodecs.VAR_INT.encode(buffer, primaryOffsetX);
-            ByteBufCodecs.VAR_INT.encode(buffer, primaryOffsetY);
-            ByteBufCodecs.VAR_INT.encode(buffer, secondaryOffsetX);
-            ByteBufCodecs.VAR_INT.encode(buffer, secondaryOffsetY);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, encodedEmblem);
         }
 
         private static EmblemView decode(ByteBuf buffer) {
-            return new EmblemView(
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.STRING_UTF8.decode(buffer),
-                    ByteBufCodecs.VAR_INT.decode(buffer),
-                    ByteBufCodecs.VAR_INT.decode(buffer),
-                    ByteBufCodecs.VAR_INT.decode(buffer),
-                    ByteBufCodecs.VAR_INT.decode(buffer)
-            );
+            return new EmblemView(ByteBufCodecs.STRING_UTF8.decode(buffer));
         }
     }
 

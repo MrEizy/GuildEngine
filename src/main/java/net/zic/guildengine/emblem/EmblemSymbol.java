@@ -4,31 +4,33 @@ import java.util.Arrays;
 
 public enum EmblemSymbol {
 
-    NONE("none", "None"),
-    STAR("star", "Star"),
-    MOUNTAIN("mountain", "Mountain"),
-    SWORD("sword", "Sword"),
-    FLAME("flame", "Flame"),
-    LEAF("leaf", "Leaf"),
-    CROWN("crown", "Crown"),
-    TRIANGLE("triangle", "Triangle"),
-    CIRCLE("circle", "Circle"),
-    SQUARE("square", "Square");
+    NONE("none"),
+    STAR("star"),
+    MOUNTAIN("mountain"),
+    SWORD("sword"),
+    FLAME("flame"),
+    LEAF("leaf"),
+    CROWN("crown"),
+    TRIANGLE("triangle"),
+    CIRCLE("circle"),
+    SQUARE("square"),
+    SUN("sun"),
+    MOON("moon"),
+    LOTUS("lotus"),
+    WINGS("wings"),
+    HAMMER("hammer"),
+    BOOK("book"),
+    TOWER("tower"),
+    WAVE("wave");
 
     private final String id;
-    private final String displayName;
 
-    private EmblemSymbol(String id, String displayName) {
+    EmblemSymbol(String id) {
         this.id = id;
-        this.displayName = displayName;
     }
 
     public String id() {
         return id;
-    }
-
-    public String displayName() {
-        return displayName;
     }
 
     public String translationKey() {
