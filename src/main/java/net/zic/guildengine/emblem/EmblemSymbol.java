@@ -18,7 +18,7 @@ public enum EmblemSymbol {
     private final String id;
     private final String displayName;
 
-    EmblemSymbol(String id, String displayName) {
+    private EmblemSymbol(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

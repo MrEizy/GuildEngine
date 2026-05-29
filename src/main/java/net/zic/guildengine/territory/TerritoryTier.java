@@ -14,7 +14,7 @@ public enum TerritoryTier {
     private final int level;
     private final String displayName;
 
-    TerritoryTier(int level, String displayName) {
+    private TerritoryTier(int level, String displayName) {
         this.level = level;
         this.displayName = displayName;
     }

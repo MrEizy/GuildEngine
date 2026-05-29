@@ -19,20 +19,17 @@ import net.zic.guildengine.organization.OrganizationManager.JoinStatus;
 import net.zic.guildengine.organization.OrganizationManager.KickStatus;
 import net.zic.guildengine.organization.OrganizationManager.LeaveStatus;
 
-/**
- * Mutates organisation membership, invitations and lifecycle state.
- */
 public final class OrganizationMembershipService {
 
     private final MinecraftServer server;
     private final GuildEngineSavedData data;
 
-    OrganizationMembershipService(MinecraftServer server, GuildEngineSavedData data) {
+    public OrganizationMembershipService(MinecraftServer server, GuildEngineSavedData data) {
         this.server = server;
         this.data = data;
     }
 
-    CreationStatus createOrganization(
+    public CreationStatus createOrganization(
             UUID ownerId,
             String ownerName,
             String requestedName
@@ -40,7 +37,7 @@ public final class OrganizationMembershipService {
         return createOrganization(ownerId, ownerName, requestedName, "");
     }
 
-    CreationStatus createOrganization(
+    public CreationStatus createOrganization(
             UUID ownerId,
             String ownerName,
             String requestedName,
@@ -80,11 +77,11 @@ public final class OrganizationMembershipService {
         return CreationStatus.SUCCESS;
     }
 
-    InviteStatus inviteMember(UUID senderId, UUID targetId) {
+    public InviteStatus inviteMember(UUID senderId, UUID targetId) {
         return inviteMember(senderId, targetId, "");
     }
 
-    InviteStatus inviteMember(
+    public InviteStatus inviteMember(
             UUID senderId,
             UUID targetId,
             String targetName
@@ -126,7 +123,7 @@ public final class OrganizationMembershipService {
         return InviteStatus.SUCCESS;
     }
 
-    CancelInviteStatus cancelInvitation(
+    public CancelInviteStatus cancelInvitation(
             UUID senderId,
             UUID targetId
     ) {
@@ -154,7 +151,7 @@ public final class OrganizationMembershipService {
         return CancelInviteStatus.SUCCESS;
     }
 
-    AcceptStatus acceptInvitation(
+    public AcceptStatus acceptInvitation(
             UUID playerId,
             String playerName,
             String requestedOrganizationName
@@ -167,7 +164,7 @@ public final class OrganizationMembershipService {
         ).orElse(AcceptStatus.ORGANIZATION_NOT_FOUND);
     }
 
-    AcceptStatus acceptInvitation(
+    public AcceptStatus acceptInvitation(
             UUID playerId,
             String playerName,
             UUID organizationId
@@ -200,7 +197,7 @@ public final class OrganizationMembershipService {
         return AcceptStatus.SUCCESS;
     }
 
-    DeclineStatus declineInvitation(
+    public DeclineStatus declineInvitation(
             UUID playerId,
             String requestedOrganizationName
     ) {
@@ -214,7 +211,7 @@ public final class OrganizationMembershipService {
         return declineInvitation(playerId, result.get().id());
     }
 
-    DeclineStatus declineInvitation(
+    public DeclineStatus declineInvitation(
             UUID playerId,
             UUID organizationId
     ) {
@@ -235,8 +232,7 @@ public final class OrganizationMembershipService {
         return DeclineStatus.SUCCESS;
     }
 
-
-    List<Organization> findOpenOrganizations(UUID playerId) {
+    public List<Organization> findOpenOrganizations(UUID playerId) {
         if (data.findByMember(playerId).isPresent()) {
             return List.of();
         }
@@ -252,7 +248,7 @@ public final class OrganizationMembershipService {
                 .toList();
     }
 
-    JoinStatus joinOpenOrganization(
+    public JoinStatus joinOpenOrganization(
             UUID playerId,
             String playerName,
             UUID organizationId
@@ -284,7 +280,7 @@ public final class OrganizationMembershipService {
         return JoinStatus.SUCCESS;
     }
 
-    LeaveStatus leaveOrganization(UUID playerId) {
+    public LeaveStatus leaveOrganization(UUID playerId) {
         Optional<Organization> result = data.findByMember(playerId);
 
         if (result.isEmpty()) {
@@ -303,7 +299,7 @@ public final class OrganizationMembershipService {
         return LeaveStatus.SUCCESS;
     }
 
-    KickStatus kickMember(UUID senderId, UUID targetId) {
+    public KickStatus kickMember(UUID senderId, UUID targetId) {
         Optional<Organization> result = data.findByMember(senderId);
 
         if (result.isEmpty()) {
@@ -337,7 +333,6 @@ public final class OrganizationMembershipService {
         return KickStatus.SUCCESS;
     }
 
-
     public int maximumMembersFor(Organization organization) {
         return Math.min(
                 organization.settings().memberLimit(),
@@ -345,7 +340,7 @@ public final class OrganizationMembershipService {
         );
     }
 
-    DisbandStatus disbandOrganization(UUID senderId) {
+    public DisbandStatus disbandOrganization(UUID senderId) {
         Optional<Organization> result = data.findByMember(senderId);
 
         if (result.isEmpty()) {
@@ -358,14 +353,13 @@ public final class OrganizationMembershipService {
             return DisbandStatus.NO_PERMISSION;
         }
 
-
         TerritoryManager.get(server).removeAnchorsForOrganization(organization.id());
         data.removeOrganization(organization.id());
 
         return DisbandStatus.SUCCESS;
     }
 
-    void refreshKnownName(UUID playerId, String playerName) {
+    public void refreshKnownName(UUID playerId, String playerName) {
         Optional<Organization> membership = data.findByMember(playerId);
 
         if (membership.isPresent()
@@ -404,6 +398,5 @@ public final class OrganizationMembershipService {
             organization.removeInvitation(playerId);
         }
     }
-
 
 }

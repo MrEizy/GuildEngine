@@ -6,9 +6,6 @@ import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
-/**
- * Handles inexpensive dashboard refresh and territory-map requests.
- */
 public final class DashboardRequestHandler {
 
     private DashboardRequestHandler() {
@@ -29,7 +26,6 @@ public final class DashboardRequestHandler {
             );
             return;
         }
-
 
         OrganizationDashboardSync.silentlyRefresh(player);
     }

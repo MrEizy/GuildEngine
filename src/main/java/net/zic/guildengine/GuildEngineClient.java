@@ -59,7 +59,7 @@ public class GuildEngineClient {
     }
 
     @SubscribeEvent
-    static void onClientSetup(FMLClientSetupEvent event) {
+    public static void onClientSetup(FMLClientSetupEvent event) {
 
     }
 }

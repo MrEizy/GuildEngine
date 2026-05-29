@@ -18,18 +18,17 @@ import net.zic.guildengine.organization.OrganizationManager.RenameStatus;
 import net.zic.guildengine.organization.OrganizationManager.RoleChangeStatus;
 import net.zic.guildengine.organization.OrganizationManager.SettingsChangeStatus;
 
-
-final class OrganizationGovernanceService {
+public final class OrganizationGovernanceService {
 
     private final MinecraftServer server;
     private final GuildEngineSavedData data;
 
-    OrganizationGovernanceService(MinecraftServer server, GuildEngineSavedData data) {
+    public OrganizationGovernanceService(MinecraftServer server, GuildEngineSavedData data) {
         this.server = server;
         this.data = data;
     }
 
-    RoleChangeStatus changeMemberRole(
+    public RoleChangeStatus changeMemberRole(
             UUID senderId,
             UUID targetId,
             String roleId
@@ -80,7 +79,7 @@ final class OrganizationGovernanceService {
         return RoleChangeStatus.SUCCESS;
     }
 
-    PermissionChangeStatus setRolePermission(
+    public PermissionChangeStatus setRolePermission(
             UUID senderId,
             String roleId,
             OrganizationPermission permission,
@@ -115,7 +114,7 @@ final class OrganizationGovernanceService {
         return PermissionChangeStatus.SUCCESS;
     }
 
-    CustomRoleStatus createCustomRole(
+    public CustomRoleStatus createCustomRole(
             UUID senderId,
             String requestedName
     ) {
@@ -151,7 +150,7 @@ final class OrganizationGovernanceService {
         return CustomRoleStatus.SUCCESS;
     }
 
-    CustomRoleStatus renameCustomRole(
+    public CustomRoleStatus renameCustomRole(
             UUID senderId,
             String roleId,
             String requestedName
@@ -193,7 +192,7 @@ final class OrganizationGovernanceService {
         return CustomRoleStatus.SUCCESS;
     }
 
-    CustomRoleStatus deleteCustomRole(
+    public CustomRoleStatus deleteCustomRole(
             UUID senderId,
             String roleId
     ) {
@@ -219,8 +218,7 @@ final class OrganizationGovernanceService {
         return CustomRoleStatus.SUCCESS;
     }
 
-
-    SettingsChangeStatus setFriendlyFire(
+    public SettingsChangeStatus setFriendlyFire(
             UUID senderId,
             boolean enabled
     ) {
@@ -244,7 +242,7 @@ final class OrganizationGovernanceService {
         return SettingsChangeStatus.SUCCESS;
     }
 
-    SettingsChangeStatus setRecruitmentMode(
+    public SettingsChangeStatus setRecruitmentMode(
             UUID senderId,
             RecruitmentMode mode
     ) {
@@ -268,7 +266,7 @@ final class OrganizationGovernanceService {
         return SettingsChangeStatus.SUCCESS;
     }
 
-    SettingsChangeStatus setMemberLimit(
+    public SettingsChangeStatus setMemberLimit(
             UUID senderId,
             int requestedLimit
     ) {
@@ -297,7 +295,7 @@ final class OrganizationGovernanceService {
         return SettingsChangeStatus.SUCCESS;
     }
 
-    RenameStatus renameOrganization(
+    public RenameStatus renameOrganization(
             UUID senderId,
             String requestedName
     ) {
@@ -333,7 +331,7 @@ final class OrganizationGovernanceService {
         return RenameStatus.SUCCESS;
     }
 
-    LeaderTitleStatus setLeaderTitle(
+    public LeaderTitleStatus setLeaderTitle(
             UUID senderId,
             String requestedTitle
     ) {
@@ -363,7 +361,7 @@ final class OrganizationGovernanceService {
         return LeaderTitleStatus.SUCCESS;
     }
 
-    MottoStatus setMotto(
+    public MottoStatus setMotto(
             UUID senderId,
             String requestedMotto
     ) {
@@ -393,7 +391,7 @@ final class OrganizationGovernanceService {
         return MottoStatus.SUCCESS;
     }
 
-    EmblemChangeStatus setEmblem(
+    public EmblemChangeStatus setEmblem(
             UUID senderId,
             OrganizationEmblem emblem
     ) {

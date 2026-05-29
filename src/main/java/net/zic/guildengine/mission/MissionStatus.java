@@ -22,7 +22,7 @@ public enum MissionStatus {
     private final String displayName;
     private final int sortOrder;
 
-    MissionStatus(String id, String displayName, int sortOrder) {
+    private MissionStatus(String id, String displayName, int sortOrder) {
         this.id = id;
         this.displayName = displayName;
         this.sortOrder = sortOrder;

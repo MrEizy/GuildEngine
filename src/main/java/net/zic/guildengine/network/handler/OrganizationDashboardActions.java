@@ -17,15 +17,12 @@ import static net.zic.guildengine.network.handler.ServerPayloadSupport.notice;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseUuid;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.singular;
 
-/**
- * Handles organisation membership, role, identity, emblem, settings and chat mutations.
- */
-final class OrganizationDashboardActions {
+public final class OrganizationDashboardActions {
 
     private OrganizationDashboardActions() {
     }
 
-    static void setEmblem(
+    public static void setEmblem(
             ServerPlayer sender,
             OrganizationManager manager,
             String encodedEmblem
@@ -46,8 +43,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-
-    static void acceptInvitation(
+    public static void acceptInvitation(
             ServerPlayer player,
             OrganizationManager manager,
             String organizationId
@@ -74,7 +70,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void declineInvitation(
+    public static void declineInvitation(
             ServerPlayer player,
             OrganizationManager manager,
             String organizationId
@@ -95,7 +91,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void joinOpenOrganization(
+    public static void joinOpenOrganization(
             ServerPlayer player,
             OrganizationManager manager,
             String organizationId
@@ -122,7 +118,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void invitePlayer(
+    public static void invitePlayer(
             ServerPlayer sender,
             OrganizationManager manager,
             String playerId
@@ -162,7 +158,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void cancelInvitation(
+    public static void cancelInvitation(
             ServerPlayer sender,
             OrganizationManager manager,
             String playerId
@@ -184,7 +180,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void kickMember(
+    public static void kickMember(
             ServerPlayer sender,
             OrganizationManager manager,
             String playerId
@@ -207,7 +203,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setMemberRole(
+    public static void setMemberRole(
             ServerPlayer sender,
             OrganizationManager manager,
             String playerId,
@@ -233,7 +229,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setRolePermission(
+    public static void setRolePermission(
             ServerPlayer sender,
             OrganizationManager manager,
             String roleId,
@@ -267,7 +263,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void createRole(
+    public static void createRole(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedName
@@ -286,7 +282,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void renameRole(
+    public static void renameRole(
             ServerPlayer sender,
             OrganizationManager manager,
             String roleId,
@@ -307,7 +303,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void deleteRole(
+    public static void deleteRole(
             ServerPlayer sender,
             OrganizationManager manager,
             String roleId
@@ -324,7 +320,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setFriendlyFire(
+    public static void setFriendlyFire(
             ServerPlayer sender,
             OrganizationManager manager,
             boolean enabled
@@ -341,7 +337,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setRecruitmentMode(
+    public static void setRecruitmentMode(
             ServerPlayer sender,
             OrganizationManager manager,
             String modeId
@@ -367,7 +363,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setMemberLimit(
+    public static void setMemberLimit(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedLimit
@@ -393,7 +389,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void leaveOrganization(
+    public static void leaveOrganization(
             ServerPlayer sender,
             OrganizationManager manager
     ) {
@@ -407,7 +403,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void disbandOrganization(
+    public static void disbandOrganization(
             ServerPlayer sender,
             OrganizationManager manager
     ) {
@@ -430,8 +426,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-
-    static void createOrganization(
+    public static void createOrganization(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedName,
@@ -463,7 +458,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void renameOrganization(
+    public static void renameOrganization(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedName
@@ -483,7 +478,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setLeaderTitle(
+    public static void setLeaderTitle(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedTitle
@@ -514,7 +509,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void setMotto(
+    public static void setMotto(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedMotto
@@ -535,7 +530,7 @@ final class OrganizationDashboardActions {
         }
     }
 
-    static void sendChatMessage(
+    public static void sendChatMessage(
             ServerPlayer sender,
             OrganizationManager manager,
             String requestedMessage

@@ -17,7 +17,7 @@ public enum EmblemColor {
     private final String displayName;
     private final int argb;
 
-    EmblemColor(String id, String displayName, int argb) {
+    private EmblemColor(String id, String displayName, int argb) {
         this.id = id;
         this.displayName = displayName;
         this.argb = argb;

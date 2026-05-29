@@ -1,14 +1,11 @@
 package net.zic.guildengine.mission;
 
-/**
- * Validates the user-authored text portion of mission definitions.
- */
-final class MissionTextValidator {
+public final class MissionTextValidator {
 
     private MissionTextValidator() {
     }
 
-    static MissionText validate(
+    public static MissionText validate(
             String requestedTitle,
             String requestedDescription,
             String requestedRewardText
@@ -41,7 +38,7 @@ final class MissionTextValidator {
                 && value.chars().noneMatch(Character::isISOControl);
     }
 
-    record MissionText(
+    public record MissionText(
             MissionManager.CreateStatus status,
             String title,
             String description,

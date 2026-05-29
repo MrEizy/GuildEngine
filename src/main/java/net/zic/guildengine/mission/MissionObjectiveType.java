@@ -20,7 +20,7 @@ public enum MissionObjectiveType {
     private final String id;
     private final String displayName;
 
-    MissionObjectiveType(String id, String displayName) {
+    private MissionObjectiveType(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

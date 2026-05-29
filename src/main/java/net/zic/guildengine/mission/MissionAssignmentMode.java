@@ -17,7 +17,7 @@ public enum MissionAssignmentMode {
     private final String id;
     private final String displayName;
 
-    MissionAssignmentMode(String id, String displayName) {
+    private MissionAssignmentMode(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

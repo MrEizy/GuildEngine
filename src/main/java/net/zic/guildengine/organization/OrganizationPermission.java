@@ -21,7 +21,7 @@ public enum OrganizationPermission {
     private final String displayName;
     private final String translationKey;
 
-    OrganizationPermission(String id, String displayName, String translationKey) {
+    private OrganizationPermission(String id, String displayName, String translationKey) {
         this.id = id;
         this.displayName = displayName;
         this.translationKey = translationKey;
@@ -30,7 +30,6 @@ public enum OrganizationPermission {
     public String id() {
         return id;
     }
-
 
     public String displayName() {
         return displayName;

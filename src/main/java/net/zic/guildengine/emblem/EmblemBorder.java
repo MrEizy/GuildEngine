@@ -12,7 +12,7 @@ public enum EmblemBorder {
     private final String id;
     private final String displayName;
 
-    EmblemBorder(String id, String displayName) {
+    private EmblemBorder(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

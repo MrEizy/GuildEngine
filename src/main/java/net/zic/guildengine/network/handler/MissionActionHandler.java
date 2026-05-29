@@ -16,9 +16,6 @@ import static net.zic.guildengine.network.handler.ServerPayloadSupport.notice;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseUuid;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.singular;
 
-/**
- * Executes mission-specific payload actions and maps service statuses to translated notices.
- */
 public final class MissionActionHandler {
 
     private MissionActionHandler() {

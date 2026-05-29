@@ -13,15 +13,12 @@ import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseSlot
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseUuid;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.singular;
 
-/**
- * Handles cross-organisation, territory and treasury dashboard mutations.
- */
-final class FeatureDashboardActions {
+public final class FeatureDashboardActions {
 
     private FeatureDashboardActions() {
     }
 
-    static void proposeAlliance(
+    public static void proposeAlliance(
             ServerPlayer sender,
             AllianceManager manager,
             String organizationId
@@ -39,7 +36,7 @@ final class FeatureDashboardActions {
         );
     }
 
-    static void acceptAllianceRequest(
+    public static void acceptAllianceRequest(
             ServerPlayer sender,
             AllianceManager manager,
             String requestId
@@ -57,7 +54,7 @@ final class FeatureDashboardActions {
         );
     }
 
-    static void declineAllianceRequest(
+    public static void declineAllianceRequest(
             ServerPlayer sender,
             AllianceManager manager,
             String requestId
@@ -75,7 +72,7 @@ final class FeatureDashboardActions {
         );
     }
 
-    static void cancelAllianceRequest(
+    public static void cancelAllianceRequest(
             ServerPlayer sender,
             AllianceManager manager,
             String requestId
@@ -93,7 +90,7 @@ final class FeatureDashboardActions {
         );
     }
 
-    static void endAlliance(
+    public static void endAlliance(
             ServerPlayer sender,
             AllianceManager manager,
             String allianceId
@@ -111,8 +108,7 @@ final class FeatureDashboardActions {
         );
     }
 
-
-    static void upgradeTerritoryAnchor(
+    public static void upgradeTerritoryAnchor(
             ServerPlayer sender,
             TerritoryManager manager,
             String anchorId
@@ -135,7 +131,7 @@ final class FeatureDashboardActions {
         }
     }
 
-    static void renameTerritoryAnchor(
+    public static void renameTerritoryAnchor(
             ServerPlayer sender,
             TerritoryManager manager,
             String anchorId,
@@ -159,8 +155,7 @@ final class FeatureDashboardActions {
         }
     }
 
-
-    static void depositTreasuryStack(
+    public static void depositTreasuryStack(
             ServerPlayer sender,
             TreasuryManager manager,
             String slotValue
@@ -185,7 +180,7 @@ final class FeatureDashboardActions {
         }
     }
 
-    static void withdrawTreasuryStack(
+    public static void withdrawTreasuryStack(
             ServerPlayer sender,
             TreasuryManager manager,
             String slotValue
@@ -210,7 +205,7 @@ final class FeatureDashboardActions {
         }
     }
 
-    static void handleAllianceStatus(
+    private static void handleAllianceStatus(
             ServerPlayer sender,
             AllianceManager.ActionStatus status,
             String successMessageKey

@@ -8,12 +8,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Stable facade for organisation queries and mutations.
- *
- * <p>Focused membership and governance services contain the mutation rules,
- * keeping consumers independent of the internal organisation workflow.</p>
- */
 public final class OrganizationManager {
 
     private final GuildEngineSavedData data;

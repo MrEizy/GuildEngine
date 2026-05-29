@@ -27,7 +27,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-
 public final class TerritoryManager {
 
     public static final int MIN_FLAG_NAME_LENGTH = 2;
@@ -72,7 +71,6 @@ public final class TerritoryManager {
                 .filter(anchor -> anchor.position().equals(position))
                 .findFirst();
     }
-
 
     public List<TerritoryAnchor> findInfluencingAnchors(ServerLevel level, BlockPos position) {
         String dimensionId = dimensionId(level);
@@ -132,13 +130,6 @@ public final class TerritoryManager {
         return findInfluencesAt(level, position, viewerPlayerId).stream().findFirst();
     }
 
-    /**
-     * Creates a reusable influence lookup for multiple positions in the same dimension.
-     *
-     * <p>Dashboard maps request many neighbouring chunks at once. Caching the
-     * dimension anchor set and viewer relationships prevents repeating identical
-     * organisation/alliance lookups for every cell.</p>
-     */
     public InfluenceQuery createInfluenceQuery(ServerLevel level, UUID viewerPlayerId) {
         return new InfluenceQuery(level, viewerPlayerId);
     }

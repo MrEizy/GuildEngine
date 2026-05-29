@@ -12,12 +12,6 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
-/**
- * Registers Guild Engine's network payloads.
- *
- * <p>Server-side payload behaviour lives in focused handlers instead of this
- * registrar so networking setup remains readable as features grow.</p>
- */
 public final class GuildEngineNetwork {
 
     private GuildEngineNetwork() {

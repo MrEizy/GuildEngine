@@ -1,6 +1,5 @@
 package net.zic.guildengine.client.ui;
 
-
 public enum DashboardQuickAccessTarget {
     DASHBOARD("dashboard", DashboardTab.DASHBOARD),
     MEMBERS("members", DashboardTab.MEMBERS),
@@ -18,7 +17,7 @@ public enum DashboardQuickAccessTarget {
     private final String id;
     private final DashboardTab tab;
 
-    DashboardQuickAccessTarget(String id, DashboardTab tab) {
+    private DashboardQuickAccessTarget(String id, DashboardTab tab) {
         this.id = id;
         this.tab = tab;
     }

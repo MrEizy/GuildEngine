@@ -6,15 +6,12 @@ import net.zic.guildengine.Config;
 
 import java.util.UUID;
 
-/**
- * Shared validation and translated-notice helpers for server payload handlers.
- */
-final class ServerPayloadSupport {
+public final class ServerPayloadSupport {
 
     private ServerPayloadSupport() {
     }
 
-    static Integer parseSlot(ServerPlayer player, String value) {
+    public static Integer parseSlot(ServerPlayer player, String value) {
         try {
             return Integer.parseInt(value);
         } catch (NumberFormatException exception) {
@@ -23,7 +20,7 @@ final class ServerPayloadSupport {
         }
     }
 
-    static UUID parseUuid(ServerPlayer player, String value) {
+    public static UUID parseUuid(ServerPlayer player, String value) {
         UUID id = tryParseUuid(value);
 
         if (id == null) {
@@ -33,7 +30,7 @@ final class ServerPayloadSupport {
         return id;
     }
 
-    static UUID tryParseUuid(String value) {
+    public static UUID tryParseUuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException exception) {
@@ -41,15 +38,15 @@ final class ServerPayloadSupport {
         }
     }
 
-    static void notice(ServerPlayer player, String translationKey, Object... arguments) {
+    public static void notice(ServerPlayer player, String translationKey, Object... arguments) {
         player.sendSystemMessage(Component.translatable(translationKey, arguments));
     }
 
-    static void notice(ServerPlayer player, Component message) {
+    public static void notice(ServerPlayer player, Component message) {
         player.sendSystemMessage(message);
     }
 
-    static String singular() {
+    public static String singular() {
         return Config.ORGANIZATION_SINGULAR.get();
     }
 }

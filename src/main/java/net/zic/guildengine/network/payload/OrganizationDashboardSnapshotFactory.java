@@ -53,22 +53,16 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload.Treasury
 
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.*;
 
-/**
- * Builds the client-facing dashboard snapshot from server state.
- *
- * <p>The wire payload remains a compact data model and codec while expensive
- * data gathering and view construction are isolated here.</p>
- */
-final class OrganizationDashboardSnapshotFactory {
+public final class OrganizationDashboardSnapshotFactory {
 
     private OrganizationDashboardSnapshotFactory() {
     }
 
-    static OrganizationDashboardPayload openFor(ServerPlayer player) {
+    public static OrganizationDashboardPayload openFor(ServerPlayer player) {
         return openFor(player, "dashboard");
     }
 
-    static OrganizationDashboardPayload openFor(
+    public static OrganizationDashboardPayload openFor(
             ServerPlayer player,
             String initialPanelId
     ) {
@@ -82,7 +76,7 @@ final class OrganizationDashboardSnapshotFactory {
         );
     }
 
-    static OrganizationDashboardPayload syncFor(ServerPlayer player) {
+    public static OrganizationDashboardPayload syncFor(ServerPlayer player) {
         return createFor(
                 player,
                 false,
@@ -93,7 +87,7 @@ final class OrganizationDashboardSnapshotFactory {
         );
     }
 
-    static OrganizationDashboardPayload syncForTerritoryMap(
+    public static OrganizationDashboardPayload syncForTerritoryMap(
             ServerPlayer player,
             int centerChunkX,
             int centerChunkZ,
@@ -109,7 +103,7 @@ final class OrganizationDashboardSnapshotFactory {
         );
     }
 
-    static OrganizationDashboardPayload createFor(ServerPlayer player) {
+    public static OrganizationDashboardPayload createFor(ServerPlayer player) {
         return openFor(player);
     }
 
@@ -492,7 +486,6 @@ final class OrganizationDashboardSnapshotFactory {
         );
     }
 
-
     private static int permissionsForMember(Organization organization, ServerPlayer player) {
         int flags = 0;
 
@@ -664,7 +657,6 @@ final class OrganizationDashboardSnapshotFactory {
 
         return List.copyOf(cells);
     }
-
 
     private static int clampTerritoryMapRadius(int radius) {
         return Math.max(

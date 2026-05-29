@@ -1,9 +1,6 @@
 package net.zic.guildengine.organization;
 
-/**
- * Central validation rules for user-authored organisation text.
- */
-final class OrganizationInputPolicy {
+public final class OrganizationInputPolicy {
 
     private static final int MIN_NAME_LENGTH = 3;
     private static final int MAX_NAME_LENGTH = 32;
@@ -16,19 +13,19 @@ final class OrganizationInputPolicy {
     private OrganizationInputPolicy() {
     }
 
-    static boolean isValidName(String name) {
+    public static boolean isValidName(String name) {
         return hasSafeLength(name, MIN_NAME_LENGTH, MAX_NAME_LENGTH);
     }
 
-    static boolean isValidRoleName(String name) {
+    public static boolean isValidRoleName(String name) {
         return hasSafeLength(name, MIN_ROLE_NAME_LENGTH, MAX_ROLE_NAME_LENGTH);
     }
 
-    static boolean isValidLeaderTitle(String title) {
+    public static boolean isValidLeaderTitle(String title) {
         return hasSafeLength(title, MIN_LEADER_TITLE_LENGTH, MAX_LEADER_TITLE_LENGTH);
     }
 
-    static boolean isValidMotto(String motto) {
+    public static boolean isValidMotto(String motto) {
         return motto.length() <= MAX_MOTTO_LENGTH
                 && hasNoControlCharacters(motto);
     }

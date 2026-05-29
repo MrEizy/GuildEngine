@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 
 import java.util.Arrays;
 
-
 public enum RecruitmentMode {
 
     INVITE_ONLY("invite_only", "Invite Only"),
@@ -19,7 +18,7 @@ public enum RecruitmentMode {
     private final String id;
     private final String displayName;
 
-    RecruitmentMode(String id, String displayName) {
+    private RecruitmentMode(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

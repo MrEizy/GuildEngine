@@ -2,7 +2,6 @@ package net.zic.guildengine.client.ui;
 
 import java.util.Arrays;
 
-
 public enum DashboardThemePreset {
 
     GOLD(
@@ -67,7 +66,7 @@ public enum DashboardThemePreset {
     private final int panelHovered;
     private final int selectedBackground;
 
-    DashboardThemePreset(
+    private DashboardThemePreset(
             String id,
             String displayName,
             int veil,

@@ -19,9 +19,6 @@ import java.util.UUID;
 
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.tryParseUuid;
 
-/**
- * Dispatches dashboard actions and refreshes all potentially affected viewers.
- */
 public final class DashboardActionHandler {
 
     private DashboardActionHandler() {
@@ -40,7 +37,6 @@ public final class DashboardActionHandler {
         AllianceManager allianceManager = AllianceManager.get(server);
         TerritoryManager territoryManager = TerritoryManager.get(server);
         TreasuryManager treasuryManager = TreasuryManager.get(server);
-
 
         Set<UUID> affectedPlayers = new LinkedHashSet<>();
         collectAffectedPlayers(affectedPlayers, player, manager, payload);

@@ -1,6 +1,8 @@
 package net.zic.guildengine.client.ui.element;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.lucent.easygui.gui.UIFrame;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
@@ -33,8 +35,8 @@ public final class UiStepSlider extends UiSurface {
         this.changed = changed;
         this.value = clamp(value);
 
-        addChild(new UiButton(frame, 2, 2, 18, 16, Component.translatable("gui.guildengine.control.decrease"), () -> setValue(this.value - this.step)));
-        addChild(new UiButton(frame, width - 20, 2, 18, 16, Component.translatable("gui.guildengine.control.increase"), () -> setValue(this.value + this.step)));
+        addChild(new UiButton(frame, 2, 2, 18, 16, Component.translatable("gui.guildengine.control.decrease"), () -> setValue(this.value - modifiedStep())));
+        addChild(new UiButton(frame, width - 20, 2, 18, 16, Component.translatable("gui.guildengine.control.increase"), () -> setValue(this.value + modifiedStep())));
     }
 
     public void setValue(int value) {
@@ -59,6 +61,27 @@ public final class UiStepSlider extends UiSurface {
         int knobX = trackLeft + Math.round((trackRight - trackLeft - 4) * ratio);
         graphics.fill(trackLeft, trackY, knobX + 2, trackY + 2, GuildEngineTheme.GOLD_DARK);
         graphics.fill(knobX, trackY - 3, knobX + 4, trackY + 5, GuildEngineTheme.GOLD);
+    }
+
+    private int modifiedStep() {
+        if (isKeyDown(InputConstants.KEY_LSHIFT)
+                || isKeyDown(InputConstants.KEY_RSHIFT)) {
+            return step * 10;
+        }
+
+        if (isKeyDown(InputConstants.KEY_LCONTROL)
+                || isKeyDown(InputConstants.KEY_RCONTROL)) {
+            return step * 5;
+        }
+
+        return step;
+    }
+
+    private boolean isKeyDown(int key) {
+        return InputConstants.isKeyDown(
+                Minecraft.getInstance().getWindow(),
+                key
+        );
     }
 
     private int clamp(int value) {

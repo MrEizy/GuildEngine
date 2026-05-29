@@ -12,7 +12,7 @@ public enum EmblemBackground {
     private final String id;
     private final String displayName;
 
-    EmblemBackground(String id, String displayName) {
+    private EmblemBackground(String id, String displayName) {
         this.id = id;
         this.displayName = displayName;
     }

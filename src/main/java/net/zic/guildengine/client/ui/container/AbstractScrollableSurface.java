@@ -6,10 +6,7 @@ import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.zic.guildengine.client.ui.element.UiSurface;
 
-/**
- * Shared bounded mouse-wheel and button scrolling behaviour for dashboard list surfaces.
- */
-abstract class AbstractScrollableSurface extends UiSurface {
+public abstract class AbstractScrollableSurface extends UiSurface {
 
     protected int scrollOffset;
 
