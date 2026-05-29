@@ -52,6 +52,15 @@ public final class OrganizationDashboardSync {
         );
     }
 
+    public static void silentlyRefreshTerritoryMap(ServerPlayer player) {
+        silentlyRefreshTerritoryMap(
+                player,
+                player.blockPosition().getX() >> 4,
+                player.blockPosition().getZ() >> 4,
+                OrganizationDashboardPayload.DEFAULT_TERRITORY_MAP_RADIUS
+        );
+    }
+
     public static void silentlyRefreshOnlinePlayers(
             MinecraftServer server,
             Collection<UUID> playerIds
@@ -61,6 +70,19 @@ public final class OrganizationDashboardSync {
 
             if (player != null) {
                 silentlyRefresh(player);
+            }
+        }
+    }
+
+    public static void silentlyRefreshOnlinePlayersWithTerritoryMap(
+            MinecraftServer server,
+            Collection<UUID> playerIds
+    ) {
+        for (UUID playerId : playerIds) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+
+            if (player != null) {
+                silentlyRefreshTerritoryMap(player);
             }
         }
     }

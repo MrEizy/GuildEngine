@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.zic.guildengine.GuildEngine;
@@ -11,8 +12,10 @@ import net.zic.guildengine.alliance.AllianceRequest;
 import net.zic.guildengine.alliance.OrganizationAlliance;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.territory.TerritoryAnchor;
+import net.zic.guildengine.territory.TerritoryInfluenceIndex;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,12 +55,16 @@ public final class GuildEngineSavedData extends SavedData {
     private final Map<UUID, AllianceRequest> allianceRequests;
     private final Map<UUID, OrganizationAlliance> alliances;
     private final Map<UUID, TerritoryAnchor> territoryAnchors;
+    private final TerritoryInfluenceIndex territoryInfluenceIndex;
+    private final Map<UUID, Long> missionExpirationSweepWindows;
 
     public GuildEngineSavedData() {
         this.organizations = new LinkedHashMap<>();
         this.allianceRequests = new LinkedHashMap<>();
         this.alliances = new LinkedHashMap<>();
         this.territoryAnchors = new LinkedHashMap<>();
+        this.territoryInfluenceIndex = new TerritoryInfluenceIndex(List.of());
+        this.missionExpirationSweepWindows = new HashMap<>();
     }
 
     private GuildEngineSavedData(
@@ -98,6 +105,9 @@ public final class GuildEngineSavedData extends SavedData {
                 territoryAnchors.put(anchor.id(), anchor);
             }
         }
+
+        this.territoryInfluenceIndex = new TerritoryInfluenceIndex(territoryAnchors.values());
+        this.missionExpirationSweepWindows = new HashMap<>();
     }
 
     public static GuildEngineSavedData get(MinecraftServer server) {
@@ -169,6 +179,15 @@ public final class GuildEngineSavedData extends SavedData {
         return Optional.ofNullable(territoryAnchors.get(anchorId));
     }
 
+    public List<TerritoryAnchor> findInfluencingTerritoryAnchors(String dimensionId, ChunkPos chunk) {
+        return territoryInfluenceIndex.findInfluencingAnchors(dimensionId, chunk);
+    }
+
+    public boolean beginMissionExpirationSweep(UUID organizationId, long sweepWindow) {
+        Long previous = missionExpirationSweepWindows.put(organizationId, sweepWindow);
+        return previous == null || previous.longValue() != sweepWindow;
+    }
+
     public void addOrganization(Organization organization) {
         organizations.put(organization.id(), organization);
         setDirty();
@@ -186,9 +205,15 @@ public final class GuildEngineSavedData extends SavedData {
                 alliance.involves(organizationId)
         );
 
-        changed |= territoryAnchors.values().removeIf(anchor ->
+        boolean territoriesRemoved = territoryAnchors.values().removeIf(anchor ->
                 anchor.organizationId().equals(organizationId)
         );
+        changed |= territoriesRemoved;
+
+        if (territoriesRemoved) {
+            territoryInfluenceIndex.rebuild(territoryAnchors.values());
+        }
+        missionExpirationSweepWindows.remove(organizationId);
 
         if (changed) {
             setDirty();
@@ -224,16 +249,23 @@ public final class GuildEngineSavedData extends SavedData {
     }
 
     public void addTerritoryAnchor(TerritoryAnchor anchor) {
-        territoryAnchors.put(anchor.id(), anchor);
+        TerritoryAnchor previous = territoryAnchors.put(anchor.id(), anchor);
+        if (previous != null) {
+            territoryInfluenceIndex.update(previous, anchor);
+        } else {
+            territoryInfluenceIndex.add(anchor);
+        }
         setDirty();
     }
 
     public void updateTerritoryAnchor(TerritoryAnchor anchor) {
-        if (!territoryAnchors.containsKey(anchor.id())) {
+        TerritoryAnchor previous = territoryAnchors.get(anchor.id());
+        if (previous == null) {
             return;
         }
 
         territoryAnchors.put(anchor.id(), anchor);
+        territoryInfluenceIndex.update(previous, anchor);
         setDirty();
     }
 
@@ -241,6 +273,7 @@ public final class GuildEngineSavedData extends SavedData {
         TerritoryAnchor removed = territoryAnchors.remove(anchorId);
 
         if (removed != null) {
+            territoryInfluenceIndex.remove(removed);
             setDirty();
         }
 

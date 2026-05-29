@@ -59,6 +59,7 @@ public record OrganizationDashboardPayload(
         boolean hasCurrentTerritoryInfluence,
         TerritoryInfluenceView currentTerritoryInfluence,
         int maximumTerritoryFlags,
+        boolean territoryMapIncluded,
         String territoryMapDimensionId,
         int territoryMapCenterChunkX,
         int territoryMapCenterChunkZ,
@@ -171,6 +172,7 @@ public record OrganizationDashboardPayload(
         ByteBufCodecs.BOOL.encode(buffer, hasCurrentTerritoryInfluence);
         TerritoryInfluenceView.STREAM_CODEC.encode(buffer, currentTerritoryInfluence);
         ByteBufCodecs.VAR_INT.encode(buffer, maximumTerritoryFlags);
+        ByteBufCodecs.BOOL.encode(buffer, territoryMapIncluded);
         ByteBufCodecs.STRING_UTF8.encode(buffer, territoryMapDimensionId);
         ByteBufCodecs.VAR_INT.encode(buffer, territoryMapCenterChunkX);
         ByteBufCodecs.VAR_INT.encode(buffer, territoryMapCenterChunkZ);
@@ -219,6 +221,7 @@ public record OrganizationDashboardPayload(
                 ByteBufCodecs.BOOL.decode(buffer),
                 TerritoryInfluenceView.STREAM_CODEC.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
+                ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.STRING_UTF8.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
@@ -259,6 +262,64 @@ public record OrganizationDashboardPayload(
     public static OrganizationDashboardPayload createFor(ServerPlayer player) {
         return OrganizationDashboardSnapshotFactory.createFor(player);
     }
+
+    public OrganizationDashboardPayload retainingTerritoryMapFrom(OrganizationDashboardPayload previous) {
+        if (territoryMapIncluded
+                || previous == null
+                || !previous.territoryMapIncluded()
+                || !featureEnabled(FEATURE_TERRITORY)) {
+            return this;
+        }
+
+        return new OrganizationDashboardPayload(
+                openScreen,
+                initialPanelId,
+                singularName,
+                pluralName,
+                leaderTitle,
+                motto,
+                hasOrganization,
+                organizationName,
+                emblem,
+                viewerRoleId,
+                memberCount,
+                maximumMembers,
+                serverMaximumMembers,
+                friendlyFire,
+                recruitmentModeId,
+                featureFlags,
+                viewerPermissionFlags,
+                members,
+                receivedInvitations,
+                openOrganizations,
+                outgoingInvitations,
+                recruitablePlayers,
+                roles,
+                chatMessages,
+                treasuryCapacity,
+                viewerCanViewTreasury,
+                viewerCanDepositTreasury,
+                viewerCanWithdrawTreasury,
+                treasuryStacks,
+                inventoryStacks,
+                missions,
+                alliances,
+                incomingAllianceRequests,
+                outgoingAllianceRequests,
+                allianceCandidates,
+                territoryAnchors,
+                hasCurrentTerritoryInfluence,
+                currentTerritoryInfluence,
+                maximumTerritoryFlags,
+                true,
+                previous.territoryMapDimensionId(),
+                previous.territoryMapCenterChunkX(),
+                previous.territoryMapCenterChunkZ(),
+                previous.territoryMapRadius(),
+                previous.territoryMapChunks()
+        );
+    }
+
     public boolean featureEnabled(int feature) {
         return (featureFlags & feature) != 0;
     }

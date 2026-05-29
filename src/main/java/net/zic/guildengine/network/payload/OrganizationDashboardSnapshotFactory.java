@@ -72,7 +72,8 @@ public final class OrganizationDashboardSnapshotFactory {
                 initialPanelId == null ? "dashboard" : initialPanelId,
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
-                DEFAULT_TERRITORY_MAP_RADIUS
+                DEFAULT_TERRITORY_MAP_RADIUS,
+                true
         );
     }
 
@@ -83,7 +84,8 @@ public final class OrganizationDashboardSnapshotFactory {
                 "dashboard",
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
-                DEFAULT_TERRITORY_MAP_RADIUS
+                DEFAULT_TERRITORY_MAP_RADIUS,
+                false
         );
     }
 
@@ -99,7 +101,8 @@ public final class OrganizationDashboardSnapshotFactory {
                 "dashboard",
                 centerChunkX,
                 centerChunkZ,
-                clampTerritoryMapRadius(radius)
+                clampTerritoryMapRadius(radius),
+                true
         );
     }
 
@@ -113,7 +116,8 @@ public final class OrganizationDashboardSnapshotFactory {
             String initialPanelId,
             int requestedMapCenterChunkX,
             int requestedMapCenterChunkZ,
-            int requestedMapRadius
+            int requestedMapRadius,
+            boolean includeTerritoryMap
     ) {
         MinecraftServer server = player.level().getServer();
         OrganizationManager manager = OrganizationManager.get(server);
@@ -241,7 +245,7 @@ public final class OrganizationDashboardSnapshotFactory {
             }
 
             if (Config.ENABLE_MISSIONS.get()) {
-                missionManager.expireOrganizationMissions(organization);
+                missionManager.expireOrganizationMissionsOncePerSweep(organization);
                 long now = System.currentTimeMillis();
                 missions = organization.missions().stream()
                         .filter(mission -> mission.status() != MissionStatus.CANCELLED)
@@ -409,14 +413,16 @@ public final class OrganizationDashboardSnapshotFactory {
                 );
             }
 
-            territoryMapChunks = createTerritoryMap(
-                    player,
-                    territoryManager,
-                    manager,
-                    territoryMapCenterChunkX,
-                    territoryMapCenterChunkZ,
-                    territoryMapRadius
-            );
+            if (includeTerritoryMap) {
+                territoryMapChunks = createTerritoryMap(
+                        player,
+                        territoryManager,
+                        manager,
+                        territoryMapCenterChunkX,
+                        territoryMapCenterChunkZ,
+                        territoryMapRadius
+                );
+            }
         }
 
         List<ReceivedInvitationView> receivedInvitations =
@@ -478,6 +484,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 hasCurrentTerritoryInfluence,
                 currentTerritoryInfluence,
                 Config.MAX_FLAGS_PER_ORGANIZATION.get(),
+                includeTerritoryMap,
                 territoryMapDimensionId,
                 territoryMapCenterChunkX,
                 territoryMapCenterChunkZ,

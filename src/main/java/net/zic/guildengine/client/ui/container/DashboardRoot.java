@@ -159,6 +159,10 @@ public final class DashboardRoot extends UiSurface {
         openTab(safeInitialTab(initialTab));
     }
 
+    public OrganizationDashboardPayload getPayload() {
+        return payload;
+    }
+
     public DashboardTab getActiveTab() {
         return activeTab;
     }

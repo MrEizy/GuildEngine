@@ -76,8 +76,7 @@ public final class TerritoryManager {
         String dimensionId = dimensionId(level);
         ChunkPos chunk = chunkAt(position);
 
-        return data.territoryAnchors().stream()
-                .filter(anchor -> anchor.influences(dimensionId, chunk))
+        return data.findInfluencingTerritoryAnchors(dimensionId, chunk).stream()
                 .sorted(PRIMARY_INFLUENCE_ORDER)
                 .toList();
     }
@@ -138,23 +137,18 @@ public final class TerritoryManager {
 
         private final String dimensionId;
         private final UUID viewerPlayerId;
-        private final List<TerritoryAnchor> dimensionAnchors;
         private final Map<UUID, TerritoryRelationship> relationshipCache = new HashMap<>();
 
         private InfluenceQuery(ServerLevel level, UUID viewerPlayerId) {
             this.dimensionId = TerritoryManager.dimensionId(level);
             this.viewerPlayerId = viewerPlayerId;
-            this.dimensionAnchors = data.territoryAnchors().stream()
-                    .filter(anchor -> anchor.isInDimension(dimensionId))
-                    .toList();
         }
 
         public List<TerritoryInfluenceContext> findInfluencesAt(BlockPos position) {
             ChunkPos chunk = chunkAt(position);
             List<TerritoryInfluenceContext> contexts = new ArrayList<>();
 
-            dimensionAnchors.stream()
-                    .filter(anchor -> anchor.influences(dimensionId, chunk))
+            data.findInfluencingTerritoryAnchors(dimensionId, chunk).stream()
                     .sorted(PRIMARY_INFLUENCE_ORDER)
                     .forEach(anchor -> data.findById(anchor.organizationId()).ifPresent(organization -> {
                         TerritoryRelationship relationship = relationshipCache.computeIfAbsent(
@@ -418,9 +412,16 @@ public final class TerritoryManager {
 
     public void removeAnchorsForOrganization(UUID organizationId) {
         List<TerritoryAnchor> anchors = List.copyOf(anchorsFor(organizationId));
-        for (TerritoryAnchor anchor : anchors) {
-            removeAnchor(anchor.id());
+        if (anchors.isEmpty()) {
+            return;
         }
+
+        for (TerritoryAnchor anchor : anchors) {
+            data.removeTerritoryAnchor(anchor.id());
+            TerritoryApi.publishAnchorRemoved(anchor);
+        }
+
+        data.findById(organizationId).ifPresent(this::refreshOrganization);
     }
 
     public Optional<TerritoryAnchor> removeAnchorAt(ServerLevel level, BlockPos position) {
@@ -518,7 +519,7 @@ public final class TerritoryManager {
     private void refreshOrganization(Organization organization) {
         Set<UUID> targets = new LinkedHashSet<>();
         OrganizationDashboardSync.addOrganizationMembers(targets, organization);
-        OrganizationDashboardSync.silentlyRefreshOnlinePlayers(server, targets);
+        OrganizationDashboardSync.silentlyRefreshOnlinePlayersWithTerritoryMap(server, targets);
     }
 
     private static ChunkPos chunkAt(BlockPos position) {

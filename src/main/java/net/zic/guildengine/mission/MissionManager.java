@@ -413,8 +413,20 @@ public final class MissionManager {
     }
 
     public boolean expireOrganizationMissions(Organization organization) {
-        boolean changed = false;
+        return expireOrganizationMissions(organization, System.currentTimeMillis());
+    }
+
+    public boolean expireOrganizationMissionsOncePerSweep(Organization organization) {
         long now = System.currentTimeMillis();
+        if (!data.beginMissionExpirationSweep(organization.id(), now / 50L)) {
+            return false;
+        }
+
+        return expireOrganizationMissions(organization, now);
+    }
+
+    private boolean expireOrganizationMissions(Organization organization, long now) {
+        boolean changed = false;
         for (OrganizationMission mission : organization.missions()) {
             if (mission.expireIfNeeded(now)) {
                 changed = true;
@@ -453,7 +465,7 @@ public final class MissionManager {
         Optional<Organization> result = data.findByMember(player.getUUID());
         if (result.isEmpty() || !Config.ENABLE_MISSIONS.get()) return false;
         Organization organization = result.get();
-        boolean changed = expireOrganizationMissions(organization);
+        boolean changed = expireOrganizationMissionsOncePerSweep(organization);
 
         for (OrganizationMission mission : organization.missions()) {
             if (mission.status() != MissionStatus.ASSIGNED || !mission.isAssignedTo(player.getUUID())) {
