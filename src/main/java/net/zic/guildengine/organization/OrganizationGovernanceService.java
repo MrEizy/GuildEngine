@@ -42,10 +42,7 @@ public final class OrganizationGovernanceService {
 
         Organization organization = result.get();
 
-        if (!organization.hasPermission(
-                senderId,
-                OrganizationPermission.MANAGE_ROLES
-        )) {
+        if (!organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)) {
             return RoleChangeStatus.NO_PERMISSION;
         }
 
@@ -58,6 +55,7 @@ public final class OrganizationGovernanceService {
         }
 
         OrganizationRole assignedRole = organization.getRole(roleId);
+        OrganizationRole targetRole = organization.getMemberRole(targetId);
 
         if (assignedRole == null || Organization.OWNER_ROLE_ID.equals(roleId)) {
             return RoleChangeStatus.INVALID_ROLE;
@@ -66,7 +64,10 @@ public final class OrganizationGovernanceService {
         if (!organization.isOwner(senderId)) {
             OrganizationRole senderRole = organization.getMemberRole(senderId);
 
-            if (senderRole == null || assignedRole.priority() >= senderRole.priority()) {
+            if (senderRole == null
+                    || targetRole == null
+                    || !OrganizationRoleHierarchy.outranks(senderRole, targetRole)
+                    || !OrganizationRoleHierarchy.outranks(senderRole, assignedRole)) {
                 return RoleChangeStatus.NO_PERMISSION;
             }
         }
@@ -94,7 +95,7 @@ public final class OrganizationGovernanceService {
 
         Organization organization = result.get();
 
-        if (!organization.isOwner(senderId)) {
+        if (!organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)) {
             return PermissionChangeStatus.NO_PERMISSION;
         }
 
@@ -102,8 +103,25 @@ public final class OrganizationGovernanceService {
             return PermissionChangeStatus.CANNOT_EDIT_OWNER;
         }
 
-        if (organization.getRole(roleId) == null) {
+        OrganizationRole editedRole = organization.getRole(roleId);
+
+        if (editedRole == null) {
             return PermissionChangeStatus.INVALID_ROLE;
+        }
+
+        if (!organization.isOwner(senderId)) {
+            OrganizationRole senderRole = organization.getMemberRole(senderId);
+            int resultingAuthority = OrganizationRoleHierarchy.authorityWithPermission(
+                    editedRole,
+                    permission,
+                    enabled
+            );
+
+            if (senderRole == null
+                    || !OrganizationRoleHierarchy.outranks(senderRole, editedRole)
+                    || resultingAuthority >= OrganizationRoleHierarchy.authority(senderRole)) {
+                return PermissionChangeStatus.NO_PERMISSION;
+            }
         }
 
         if (!organization.setRolePermission(roleId, permission, enabled)) {
@@ -127,7 +145,7 @@ public final class OrganizationGovernanceService {
 
         Organization organization = result.get();
 
-        if (!organization.isOwner(senderId)) {
+        if (!canCreateIntermediateRole(organization, senderId)) {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
@@ -166,13 +184,14 @@ public final class OrganizationGovernanceService {
         }
 
         Organization organization = result.get();
+        OrganizationRole editedRole = organization.getRole(roleId);
 
-        if (!organization.isOwner(senderId)) {
-            return CustomRoleStatus.NO_PERMISSION;
+        if (!organization.isCustomRole(roleId) || editedRole == null) {
+            return CustomRoleStatus.INVALID_ROLE;
         }
 
-        if (!organization.isCustomRole(roleId) || organization.getRole(roleId) == null) {
-            return CustomRoleStatus.INVALID_ROLE;
+        if (!canManageIntermediateRole(organization, senderId, editedRole)) {
+            return CustomRoleStatus.NO_PERMISSION;
         }
 
         String roleName = requestedName.strip();
@@ -181,8 +200,7 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.INVALID_NAME;
         }
 
-        OrganizationRole existingRole = organization.getRole(roleId);
-        if (existingRole.displayName().equalsIgnoreCase(roleName)) {
+        if (editedRole.displayName().equalsIgnoreCase(roleName)) {
             return CustomRoleStatus.NO_CHANGE;
         }
 
@@ -207,19 +225,47 @@ public final class OrganizationGovernanceService {
         }
 
         Organization organization = result.get();
+        OrganizationRole editedRole = organization.getRole(roleId);
 
-        if (!organization.isOwner(senderId)) {
-            return CustomRoleStatus.NO_PERMISSION;
+        if (!organization.isCustomRole(roleId) || editedRole == null) {
+            return CustomRoleStatus.INVALID_ROLE;
         }
 
-        if (!organization.isCustomRole(roleId) || organization.getRole(roleId) == null) {
-            return CustomRoleStatus.INVALID_ROLE;
+        if (!canManageIntermediateRole(organization, senderId, editedRole)) {
+            return CustomRoleStatus.NO_PERMISSION;
         }
 
         organization.deleteCustomRole(roleId);
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;
+    }
+
+    private boolean canCreateIntermediateRole(Organization organization, UUID senderId) {
+        if (organization.isOwner(senderId)) {
+            return true;
+        }
+
+        OrganizationRole senderRole = organization.getMemberRole(senderId);
+
+        return organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)
+                && OrganizationRoleHierarchy.authority(senderRole)
+                > OrganizationRoleHierarchy.newIntermediateRoleAuthority();
+    }
+
+    private boolean canManageIntermediateRole(
+            Organization organization,
+            UUID senderId,
+            OrganizationRole editedRole
+    ) {
+        if (organization.isOwner(senderId)) {
+            return true;
+        }
+
+        OrganizationRole senderRole = organization.getMemberRole(senderId);
+
+        return organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)
+                && OrganizationRoleHierarchy.outranks(senderRole, editedRole);
     }
 
     public SettingsChangeStatus setFriendlyFire(

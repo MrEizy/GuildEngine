@@ -394,7 +394,7 @@ public final class OrganizationMembershipService {
             return false;
         }
 
-        return senderRole.priority() > targetRole.priority();
+        return OrganizationRoleHierarchy.outranks(senderRole, targetRole);
     }
 
     private void clearInvitationsFor(UUID playerId) {

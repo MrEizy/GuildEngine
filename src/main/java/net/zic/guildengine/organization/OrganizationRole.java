@@ -27,7 +27,7 @@ public final class OrganizationRole {
                             .forGetter(OrganizationRole::displayName),
 
                     Codec.INT.fieldOf("priority")
-                            .forGetter(OrganizationRole::priority),
+                            .forGetter(OrganizationRole::savedPriority),
 
                     PERMISSION_CODEC.listOf()
                             .optionalFieldOf("permissions", List.of())
@@ -35,7 +35,7 @@ public final class OrganizationRole {
             ).apply(instance, OrganizationRole::new));
 
     private final String id;
-    private final int priority;
+    private final int savedPriority;
     private final Set<OrganizationPermission> permissions;
 
     private String displayName;
@@ -43,25 +43,25 @@ public final class OrganizationRole {
     private OrganizationRole(
             String id,
             String displayName,
-            int priority,
+            int savedPriority,
             List<OrganizationPermission> savedPermissions
     ) {
         this.id = id;
         this.displayName = displayName;
-        this.priority = priority;
+        this.savedPriority = savedPriority;
         this.permissions = new LinkedHashSet<>(savedPermissions);
     }
 
     public static OrganizationRole create(
             String id,
             String displayName,
-            int priority,
+            int savedPriority,
             Collection<OrganizationPermission> permissions
     ) {
         return new OrganizationRole(
                 id,
                 displayName,
-                priority,
+                savedPriority,
                 List.copyOf(permissions)
         );
     }
@@ -72,19 +72,6 @@ public final class OrganizationRole {
                 "Owner",
                 100,
                 EnumSet.allOf(OrganizationPermission.class)
-        );
-    }
-
-    public static OrganizationRole officerRole() {
-        return create(
-                Organization.OFFICER_ROLE_ID,
-                "Officer",
-                50,
-                EnumSet.of(
-                        OrganizationPermission.INVITE_MEMBERS,
-                        OrganizationPermission.REMOVE_MEMBERS,
-                        OrganizationPermission.ASSIGN_MISSIONS
-                )
         );
     }
 
@@ -105,8 +92,8 @@ public final class OrganizationRole {
         return displayName;
     }
 
-    public int priority() {
-        return priority;
+    private int savedPriority() {
+        return savedPriority;
     }
 
     public Set<OrganizationPermission> permissions() {

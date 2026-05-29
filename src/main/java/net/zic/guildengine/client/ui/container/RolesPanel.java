@@ -12,6 +12,7 @@ import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -85,8 +86,8 @@ public final class RolesPanel extends UiSurface {
                 39,
                 520,
                 12,
-                Component.translatable(payload.viewerIsOwner()
-                        ? "gui.guildengine.roles.description.owner"
+                Component.translatable(canManageRoles()
+                        ? "gui.guildengine.roles.description.manager"
                         : "gui.guildengine.roles.description.member", payload.singularName()),
                 GuildEngineTheme.TEXT_MUTED,
                 0.84f
@@ -94,7 +95,7 @@ public final class RolesPanel extends UiSurface {
 
         List<OrganizationDashboardPayload.RoleView> roles = payload.roles();
 
-        selectedRoleId = chooseInitialRole(roles, initialRoleId, payload.viewerIsOwner());
+        selectedRoleId = chooseInitialRole(roles, initialRoleId);
 
         roleList = new ScrollableRoleList(
                 frame,
@@ -104,7 +105,7 @@ public final class RolesPanel extends UiSurface {
                 187,
                 roles,
                 selectedRoleId,
-                payload.viewerIsOwner(),
+                canCreateIntermediateRole(),
                 createRoleAction,
                 this::selectRole
         );
@@ -151,9 +152,8 @@ public final class RolesPanel extends UiSurface {
                 GuildEngineTheme.BORDER
         );
 
-        boolean custom = isCustomRole(role.roleId());
-        boolean editable = payload.viewerIsOwner()
-                && !Organization.OWNER_ROLE_ID.equals(role.roleId());
+        boolean intermediate = isIntermediateRole(role.roleId());
+        boolean editable = canManageRole(role);
 
         editor.addChild(new UiText(
                 frame,
@@ -177,7 +177,7 @@ public final class RolesPanel extends UiSurface {
                 0.73f
         ));
 
-        if (custom && payload.viewerIsOwner()) {
+        if (intermediate && editable) {
             editor.addChild(new UiButton(
                     frame,
                     253,
@@ -257,44 +257,69 @@ public final class RolesPanel extends UiSurface {
                 .orElse(null);
     }
 
-    private static String chooseInitialRole(
+    private String chooseInitialRole(
             List<OrganizationDashboardPayload.RoleView> roles,
-            String requestedRoleId,
-            boolean owner
+            String requestedRoleId
     ) {
         if (requestedRoleId != null && !requestedRoleId.isBlank()
                 && roles.stream().anyMatch(role -> role.roleId().equals(requestedRoleId))) {
             return requestedRoleId;
         }
 
-        if (owner) {
-            return roles.stream()
-                    .filter(role -> Organization.OFFICER_ROLE_ID.equals(role.roleId()))
-                    .map(OrganizationDashboardPayload.RoleView::roleId)
-                    .findFirst()
-                    .orElse(roles.isEmpty() ? "" : roles.get(0).roleId());
-        }
-
-        return roles.isEmpty() ? "" : roles.get(0).roleId();
+        return roles.stream()
+                .filter(this::canManageRole)
+                .map(OrganizationDashboardPayload.RoleView::roleId)
+                .findFirst()
+                .orElse(roles.isEmpty() ? "" : roles.get(0).roleId());
     }
 
-    private static Component roleTypeText(OrganizationDashboardPayload.RoleView role) {
+    private Component roleTypeText(OrganizationDashboardPayload.RoleView role) {
         if (Organization.OWNER_ROLE_ID.equals(role.roleId())) {
             return Component.translatable("gui.guildengine.roles.type.owner");
-        }
-
-        if (Organization.OFFICER_ROLE_ID.equals(role.roleId())) {
-            return Component.translatable("gui.guildengine.roles.type.officer");
         }
 
         if (Organization.MEMBER_ROLE_ID.equals(role.roleId())) {
             return Component.translatable("gui.guildengine.roles.type.member");
         }
 
-        return Component.translatable("gui.guildengine.roles.type.custom");
+        return Component.translatable("gui.guildengine.roles.type.custom_authority", role.authorityScore());
     }
 
-    private static boolean isCustomRole(String roleId) {
-        return roleId != null && roleId.startsWith("custom_");
+    private boolean canManageRoles() {
+        return payload.viewerHasPermission(OrganizationPermission.MANAGE_ROLES);
+    }
+
+    private boolean canCreateIntermediateRole() {
+        if (payload.viewerIsOwner()) {
+            return true;
+        }
+
+        OrganizationDashboardPayload.RoleView viewerRole = findRole(payload.viewerRoleId());
+
+        return canManageRoles()
+                && viewerRole != null
+                && viewerRole.authorityScore() > OrganizationRoleHierarchy.newIntermediateRoleAuthority();
+    }
+
+    private boolean canManageRole(OrganizationDashboardPayload.RoleView role) {
+        if (Organization.OWNER_ROLE_ID.equals(role.roleId())) {
+            return false;
+        }
+
+        if (payload.viewerIsOwner()) {
+            return true;
+        }
+
+        OrganizationDashboardPayload.RoleView viewerRole = findRole(payload.viewerRoleId());
+
+        return canManageRoles()
+                && viewerRole != null
+                && viewerRole.authorityScore() > role.authorityScore();
+    }
+
+    private static boolean isIntermediateRole(String roleId) {
+        return roleId != null
+                && !Organization.OWNER_ROLE_ID.equals(roleId)
+                && !Organization.MEMBER_ROLE_ID.equals(roleId);
     }
 }

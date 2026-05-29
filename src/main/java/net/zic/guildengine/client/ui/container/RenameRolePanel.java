@@ -13,6 +13,8 @@ import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationPermission;
 
 public final class RenameRolePanel extends UiSurface implements DashboardInputHandler {
 
@@ -47,7 +49,7 @@ public final class RenameRolePanel extends UiSurface implements DashboardInputHa
                 1.45f
         ));
 
-        if (!payload.hasOrganization() || !payload.viewerIsOwner() || !isCustomRole(roleId)) {
+        if (!payload.hasOrganization() || !mayRenameRole(payload, roleId)) {
             addChild(new UiText(
                     frame,
                     22,
@@ -149,8 +151,32 @@ public final class RenameRolePanel extends UiSurface implements DashboardInputHa
         ClientPacketDistributor.sendToServer(DashboardActionPayload.renameRole(roleId, name));
     }
 
-    private static boolean isCustomRole(String roleId) {
-        return roleId != null && roleId.startsWith("custom_");
+    private static boolean mayRenameRole(OrganizationDashboardPayload payload, String roleId) {
+        if (roleId == null
+                || Organization.OWNER_ROLE_ID.equals(roleId)
+                || Organization.MEMBER_ROLE_ID.equals(roleId)) {
+            return false;
+        }
+
+        OrganizationDashboardPayload.RoleView role = payload.roles().stream()
+                .filter(option -> option.roleId().equals(roleId))
+                .findFirst()
+                .orElse(null);
+
+        if (role == null) {
+            return false;
+        }
+
+        if (payload.viewerIsOwner()) {
+            return true;
+        }
+
+        return payload.viewerHasPermission(OrganizationPermission.MANAGE_ROLES)
+                && payload.roles().stream()
+                .filter(option -> option.roleId().equals(payload.viewerRoleId()))
+                .findFirst()
+                .map(viewerRole -> viewerRole.authorityScore() > role.authorityScore())
+                .orElse(false);
     }
 
     @Override

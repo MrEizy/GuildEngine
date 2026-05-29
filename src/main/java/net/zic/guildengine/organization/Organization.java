@@ -19,9 +19,8 @@ import java.util.UUID;
 public final class Organization {
 
     public static final String OWNER_ROLE_ID = "owner";
-    public static final String OFFICER_ROLE_ID = "officer";
     public static final String MEMBER_ROLE_ID = "member";
-    public static final int CUSTOM_ROLE_PRIORITY = 25;
+    public static final int SAVED_CUSTOM_ROLE_PRIORITY = 25;
 
     private static final Codec<UUID> UUID_CODEC =
             Codec.STRING.xmap(UUID::fromString, UUID::toString);
@@ -173,7 +172,6 @@ public final class Organization {
                 List.of(),
                 List.of(
                         OrganizationRole.ownerRole(),
-                        OrganizationRole.officerRole(),
                         OrganizationRole.memberRole()
                 ),
                 OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, defaultLeaderTitle, motto),
@@ -399,7 +397,6 @@ public final class Organization {
     public boolean isCustomRole(String roleId) {
         return roleId != null
                 && !OWNER_ROLE_ID.equals(roleId)
-                && !OFFICER_ROLE_ID.equals(roleId)
                 && !MEMBER_ROLE_ID.equals(roleId);
     }
 
@@ -419,7 +416,7 @@ public final class Organization {
         OrganizationRole role = OrganizationRole.create(
                 roleId,
                 displayName,
-                CUSTOM_ROLE_PRIORITY,
+                SAVED_CUSTOM_ROLE_PRIORITY,
                 List.of()
         );
 
@@ -499,7 +496,6 @@ public final class Organization {
     private void ensureDefaultRoles() {
 
         roles.put(OWNER_ROLE_ID, OrganizationRole.ownerRole());
-        roles.putIfAbsent(OFFICER_ROLE_ID, OrganizationRole.officerRole());
         roles.putIfAbsent(MEMBER_ROLE_ID, OrganizationRole.memberRole());
     }
 

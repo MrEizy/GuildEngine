@@ -13,6 +13,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRole;
+import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
@@ -909,7 +910,7 @@ public final class MissionManager {
         if (organization.isOwner(senderId)) return organization.containsMember(targetId);
         OrganizationRole senderRole = organization.getMemberRole(senderId);
         OrganizationRole targetRole = organization.getMemberRole(targetId);
-        return senderRole != null && targetRole != null && senderRole.priority() > targetRole.priority();
+        return senderRole != null && targetRole != null && OrganizationRoleHierarchy.outranks(senderRole, targetRole);
     }
 
     public static boolean canClaimOpenMission(Organization organization, UUID viewerId, OrganizationMission mission) {

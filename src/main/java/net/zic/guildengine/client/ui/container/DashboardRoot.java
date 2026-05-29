@@ -439,7 +439,7 @@ public final class DashboardRoot extends UiSurface {
         }
 
         if ((tab == DashboardTab.CREATE_ROLE || tab == DashboardTab.RENAME_ROLE)
-                && !payload.viewerIsOwner()) {
+                && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.MANAGE_ROLES)) {
             return DashboardTab.ROLES;
         }
 

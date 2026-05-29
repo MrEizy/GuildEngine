@@ -188,7 +188,6 @@ public final class ScrollableChatMessageList extends UiSurface {
 
     private static Component roleDisplayName(OrganizationDashboardPayload.ChatMessageView message) {
         return switch (message.roleId()) {
-            case Organization.OFFICER_ROLE_ID -> Component.translatable("gui.guildengine.role.officer");
             case Organization.MEMBER_ROLE_ID -> Component.translatable("gui.guildengine.role.member");
             default -> message.roleName().isBlank()
                     ? Component.translatable("gui.guildengine.role.member")

@@ -19,7 +19,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
 
     private final UIFrame frame;
     private final List<OrganizationDashboardPayload.RoleView> roles;
-    private final boolean owner;
+    private final boolean canCreateRoles;
     private final Consumer<String> selectRole;
 
     private final RenderableElement roleButtonsHost;
@@ -36,7 +36,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
             int height,
             List<OrganizationDashboardPayload.RoleView> roles,
             String selectedRoleId,
-            boolean owner,
+            boolean canCreateRoles,
             Runnable createRoleAction,
             Consumer<String> selectRole
     ) {
@@ -53,7 +53,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
         this.frame = frame;
         this.roles = List.copyOf(roles);
         this.selectedRoleId = selectedRoleId;
-        this.owner = owner;
+        this.canCreateRoles = canCreateRoles;
         this.selectRole = selectRole;
         this.roleButtonsHost = new RenderableElement(frame, 0, 0);
 
@@ -71,7 +71,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
         rangeText = new UiText(
                 frame,
                 10,
-                owner ? 145 : 168,
+                canCreateRoles ? 145 : 168,
                 87,
                 10,
                 "",
@@ -82,7 +82,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
         UiButton older = new UiButton(
                 frame,
                 101,
-                owner ? 140 : 163,
+                canCreateRoles ? 140 : 163,
                 26,
                 17,
                 Component.translatable("gui.guildengine.control.up"),
@@ -92,14 +92,14 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
         UiButton newer = new UiButton(
                 frame,
                 130,
-                owner ? 140 : 163,
+                canCreateRoles ? 140 : 163,
                 26,
                 17,
                 Component.translatable("gui.guildengine.control.down"),
                 this::scrollDown
         );
 
-        createButton = owner
+        createButton = canCreateRoles
                 ? new UiButton(frame, 8, 160, 151, 20, Component.translatable("gui.guildengine.roles.new"), createRoleAction)
                 : null;
 
@@ -183,7 +183,7 @@ public final class ScrollableRoleList extends AbstractScrollableSurface {
     }
 
     private int visibleRoleCount() {
-        return owner ? VISIBLE_ROLES_WITH_CREATE : VISIBLE_ROLES_READ_ONLY;
+        return canCreateRoles ? VISIBLE_ROLES_WITH_CREATE : VISIBLE_ROLES_READ_ONLY;
     }
 
     @Override

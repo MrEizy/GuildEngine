@@ -204,7 +204,7 @@ public final class MembersPanel extends UiSurface {
         return payload.roles().stream()
                 .filter(role -> !Organization.OWNER_ROLE_ID.equals(role.roleId()))
                 .filter(role -> payload.viewerIsOwner()
-                        || (viewerRole != null && role.priority() < viewerRole.priority()))
+                        || (viewerRole != null && role.authorityScore() < viewerRole.authorityScore()))
                 .toList();
     }
 
@@ -229,7 +229,7 @@ public final class MembersPanel extends UiSurface {
 
         return viewerRole != null
                 && targetRole != null
-                && viewerRole.priority() > targetRole.priority();
+                && viewerRole.authorityScore() > targetRole.authorityScore();
     }
 
     private static Component playerName(String value) {

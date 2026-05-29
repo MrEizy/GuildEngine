@@ -567,12 +567,12 @@ public record OrganizationDashboardPayload(
                 );
     }
 
-    public record RoleView(String roleId, String displayName, int priority, int permissionFlags) {
+    public record RoleView(String roleId, String displayName, int authorityScore, int permissionFlags) {
         public static final StreamCodec<ByteBuf, RoleView> STREAM_CODEC =
                 StreamCodec.composite(
                         ByteBufCodecs.STRING_UTF8, RoleView::roleId,
                         ByteBufCodecs.STRING_UTF8, RoleView::displayName,
-                        ByteBufCodecs.VAR_INT, RoleView::priority,
+                        ByteBufCodecs.VAR_INT, RoleView::authorityScore,
                         ByteBufCodecs.VAR_INT, RoleView::permissionFlags,
                         RoleView::new
                 );
@@ -584,7 +584,6 @@ public record OrganizationDashboardPayload(
         public Component displayComponent() {
             return switch (roleId) {
                 case Organization.OWNER_ROLE_ID -> Component.translatable("gui.guildengine.role.owner");
-                case Organization.OFFICER_ROLE_ID -> Component.translatable("gui.guildengine.role.officer");
                 case Organization.MEMBER_ROLE_ID -> Component.translatable("gui.guildengine.role.member");
                 default -> Component.literal(displayName);
             };

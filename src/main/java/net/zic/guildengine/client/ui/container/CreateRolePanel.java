@@ -13,6 +13,8 @@ import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 
 public final class CreateRolePanel extends UiSurface implements DashboardInputHandler {
 
@@ -45,7 +47,7 @@ public final class CreateRolePanel extends UiSurface implements DashboardInputHa
                 1.45f
         ));
 
-        if (!payload.hasOrganization() || !payload.viewerIsOwner()) {
+        if (!payload.hasOrganization() || !mayCreateRole(payload)) {
             addChild(new UiText(
                     frame,
                     22,
@@ -145,6 +147,19 @@ public final class CreateRolePanel extends UiSurface implements DashboardInputHa
         validationText.setText(Component.translatable("gui.guildengine.role_editor.creating"));
         validationText.setTextColor(GuildEngineTheme.JADE);
         ClientPacketDistributor.sendToServer(DashboardActionPayload.createRole(name));
+    }
+
+    private static boolean mayCreateRole(OrganizationDashboardPayload payload) {
+        if (payload.viewerIsOwner()) {
+            return true;
+        }
+
+        return payload.viewerHasPermission(OrganizationPermission.MANAGE_ROLES)
+                && payload.roles().stream()
+                .filter(role -> role.roleId().equals(payload.viewerRoleId()))
+                .findFirst()
+                .map(role -> role.authorityScore() > OrganizationRoleHierarchy.newIntermediateRoleAuthority())
+                .orElse(false);
     }
 
     @Override

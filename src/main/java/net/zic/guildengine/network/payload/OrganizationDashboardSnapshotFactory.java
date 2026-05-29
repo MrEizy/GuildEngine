@@ -23,6 +23,7 @@ import net.zic.guildengine.organization.OrganizationManager;
 import net.zic.guildengine.organization.OrganizationMember;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRole;
+import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 import net.zic.guildengine.organization.RecruitmentMode;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
@@ -210,6 +211,15 @@ public final class OrganizationDashboardSnapshotFactory {
             viewerPermissionFlags = permissionsForMember(organization, player);
 
             members = organization.members().stream()
+                    .sorted(Comparator
+                            .<OrganizationMember>comparingInt(member ->
+                                    OrganizationRoleHierarchy.authority(
+                                            organization.getMemberRole(member.playerId())
+                                    )
+                            )
+                            .reversed()
+                            .thenComparing(member -> resolvePlayerName(server, member), String.CASE_INSENSITIVE_ORDER)
+                            .thenComparing(member -> member.playerId().toString()))
                     .map(member -> new MemberView(
                             member.playerId().toString(),
                             resolvePlayerName(server, member),
@@ -224,11 +234,11 @@ public final class OrganizationDashboardSnapshotFactory {
                     .toList();
 
             roles = organization.roles().stream()
-                    .sorted(Comparator.comparingInt(OrganizationRole::priority).reversed())
+                    .sorted(OrganizationRoleHierarchy.displayOrder())
                     .map(role -> new RoleView(
                             role.id(),
                             role.displayName(),
-                            role.priority(),
+                            OrganizationRoleHierarchy.authority(role),
                             permissionsForRole(role)
                     ))
                     .toList();
