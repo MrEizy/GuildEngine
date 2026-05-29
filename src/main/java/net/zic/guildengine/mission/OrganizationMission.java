@@ -4,14 +4,15 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 public final class OrganizationMission {
 
-    private static final Codec<UUID> UUID_CODEC =
-            Codec.STRING.xmap(UUID::fromString, UUID::toString);
-
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.xmap(UUID::fromString, UUID::toString);
 
     public static final Codec<OrganizationMission> CODEC =
             RecordCodecBuilder.create(instance -> instance.group(
@@ -36,7 +37,9 @@ public final class OrganizationMission {
                     ItemStack.CODEC.optionalFieldOf("item_reward", ItemStack.EMPTY)
                             .forGetter(OrganizationMission::itemRewardForSaving),
                     Codec.INT.optionalFieldOf("unclaimed_item_reward_count", -1)
-                            .forGetter(OrganizationMission::unclaimedRewardForSaving)
+                            .forGetter(OrganizationMission::unclaimedRewardForSaving),
+                    MissionRuntimeState.CODEC.optionalFieldOf("runtime", MissionRuntimeState.EMPTY)
+                            .forGetter(OrganizationMission::runtimeForSaving)
             ).apply(instance, OrganizationMission::new));
 
     private final UUID id;
@@ -47,13 +50,15 @@ public final class OrganizationMission {
     private final UUID assignedById;
     private final long createdAt;
     private final MissionObjective objective;
-    private final long expiresAt;
+    private final long deadlineDurationMillis;
     private final boolean automaticCompletion;
     private final ItemStack itemReward;
+    private final Map<UUID, MissionParticipant> participants;
 
     private UUID assignedMemberId;
     private MissionStatus status;
     private long completedAt;
+    private long expiresAt;
     private int unclaimedItemRewardCount;
 
     private OrganizationMission(
@@ -71,7 +76,8 @@ public final class OrganizationMission {
             long expiresAt,
             boolean automaticCompletion,
             ItemStack itemReward,
-            int savedUnclaimedItemRewardCount
+            int savedUnclaimedItemRewardCount,
+            MissionRuntimeState runtime
     ) {
         this.id = id;
         this.title = title;
@@ -84,9 +90,16 @@ public final class OrganizationMission {
         this.createdAt = createdAt;
         this.completedAt = completedAt;
         this.objective = objective;
-        this.expiresAt = expiresAt;
+        this.expiresAt = Math.max(0L, expiresAt);
+        this.deadlineDurationMillis = runtime.deadlineDurationMillis();
         this.automaticCompletion = automaticCompletion && objective.type().supportsAutomaticCompletion();
         this.itemReward = itemReward.copy();
+        this.participants = new LinkedHashMap<>();
+        if (assignmentMode == MissionAssignmentMode.COMPETITIVE) {
+            for (MissionParticipant participant : runtime.participants()) {
+                participants.putIfAbsent(participant.memberId(), participant);
+            }
+        }
         this.unclaimedItemRewardCount = this.itemReward.isEmpty()
                 ? 0
                 : Math.max(0, Math.min(
@@ -94,10 +107,15 @@ public final class OrganizationMission {
                         this.itemReward.getCount()
                 ));
 
-        if (this.assignmentMode == MissionAssignmentMode.OPEN
+        if (assignmentMode == MissionAssignmentMode.OPEN
                 && this.assignedMemberId == null
                 && !this.status.isTerminal()) {
             this.status = MissionStatus.OPEN;
+        }
+        if (assignmentMode == MissionAssignmentMode.COMPETITIVE && !this.status.isTerminal()) {
+            if (this.assignedMemberId == null) {
+                this.status = participants.isEmpty() ? MissionStatus.OPEN : MissionStatus.ASSIGNED;
+            }
         }
     }
 
@@ -119,10 +137,10 @@ public final class OrganizationMission {
             UUID assignedMemberId,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt
+            long deadlineDurationMillis
     ) {
         return createDirect(title, description, rewardText, assignedMemberId, assignedById,
-                objective, expiresAt, false, ItemStack.EMPTY);
+                objective, deadlineDurationMillis, false, ItemStack.EMPTY);
     }
 
     public static OrganizationMission createDirect(
@@ -132,11 +150,11 @@ public final class OrganizationMission {
             UUID assignedMemberId,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion
     ) {
         return createDirect(title, description, rewardText, assignedMemberId, assignedById,
-                objective, expiresAt, automaticCompletion, ItemStack.EMPTY);
+                objective, deadlineDurationMillis, automaticCompletion, ItemStack.EMPTY);
     }
 
     public static OrganizationMission createDirect(
@@ -146,15 +164,16 @@ public final class OrganizationMission {
             UUID assignedMemberId,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion,
             ItemStack itemReward
     ) {
         return new OrganizationMission(
                 UUID.randomUUID(), title, description, rewardText,
                 MissionAssignmentMode.DIRECT, Optional.of(assignedMemberId), assignedById,
-                MissionStatus.ASSIGNED, System.currentTimeMillis(), 0L, objective, expiresAt,
-                automaticCompletion, itemReward, itemReward.getCount()
+                MissionStatus.PENDING_ACCEPTANCE, System.currentTimeMillis(), 0L, objective, 0L,
+                automaticCompletion, itemReward, itemReward.getCount(),
+                new MissionRuntimeState(deadlineDurationMillis, List.of())
         );
     }
 
@@ -184,9 +203,9 @@ public final class OrganizationMission {
             String rewardText,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt
+            long deadlineDurationMillis
     ) {
-        return createOpen(title, description, rewardText, assignedById, objective, expiresAt, false, ItemStack.EMPTY);
+        return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis, false, ItemStack.EMPTY);
     }
 
     public static OrganizationMission createOpen(
@@ -195,10 +214,10 @@ public final class OrganizationMission {
             String rewardText,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion
     ) {
-        return createOpen(title, description, rewardText, assignedById, objective, expiresAt,
+        return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
                 automaticCompletion, ItemStack.EMPTY);
     }
 
@@ -208,15 +227,45 @@ public final class OrganizationMission {
             String rewardText,
             UUID assignedById,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion,
             ItemStack itemReward
     ) {
+        return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
+                automaticCompletion, itemReward, MissionAssignmentMode.OPEN);
+    }
+
+    public static OrganizationMission createCompetitive(
+            String title,
+            String description,
+            String rewardText,
+            UUID assignedById,
+            MissionObjective objective,
+            long deadlineDurationMillis,
+            boolean automaticCompletion,
+            ItemStack itemReward
+    ) {
+        return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
+                automaticCompletion, itemReward, MissionAssignmentMode.COMPETITIVE);
+    }
+
+    private static OrganizationMission createOpen(
+            String title,
+            String description,
+            String rewardText,
+            UUID assignedById,
+            MissionObjective objective,
+            long deadlineDurationMillis,
+            boolean automaticCompletion,
+            ItemStack itemReward,
+            MissionAssignmentMode assignmentMode
+    ) {
         return new OrganizationMission(
                 UUID.randomUUID(), title, description, rewardText,
-                MissionAssignmentMode.OPEN, Optional.empty(), assignedById,
-                MissionStatus.OPEN, System.currentTimeMillis(), 0L, objective, expiresAt,
-                automaticCompletion, itemReward, itemReward.getCount()
+                assignmentMode, Optional.empty(), assignedById,
+                MissionStatus.OPEN, System.currentTimeMillis(), 0L, objective, 0L,
+                automaticCompletion, itemReward, itemReward.getCount(),
+                new MissionRuntimeState(deadlineDurationMillis, List.of())
         );
     }
 
@@ -232,7 +281,28 @@ public final class OrganizationMission {
     public long completedAt() { return completedAt; }
     public MissionObjective objective() { return objective; }
     public long expiresAt() { return expiresAt; }
+    public long deadlineDurationMillis() { return deadlineDurationMillis; }
     public boolean automaticCompletion() { return automaticCompletion; }
+
+    public boolean isCompetitive() { return assignmentMode == MissionAssignmentMode.COMPETITIVE; }
+    public int participantCount() { return participants.size(); }
+
+    public MissionObjective objectiveFor(UUID memberId) {
+        if (!isCompetitive()) {
+            return objective;
+        }
+        MissionParticipant participant = participants.get(memberId);
+        if (participant != null) {
+            return participant.objective();
+        }
+        if (assignedMemberId != null) {
+            MissionParticipant winner = participants.get(assignedMemberId);
+            if (winner != null) {
+                return winner.objective();
+            }
+        }
+        return objective;
+    }
 
     public boolean hasItemReward() { return !itemReward.isEmpty(); }
     public boolean hasUnclaimedItemReward() { return hasItemReward() && unclaimedItemRewardCount > 0; }
@@ -270,17 +340,34 @@ public final class OrganizationMission {
 
     private ItemStack itemRewardForSaving() { return itemReward.copy(); }
     private int unclaimedRewardForSaving() { return unclaimedItemRewardCount; }
+    private MissionRuntimeState runtimeForSaving() {
+        return new MissionRuntimeState(deadlineDurationMillis, List.copyOf(participants.values()));
+    }
 
     public boolean hasDeadline() {
+        return expiresAt > 0L || deadlineDurationMillis > 0L;
+    }
+
+    public boolean hasActiveDeadline() {
         return expiresAt > 0L;
     }
 
+    public boolean deadlineAwaitingAcceptance() {
+        return deadlineDurationMillis > 0L && expiresAt <= 0L && !status.isTerminal();
+    }
+
     public long remainingMillis(long now) {
-        return hasDeadline() ? Math.max(0L, expiresAt - now) : 0L;
+        return hasActiveDeadline() ? Math.max(0L, expiresAt - now) : deadlineDurationMillis;
     }
 
     public boolean isExpired(long now) {
-        return hasDeadline() && now >= expiresAt;
+        return hasActiveDeadline() && now >= expiresAt;
+    }
+
+    private void activateDeadline(long now) {
+        if (deadlineDurationMillis > 0L && expiresAt <= 0L) {
+            expiresAt = now + deadlineDurationMillis;
+        }
     }
 
     public boolean expireIfNeeded(long now) {
@@ -293,7 +380,11 @@ public final class OrganizationMission {
     }
 
     public boolean objectiveComplete() {
-        return objective.isComplete();
+        return objectiveFor(assignedMemberId).isComplete();
+    }
+
+    public boolean objectiveComplete(UUID memberId) {
+        return objectiveFor(memberId).isComplete();
     }
 
     public boolean isOpenForClaim() {
@@ -302,33 +393,83 @@ public final class OrganizationMission {
                 && assignedMemberId == null;
     }
 
-    public boolean isAssignedTo(UUID playerId) {
-        return assignedMemberId != null && assignedMemberId.equals(playerId);
+    public boolean canJoinCompetition(UUID playerId) {
+        return isCompetitive()
+                && assignedMemberId == null
+                && (status == MissionStatus.OPEN || status == MissionStatus.ASSIGNED)
+                && !participants.containsKey(playerId);
     }
 
-    public boolean claim(UUID playerId) {
-        if (!isOpenForClaim()) {
+    public boolean canAcceptDirect(UUID playerId) {
+        return assignmentMode == MissionAssignmentMode.DIRECT
+                && status == MissionStatus.PENDING_ACCEPTANCE
+                && isAssignedTo(playerId);
+    }
+
+    public boolean isAssignedTo(UUID playerId) {
+        if (playerId == null) {
             return false;
         }
-        assignedMemberId = playerId;
+        if (!isCompetitive()) {
+            return assignedMemberId != null && assignedMemberId.equals(playerId);
+        }
+        if (assignedMemberId != null) {
+            return assignedMemberId.equals(playerId);
+        }
+        return participants.containsKey(playerId);
+    }
+
+    public boolean acceptDirect(UUID playerId, long now) {
+        if (!canAcceptDirect(playerId)) {
+            return false;
+        }
         status = MissionStatus.ASSIGNED;
+        activateDeadline(now);
+        return true;
+    }
+
+    public boolean claim(UUID playerId, long now) {
+        if (isOpenForClaim()) {
+            assignedMemberId = playerId;
+            status = MissionStatus.ASSIGNED;
+            activateDeadline(now);
+            return true;
+        }
+        if (!canJoinCompetition(playerId)) {
+            return false;
+        }
+        participants.put(playerId, MissionParticipant.create(playerId, objective));
+        status = MissionStatus.ASSIGNED;
+        activateDeadline(now);
         return true;
     }
 
     public boolean abandonClaim(UUID playerId) {
-        if (assignmentMode != MissionAssignmentMode.OPEN
-                || status != MissionStatus.ASSIGNED
-                || !isAssignedTo(playerId)) {
+        if (assignmentMode == MissionAssignmentMode.OPEN
+                && status == MissionStatus.ASSIGNED
+                && isAssignedTo(playerId)) {
+            assignedMemberId = null;
+            status = MissionStatus.OPEN;
+            return true;
+        }
+        if (!isCompetitive() || assignedMemberId != null || status != MissionStatus.ASSIGNED) {
             return false;
         }
-        assignedMemberId = null;
-        status = MissionStatus.OPEN;
+        if (participants.remove(playerId) == null) {
+            return false;
+        }
+        if (participants.isEmpty()) {
+            status = MissionStatus.OPEN;
+        }
         return true;
     }
 
-    public boolean markReadyForReview() {
-        if (status != MissionStatus.ASSIGNED || assignedMemberId == null || !objectiveComplete()) {
+    public boolean markReadyForReview(UUID playerId) {
+        if (status != MissionStatus.ASSIGNED || !isAssignedTo(playerId) || !objectiveComplete(playerId)) {
             return false;
+        }
+        if (isCompetitive()) {
+            assignedMemberId = playerId;
         }
         status = MissionStatus.READY_FOR_REVIEW;
         return true;
@@ -337,6 +478,11 @@ public final class OrganizationMission {
     public boolean returnToAssigned() {
         if (status != MissionStatus.READY_FOR_REVIEW || assignedMemberId == null) {
             return false;
+        }
+        if (isCompetitive()) {
+            assignedMemberId = null;
+            status = participants.isEmpty() ? MissionStatus.OPEN : MissionStatus.ASSIGNED;
+            return true;
         }
         status = MissionStatus.ASSIGNED;
         return true;
@@ -351,9 +497,12 @@ public final class OrganizationMission {
         return true;
     }
 
-    public boolean completeAutomatically() {
-        if (!automaticCompletion || status != MissionStatus.ASSIGNED || assignedMemberId == null || !objectiveComplete()) {
+    public boolean completeAutomatically(UUID playerId) {
+        if (!automaticCompletion || status != MissionStatus.ASSIGNED || !isAssignedTo(playerId) || !objectiveComplete(playerId)) {
             return false;
+        }
+        if (isCompetitive()) {
+            assignedMemberId = playerId;
         }
         status = MissionStatus.COMPLETED;
         completedAt = System.currentTimeMillis();

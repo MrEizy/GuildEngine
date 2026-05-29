@@ -97,9 +97,13 @@ public final class MissionsPanel extends UiSurface {
         detail.addChild(new UiText(frame, 264, 13, 88, 12,
                 statusComponent(mission.statusId()), statusColor(mission.statusId()), 0.70f).rightAligned());
 
-        Component assignmentLine = mission.isOpen()
-                ? Component.translatable("gui.guildengine.missions.assignment.open", memberName(mission.assignedByName()))
-                : Component.translatable("gui.guildengine.missions.assignment.direct", memberName(mission.assignedMemberName()), memberName(mission.assignedByName()));
+        Component assignmentLine = mission.isCompetitiveAssignment()
+                ? mission.assignedMemberName().isBlank()
+                        ? Component.translatable("gui.guildengine.missions.assignment.competitive", mission.participantCount(), memberName(mission.assignedByName()))
+                        : Component.translatable("gui.guildengine.missions.assignment.competitive_winner", memberName(mission.assignedMemberName()), mission.participantCount(), memberName(mission.assignedByName()))
+                : mission.isOpenAssignment() && mission.assignedMemberName().isBlank()
+                        ? Component.translatable("gui.guildengine.missions.assignment.open", memberName(mission.assignedByName()))
+                        : Component.translatable("gui.guildengine.missions.assignment.direct", memberName(mission.assignedMemberName()), memberName(mission.assignedByName()));
         detail.addChild(new UiText(frame, 14, 34, 338, 11,
                 assignmentLine, GuildEngineTheme.TEXT_MUTED, 0.70f));
 
@@ -135,7 +139,12 @@ public final class MissionsPanel extends UiSurface {
                     ClientPacketDistributor.sendToServer(MissionActionPayload.reclaimExpiredReward(mission.missionId()))));
         }
 
-        if (mission.viewerCanClaim() && mission.isOpen()) {
+        if (mission.assignedToViewer() && mission.isPendingAcceptance()) {
+            detail.addChild(new UiButton(frame, 14, 151, 150, 23, Component.translatable("gui.guildengine.missions.accept"), () ->
+                    ClientPacketDistributor.sendToServer(MissionActionPayload.acceptAssigned(mission.missionId()))));
+        }
+
+        if (mission.viewerCanClaim() && (mission.isOpenAssignment() || mission.isCompetitiveAssignment())) {
             detail.addChild(new UiButton(frame, 14, 151, 150, 23, Component.translatable("gui.guildengine.missions.accept"), () ->
                     ClientPacketDistributor.sendToServer(MissionActionPayload.claimOpen(mission.missionId()))));
         }
@@ -221,10 +230,20 @@ public final class MissionsPanel extends UiSurface {
     private static Component deadlineText(OrganizationDashboardPayload.MissionView mission) {
         if (!mission.hasDeadline()) return Component.translatable("gui.guildengine.missions.deadline.none");
         if (mission.isExpired()) return Component.translatable("gui.guildengine.missions.deadline.expired");
+        if (mission.timerAwaitingAcceptance()) {
+            return Component.translatable("gui.guildengine.missions.deadline.starts_on_acceptance",
+                    durationText(mission.deadlineDurationSeconds()));
+        }
         long seconds = mission.remainingSeconds();
         if (seconds >= 86400) return Component.translatable("gui.guildengine.missions.deadline.days", seconds / 86400);
         if (seconds >= 3600) return Component.translatable("gui.guildengine.missions.deadline.hours", seconds / 3600);
         return Component.translatable("gui.guildengine.missions.deadline.minutes", Math.max(1, seconds / 60));
+    }
+
+    private static Component durationText(long seconds) {
+        if (seconds >= 86400) return Component.translatable("gui.guildengine.missions.duration.days", seconds / 86400);
+        if (seconds >= 3600) return Component.translatable("gui.guildengine.missions.duration.hours", seconds / 3600);
+        return Component.translatable("gui.guildengine.missions.duration.minutes", Math.max(1, seconds / 60));
     }
 
     private static Component statusComponent(String statusId) {

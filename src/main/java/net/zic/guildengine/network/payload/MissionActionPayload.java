@@ -28,6 +28,8 @@ public record MissionActionPayload(
 
     public static final String CREATE = "create";
     public static final String CREATE_OPEN = "create_open";
+    public static final String CREATE_COMPETITIVE = "create_competitive";
+    public static final String ACCEPT_ASSIGNED = "accept_assigned";
     public static final String CLAIM_OPEN = "claim_open";
     public static final String ABANDON_OPEN = "abandon_open";
     public static final String MARK_READY = "mark_ready";
@@ -121,6 +123,26 @@ public record MissionActionPayload(
         );
     }
 
+    public static MissionActionPayload createCompetitive(
+            String title,
+            String description,
+            String rewardText,
+            MissionObjectiveType objectiveType,
+            String objectiveTargetId,
+            int objectiveAmount,
+            int deadlineMinutes,
+            boolean automaticCompletion,
+            String itemRewardSource,
+            int itemRewardSlot,
+            int itemRewardAmount
+    ) {
+        return new MissionActionPayload(
+                CREATE_COMPETITIVE, "", "", title, description, rewardText,
+                objectiveType.id(), objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion,
+                itemRewardSource, itemRewardSlot, itemRewardAmount
+        );
+    }
+
     public static MissionActionPayload createDirect(
             String targetMemberId,
             String title,
@@ -189,6 +211,7 @@ public record MissionActionPayload(
         return createOpen(title, description, rewardText, MissionObjectiveType.FREEFORM, "", 0, 0, false);
     }
 
+    public static MissionActionPayload acceptAssigned(String missionId) { return action(ACCEPT_ASSIGNED, missionId); }
     public static MissionActionPayload claimOpen(String missionId) { return action(CLAIM_OPEN, missionId); }
     public static MissionActionPayload abandonOpen(String missionId) { return action(ABANDON_OPEN, missionId); }
     public static MissionActionPayload markReady(String missionId) { return action(MARK_READY, missionId); }

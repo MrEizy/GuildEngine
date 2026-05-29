@@ -13,6 +13,7 @@ import net.zic.guildengine.chat.OrganizationChatService;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.mission.MissionAssignmentMode;
 import net.zic.guildengine.mission.MissionManager;
+import net.zic.guildengine.mission.MissionObjective;
 import net.zic.guildengine.mission.MissionObjectiveType;
 import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
@@ -258,42 +259,48 @@ public final class OrganizationDashboardSnapshotFactory {
                                         )
                         )
                         .limit(64)
-                        .map(mission -> new MissionView(
-                                mission.id().toString(),
-                                mission.title(),
-                                mission.description(),
-                                mission.rewardText(),
-                                mission.hasItemReward() ? mission.itemReward().getHoverName().getString() : "",
-                                mission.itemRewardCount(),
-                                mission.unclaimedItemRewardCount(),
-                                mission.assignmentMode().id(),
-                                mission.assignedMemberId() == null
-                                        ? ""
-                                        : resolveMissionMemberName(server, organization, mission.assignedMemberId()),
-                                resolveMissionMemberName(server, organization, mission.assignedById()),
-                                mission.status().id(),
-                                mission.objective().type().id(),
-                                objectiveDetail(mission),
-                                mission.objective().progress(),
-                                mission.objective().requiredAmount(),
-                                mission.objectiveComplete(),
-                                mission.automaticCompletion(),
-                                mission.expiresAt(),
-                                mission.hasDeadline() ? Math.max(0L, mission.remainingMillis(now) / 1000L) : 0L,
-                                mission.isAssignedTo(player.getUUID()),
-                                MissionManager.canReview(organization, player.getUUID(), mission),
-                                MissionManager.canCancel(organization, player.getUUID(), mission),
-                                MissionManager.canClaimOpenMission(organization, player.getUUID(), mission),
-                                mission.isAssignedTo(player.getUUID())
-                                        && mission.status() == MissionStatus.COMPLETED
-                                        && mission.hasUnclaimedItemReward(),
-                                MissionManager.canReclaimExpiredReward(organization, player.getUUID(), mission),
-                                mission.assignmentMode() == MissionAssignmentMode.OPEN
-                                        && mission.isAssignedTo(player.getUUID())
-                                        && mission.status() == MissionStatus.ASSIGNED
-                                        && !(mission.objective().type() == MissionObjectiveType.DELIVER_ITEM
-                                                && mission.objective().progress() > 0)
-                        ))
+                        .map(mission -> {
+                            MissionObjective displayedObjective = mission.objectiveFor(player.getUUID());
+                            return new MissionView(
+                                    mission.id().toString(),
+                                    mission.title(),
+                                    mission.description(),
+                                    mission.rewardText(),
+                                    mission.hasItemReward() ? mission.itemReward().getHoverName().getString() : "",
+                                    mission.itemRewardCount(),
+                                    mission.unclaimedItemRewardCount(),
+                                    mission.assignmentMode().id(),
+                                    mission.participantCount(),
+                                    mission.assignedMemberId() == null
+                                            ? ""
+                                            : resolveMissionMemberName(server, organization, mission.assignedMemberId()),
+                                    resolveMissionMemberName(server, organization, mission.assignedById()),
+                                    mission.status().id(),
+                                    displayedObjective.type().id(),
+                                    objectiveDetail(displayedObjective),
+                                    displayedObjective.progress(),
+                                    displayedObjective.requiredAmount(),
+                                    mission.objectiveComplete(player.getUUID()),
+                                    mission.automaticCompletion(),
+                                    mission.expiresAt(),
+                                    mission.deadlineDurationMillis() / 1000L,
+                                    mission.hasDeadline() ? Math.max(0L, mission.remainingMillis(now) / 1000L) : 0L,
+                                    mission.isAssignedTo(player.getUUID()),
+                                    MissionManager.canReview(organization, player.getUUID(), mission),
+                                    MissionManager.canCancel(organization, player.getUUID(), mission),
+                                    MissionManager.canClaimOpenMission(organization, player.getUUID(), mission),
+                                    mission.isAssignedTo(player.getUUID())
+                                            && mission.status() == MissionStatus.COMPLETED
+                                            && mission.hasUnclaimedItemReward(),
+                                    MissionManager.canReclaimExpiredReward(organization, player.getUUID(), mission),
+                                    (mission.assignmentMode() == MissionAssignmentMode.OPEN
+                                            || mission.assignmentMode() == MissionAssignmentMode.COMPETITIVE)
+                                            && mission.isAssignedTo(player.getUUID())
+                                            && mission.status() == MissionStatus.ASSIGNED
+                                            && !(displayedObjective.type() == MissionObjectiveType.DELIVER_ITEM
+                                                    && displayedObjective.progress() > 0)
+                            );
+                        })
                         .toList();
             }
 
@@ -562,14 +569,14 @@ public final class OrganizationDashboardSnapshotFactory {
         return "";
     }
 
-    private static String objectiveDetail(OrganizationMission mission) {
-        return switch (mission.objective().type()) {
+    private static String objectiveDetail(MissionObjective objective) {
+        return switch (objective.type()) {
             case FREEFORM -> "";
-            case KILL_ENTITY, GATHER_ITEM, DELIVER_ITEM -> mission.objective().targetId();
-            case VISIT_LOCATION -> mission.objective().locationX() + ", "
-                    + mission.objective().locationY() + ", "
-                    + mission.objective().locationZ()
-                    + "  r=" + mission.objective().locationRadius();
+            case KILL_ENTITY, GATHER_ITEM, DELIVER_ITEM -> objective.targetId();
+            case VISIT_LOCATION -> objective.locationX() + ", "
+                    + objective.locationY() + ", "
+                    + objective.locationZ()
+                    + "  r=" + objective.locationRadius();
         };
     }
 

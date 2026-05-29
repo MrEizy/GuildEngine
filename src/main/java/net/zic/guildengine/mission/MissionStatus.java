@@ -7,11 +7,12 @@ import java.util.Arrays;
 public enum MissionStatus {
 
     OPEN("open", "Available", 0),
-    ASSIGNED("assigned", "Assigned", 1),
-    READY_FOR_REVIEW("ready_for_review", "Ready for Review", 2),
-    COMPLETED("completed", "Completed", 3),
-    EXPIRED("expired", "Expired", 4),
-    CANCELLED("cancelled", "Cancelled", 5);
+    PENDING_ACCEPTANCE("pending_acceptance", "Awaiting Acceptance", 1),
+    ASSIGNED("assigned", "Active", 2),
+    READY_FOR_REVIEW("ready_for_review", "Ready for Review", 3),
+    COMPLETED("completed", "Completed", 4),
+    EXPIRED("expired", "Expired", 5),
+    CANCELLED("cancelled", "Cancelled", 6);
 
     public static final Codec<MissionStatus> CODEC = Codec.STRING.xmap(
             MissionStatus::fromId,

@@ -126,6 +126,7 @@ public final class ScrollableMissionList extends AbstractScrollableSurface {
     private static String shortStatusKey(String statusId) {
         return switch (statusId) {
             case "open" -> "gui.guildengine.missions.short_status.open";
+            case "pending_acceptance" -> "gui.guildengine.missions.short_status.pending";
             case "ready_for_review" -> "gui.guildengine.missions.short_status.review";
             case "completed" -> "gui.guildengine.missions.short_status.done";
             case "cancelled" -> "gui.guildengine.missions.short_status.void";

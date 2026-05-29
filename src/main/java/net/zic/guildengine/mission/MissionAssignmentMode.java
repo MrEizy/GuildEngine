@@ -7,7 +7,8 @@ import java.util.Arrays;
 public enum MissionAssignmentMode {
 
     DIRECT("direct", "Direct Assignment"),
-    OPEN("open", "Open to Members");
+    OPEN("open", "Open to Members"),
+    COMPETITIVE("competitive", "Competitive Open Board");
 
     public static final Codec<MissionAssignmentMode> CODEC = Codec.STRING.xmap(
             MissionAssignmentMode::fromId,

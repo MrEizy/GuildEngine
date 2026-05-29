@@ -47,6 +47,12 @@ public final class MissionActionHandler {
             case MissionActionPayload.CREATE_OPEN ->
                     createOpenMission(player, missionManager, payload);
 
+            case MissionActionPayload.CREATE_COMPETITIVE ->
+                    createCompetitiveMission(player, missionManager, payload);
+
+            case MissionActionPayload.ACCEPT_ASSIGNED ->
+                    acceptAssignedMission(player, missionManager, payload.missionId());
+
             case MissionActionPayload.CLAIM_OPEN ->
                     claimOpenMission(player, missionManager, payload.missionId());
 
@@ -136,6 +142,49 @@ public final class MissionActionHandler {
         );
 
         handleMissionCreationStatus(sender, status, "message.guildengine.mission.posted");
+    }
+
+    private static void createCompetitiveMission(
+            ServerPlayer sender,
+            MissionManager manager,
+            MissionActionPayload payload
+    ) {
+        MissionManager.CreateStatus status = manager.createCompetitiveMission(
+                sender,
+                payload.title(),
+                payload.description(),
+                payload.rewardText(),
+                payload.objectiveTypeId(),
+                payload.objectiveTargetId(),
+                payload.objectiveAmount(),
+                payload.deadlineMinutes(),
+                payload.automaticCompletion(),
+                payload.itemRewardSource(),
+                payload.itemRewardSlot(),
+                payload.itemRewardAmount()
+        );
+
+        handleMissionCreationStatus(sender, status, "message.guildengine.mission.competitive_posted");
+    }
+
+    private static void acceptAssignedMission(
+            ServerPlayer sender,
+            MissionManager manager,
+            String missionId
+    ) {
+        UUID id = parseUuid(sender, missionId);
+        if (id == null) {
+            return;
+        }
+        switch (manager.acceptAssignedMission(sender.getUUID(), id)) {
+            case SUCCESS -> notice(sender, "message.guildengine.mission.accepted");
+            case MISSION_NOT_FOUND -> notice(sender, "message.guildengine.mission.not_found");
+            case NO_PERMISSION -> notice(sender, "message.guildengine.mission.assignee_only_accept");
+            case INVALID_STATE -> notice(sender, "message.guildengine.mission.accept_invalid");
+            case OBJECTIVE_INCOMPLETE -> notice(sender, "message.guildengine.mission.objective_incomplete");
+            case MEMBER_MISSION_LIMIT -> notice(sender, "message.guildengine.mission.member_limit");
+            case REWARD_NOT_AVAILABLE, REWARD_REFUND_NO_SPACE -> notice(sender, "message.guildengine.mission.reward_not_available");
+        }
     }
 
     private static void handleMissionCreationStatus(

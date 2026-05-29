@@ -92,6 +92,13 @@ public final class MissionObjective {
         );
     }
 
+    public MissionObjective freshCopy() {
+        return new MissionObjective(
+                type, targetId, requiredAmount, 0, locationDimensionId,
+                locationX, locationY, locationZ, locationRadius
+        );
+    }
+
     public MissionObjectiveType type() {
         return type;
     }

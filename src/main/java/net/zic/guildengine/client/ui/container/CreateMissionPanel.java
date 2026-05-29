@@ -26,13 +26,19 @@ import java.util.Locale;
 
 public final class CreateMissionPanel extends UiSurface implements DashboardInputHandler {
 
-    private static final int[] DEADLINE_MINUTES = {0, 15, 60, 1440, 4320};
+    private static final int[] DEADLINE_MINUTES = {0, 5, 15, 30, 60, 180, 360, 720, 1440, 4320, 10080};
     private static final String[] DEADLINE_LABEL_KEYS = {
             "gui.guildengine.mission.deadline.none",
+            "gui.guildengine.mission.deadline.minutes_5",
             "gui.guildengine.mission.deadline.minutes_15",
+            "gui.guildengine.mission.deadline.minutes_30",
             "gui.guildengine.mission.deadline.hour_1",
+            "gui.guildengine.mission.deadline.hours_3",
+            "gui.guildengine.mission.deadline.hours_6",
+            "gui.guildengine.mission.deadline.hours_12",
             "gui.guildengine.mission.deadline.day_1",
-            "gui.guildengine.mission.deadline.days_3"
+            "gui.guildengine.mission.deadline.days_3",
+            "gui.guildengine.mission.deadline.days_7"
     };
 
     private final UIFrame frame;
@@ -50,6 +56,7 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
     private UiTextInput objectiveTargetInput;
     private Page page = Page.ASSIGNMENT;
     private boolean openToMembers = true;
+    private boolean allowMultipleAcceptances;
     private String selectedAssigneeId = "";
     private String selectedAssigneeName = "";
     private MissionObjectiveType objectiveType = MissionObjectiveType.FREEFORM;
@@ -163,8 +170,15 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
                 openToMembers || !selectedAssigneeId.isBlank() ? GuildEngineTheme.JADE : GuildEngineTheme.GOLD_MUTED, 0.74f));
 
         if (openToMembers) {
-            setupHost.addChild(new UiText(frame, 10, 118, 212, 32,
-                    Component.translatable("gui.guildengine.mission.create.open_hint"), GuildEngineTheme.TEXT_MUTED, 0.68f));
+            setupHost.addChild(new UiButton(frame, 10, 113, 214, 19,
+                    Component.translatable(allowMultipleAcceptances
+                            ? "gui.guildengine.mission.create.multiple_enabled"
+                            : "gui.guildengine.mission.create.multiple_disabled"),
+                    this::toggleMultipleAcceptances));
+            setupHost.addChild(new UiText(frame, 10, 138, 212, 31,
+                    Component.translatable(allowMultipleAcceptances
+                            ? "gui.guildengine.mission.create.competitive_hint"
+                            : "gui.guildengine.mission.create.open_hint"), GuildEngineTheme.TEXT_MUTED, 0.68f));
             return;
         }
         int shown = Math.min(assignableMembers.size(), 2);
@@ -411,6 +425,11 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         rebuildSetupPage(false);
     }
 
+    private void toggleMultipleAcceptances() {
+        allowMultipleAcceptances = !allowMultipleAcceptances;
+        rebuildSetupPage(false);
+    }
+
     private void selectAssignee(OrganizationDashboardPayload.MemberView member) {
         selectedAssigneeId = member.playerId();
         selectedAssigneeName = member.name();
@@ -529,11 +548,15 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         validationText.setText(Component.translatable(openToMembers ? "gui.guildengine.mission.create.posting" : "gui.guildengine.mission.create.assigning"));
         validationText.setTextColor(GuildEngineTheme.JADE);
         int deadlineMinutes = DEADLINE_MINUTES[deadlineIndex];
-        ClientPacketDistributor.sendToServer(openToMembers
-                ? MissionActionPayload.createOpen(title, description, reward, objectiveType, objectiveTargetId,
-                        objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount)
+        MissionActionPayload payload = openToMembers
+                ? allowMultipleAcceptances
+                        ? MissionActionPayload.createCompetitive(title, description, reward, objectiveType, objectiveTargetId,
+                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount)
+                        : MissionActionPayload.createOpen(title, description, reward, objectiveType, objectiveTargetId,
+                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount)
                 : MissionActionPayload.createDirect(selectedAssigneeId, title, description, reward, objectiveType,
-                        objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount));
+                        objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount);
+        ClientPacketDistributor.sendToServer(payload);
     }
 
     private void showError(String translationKey) {

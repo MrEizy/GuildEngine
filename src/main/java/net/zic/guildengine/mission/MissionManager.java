@@ -16,6 +16,8 @@ import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -99,7 +101,7 @@ public final class MissionManager {
         }
 
         return createDirect(result.get(), sender, sender.getUUID(), assignedMemberId, requestedTitle,
-                requestedDescription, requestedRewardText, objective.objective(), objective.expiresAt(),
+                requestedDescription, requestedRewardText, objective.objective(), objective.deadlineDurationMillis(),
                 objective.automaticCompletion(), itemRewardSource, itemRewardSlot, itemRewardAmount);
     }
 
@@ -129,7 +131,7 @@ public final class MissionManager {
             String requestedDescription,
             String requestedRewardText,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion,
             String itemRewardSource,
             int itemRewardSlot,
@@ -161,7 +163,7 @@ public final class MissionManager {
 
         organization.addMission(OrganizationMission.createDirect(
                 text.title(), text.description(), text.rewardText(), assignedMemberId, senderId, objective,
-                expiresAt, automaticCompletion, reservation.stack()
+                deadlineDurationMillis, automaticCompletion, reservation.stack()
         ));
         data.markChanged();
         return CreateStatus.SUCCESS;
@@ -208,7 +210,7 @@ public final class MissionManager {
         }
 
         return createOpen(result.get(), sender, sender.getUUID(), requestedTitle, requestedDescription,
-                requestedRewardText, objective.objective(), objective.expiresAt(), objective.automaticCompletion(),
+                requestedRewardText, objective.objective(), objective.deadlineDurationMillis(), objective.automaticCompletion(),
                 itemRewardSource, itemRewardSlot, itemRewardAmount);
     }
 
@@ -228,6 +230,37 @@ public final class MissionManager {
                 REWARD_SOURCE_NONE, -1, 0);
     }
 
+    public CreateStatus createCompetitiveMission(
+            ServerPlayer sender,
+            String requestedTitle,
+            String requestedDescription,
+            String requestedRewardText,
+            String objectiveTypeId,
+            String objectiveTargetId,
+            int objectiveAmount,
+            int deadlineMinutes,
+            boolean automaticCompletion,
+            String itemRewardSource,
+            int itemRewardSlot,
+            int itemRewardAmount
+    ) {
+        Optional<Organization> result = editableOrganization(sender.getUUID());
+        if (result.isEmpty()) {
+            return creationPrecheckStatus(sender.getUUID());
+        }
+
+        ObjectiveValidation objective = validatedObjective(
+                sender, objectiveTypeId, objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion
+        );
+        if (objective.status() != CreateStatus.SUCCESS) {
+            return objective.status();
+        }
+
+        return createCompetitive(result.get(), sender, sender.getUUID(), requestedTitle, requestedDescription,
+                requestedRewardText, objective.objective(), objective.deadlineDurationMillis(), objective.automaticCompletion(),
+                itemRewardSource, itemRewardSlot, itemRewardAmount);
+    }
+
     private CreateStatus createOpen(
             Organization organization,
             ServerPlayer rewardProvider,
@@ -236,7 +269,7 @@ public final class MissionManager {
             String requestedDescription,
             String requestedRewardText,
             MissionObjective objective,
-            long expiresAt,
+            long deadlineDurationMillis,
             boolean automaticCompletion,
             String itemRewardSource,
             int itemRewardSlot,
@@ -260,11 +293,66 @@ public final class MissionManager {
         }
 
         organization.addMission(OrganizationMission.createOpen(
-                text.title(), text.description(), text.rewardText(), senderId, objective, expiresAt,
+                text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
                 automaticCompletion, reservation.stack()
         ));
         data.markChanged();
         return CreateStatus.SUCCESS;
+    }
+
+    private CreateStatus createCompetitive(
+            Organization organization,
+            ServerPlayer rewardProvider,
+            UUID senderId,
+            String requestedTitle,
+            String requestedDescription,
+            String requestedRewardText,
+            MissionObjective objective,
+            long deadlineDurationMillis,
+            boolean automaticCompletion,
+            String itemRewardSource,
+            int itemRewardSlot,
+            int itemRewardAmount
+    ) {
+        CreateStatus limitStatus = missionCreationLimitStatus(organization, null);
+        if (limitStatus != CreateStatus.SUCCESS) {
+            return limitStatus;
+        }
+
+        MissionTextValidator.MissionText text = MissionTextValidator.validate(requestedTitle, requestedDescription, requestedRewardText);
+        if (text.status() != CreateStatus.SUCCESS) {
+            return text.status();
+        }
+
+        RewardReservation reservation = reserveItemReward(
+                rewardProvider, organization, itemRewardSource, itemRewardSlot, itemRewardAmount
+        );
+        if (reservation.status() != CreateStatus.SUCCESS) {
+            return reservation.status();
+        }
+
+        organization.addMission(OrganizationMission.createCompetitive(
+                text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
+                automaticCompletion, reservation.stack()
+        ));
+        data.markChanged();
+        return CreateStatus.SUCCESS;
+    }
+
+    public TransitionStatus acceptAssignedMission(UUID senderId, UUID missionId) {
+        Optional<MissionContext> context = findMissionForMember(senderId, missionId);
+        if (context.isEmpty()) {
+            return TransitionStatus.MISSION_NOT_FOUND;
+        }
+        OrganizationMission mission = context.get().mission();
+        if (!mission.isAssignedTo(senderId)) {
+            return TransitionStatus.NO_PERMISSION;
+        }
+        if (!mission.acceptDirect(senderId, System.currentTimeMillis())) {
+            return TransitionStatus.INVALID_STATE;
+        }
+        data.markChanged();
+        return TransitionStatus.SUCCESS;
     }
 
     public TransitionStatus claimOpenMission(UUID senderId, UUID missionId) {
@@ -279,13 +367,15 @@ public final class MissionManager {
             return TransitionStatus.INVALID_STATE;
         }
         if (!canClaimOpenMission(value.organization(), senderId, value.mission())) {
-            return value.mission().isOpenForClaim() ? TransitionStatus.NO_PERMISSION : TransitionStatus.INVALID_STATE;
+            return value.mission().isOpenForClaim() || value.mission().canJoinCompetition(senderId)
+                    ? TransitionStatus.NO_PERMISSION
+                    : TransitionStatus.INVALID_STATE;
         }
         expireOrganizationMissions(value.organization());
         if (activeAssignedMissionsFor(value.organization(), senderId) >= Config.MAX_ACTIVE_MISSIONS_PER_MEMBER.get()) {
             return TransitionStatus.MEMBER_MISSION_LIMIT;
         }
-        if (!value.mission().claim(senderId)) {
+        if (!value.mission().claim(senderId, System.currentTimeMillis())) {
             return TransitionStatus.INVALID_STATE;
         }
         data.markChanged();
@@ -297,7 +387,8 @@ public final class MissionManager {
         if (context.isEmpty()) return TransitionStatus.MISSION_NOT_FOUND;
         OrganizationMission mission = context.get().mission();
         if (!mission.isAssignedTo(senderId)) return TransitionStatus.NO_PERMISSION;
-        if (mission.objective().type() == MissionObjectiveType.DELIVER_ITEM && mission.objective().progress() > 0) {
+        MissionObjective objective = mission.objectiveFor(senderId);
+        if (objective.type() == MissionObjectiveType.DELIVER_ITEM && objective.progress() > 0) {
             return TransitionStatus.INVALID_STATE;
         }
         if (!mission.abandonClaim(senderId)) return TransitionStatus.INVALID_STATE;
@@ -315,10 +406,10 @@ public final class MissionManager {
             data.markChanged();
             return TransitionStatus.INVALID_STATE;
         }
-        if (mission.status() == MissionStatus.ASSIGNED && !mission.objectiveComplete()) {
+        if (mission.status() == MissionStatus.ASSIGNED && !mission.objectiveComplete(senderId)) {
             return TransitionStatus.OBJECTIVE_INCOMPLETE;
         }
-        if (!mission.markReadyForReview()) return TransitionStatus.INVALID_STATE;
+        if (!mission.markReadyForReview(senderId)) return TransitionStatus.INVALID_STATE;
         data.markChanged();
         return TransitionStatus.SUCCESS;
     }
@@ -371,6 +462,7 @@ public final class MissionManager {
         if (!returnPendingRewardToTreasury(organization, mission)) {
             return TransitionStatus.REWARD_REFUND_NO_SPACE;
         }
+        organization.removeMission(mission.id());
         data.markChanged();
         return TransitionStatus.SUCCESS;
     }
@@ -427,13 +519,21 @@ public final class MissionManager {
 
     private boolean expireOrganizationMissions(Organization organization, long now) {
         boolean changed = false;
+        List<UUID> removableExpiredMissions = new ArrayList<>();
         for (OrganizationMission mission : organization.missions()) {
             if (mission.expireIfNeeded(now)) {
                 changed = true;
-                changed |= refundExpiredRewardIfPossible(organization, mission);
-            } else if (mission.status() == MissionStatus.EXPIRED) {
-                changed |= refundExpiredRewardIfPossible(organization, mission);
             }
+            if (mission.status() != MissionStatus.EXPIRED) {
+                continue;
+            }
+            changed |= refundExpiredRewardIfPossible(organization, mission);
+            if (!mission.hasUnclaimedItemReward()) {
+                removableExpiredMissions.add(mission.id());
+            }
+        }
+        for (UUID missionId : removableExpiredMissions) {
+            changed |= organization.removeMission(missionId);
         }
         if (changed) data.markChanged();
         return changed;
@@ -446,11 +546,12 @@ public final class MissionManager {
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entityType).toString();
         boolean changed = expireOrganizationMissions(result.get());
         for (OrganizationMission mission : result.get().missions()) {
+            MissionObjective objective = mission.objectiveFor(player.getUUID());
             if (mission.status() == MissionStatus.ASSIGNED
                     && mission.isAssignedTo(player.getUUID())
-                    && mission.objective().type() == MissionObjectiveType.KILL_ENTITY
-                    && mission.objective().targetId().equals(entityId)) {
-                boolean progressed = mission.objective().addProgress(1);
+                    && objective.type() == MissionObjectiveType.KILL_ENTITY
+                    && objective.targetId().equals(entityId)) {
+                boolean progressed = objective.addProgress(1);
                 changed |= progressed;
                 if (progressed) {
                     changed |= completeIfAutomatic(player, mission);
@@ -471,7 +572,7 @@ public final class MissionManager {
             if (mission.status() != MissionStatus.ASSIGNED || !mission.isAssignedTo(player.getUUID())) {
                 continue;
             }
-            MissionObjective objective = mission.objective();
+            MissionObjective objective = mission.objectiveFor(player.getUUID());
             boolean progressed = false;
             if (objective.type() == MissionObjectiveType.GATHER_ITEM) {
                 progressed = updateGatherProgress(player, objective);
@@ -497,24 +598,25 @@ public final class MissionManager {
             data.markChanged();
             return DeliveryStatus.INVALID_STATE;
         }
+        MissionObjective objective = mission.objectiveFor(player.getUUID());
         if (mission.status() != MissionStatus.ASSIGNED
-                || mission.objective().type() != MissionObjectiveType.DELIVER_ITEM
-                || mission.objectiveComplete()) {
+                || objective.type() != MissionObjectiveType.DELIVER_ITEM
+                || mission.objectiveComplete(player.getUUID())) {
             return DeliveryStatus.INVALID_STATE;
         }
 
-        Identifier itemId = tryParseIdentifier(mission.objective().targetId());
+        Identifier itemId = tryParseIdentifier(objective.targetId());
         if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) {
             return DeliveryStatus.INVALID_STATE;
         }
         Item item = BuiltInRegistries.ITEM.getValue(itemId);
-        int remaining = mission.objective().requiredAmount() - mission.objective().progress();
+        int remaining = objective.requiredAmount() - objective.progress();
         if (countInventoryItems(player, item) < remaining) {
             return DeliveryStatus.INSUFFICIENT_ITEMS;
         }
 
         removeInventoryItems(player, item, remaining);
-        mission.objective().addProgress(remaining);
+        objective.addProgress(remaining);
         completeIfAutomatic(player, mission);
         data.markChanged();
         return DeliveryStatus.SUCCESS;
@@ -663,7 +765,7 @@ public final class MissionManager {
     }
 
     private boolean completeIfAutomatic(ServerPlayer player, OrganizationMission mission) {
-        if (!mission.completeAutomatically()) {
+        if (!mission.completeAutomatically(player.getUUID())) {
             return false;
         }
         player.sendSystemMessage(Component.translatable(
@@ -700,12 +802,12 @@ public final class MissionManager {
         if (deadlineMinutes < 0 || deadlineMinutes > Config.MAX_MISSION_DEADLINE_MINUTES.get()) {
             return ObjectiveValidation.invalid(CreateStatus.INVALID_DEADLINE);
         }
-        long expiresAt = deadlineMinutes == 0
+        long deadlineDurationMillis = deadlineMinutes == 0
                 ? 0L
-                : System.currentTimeMillis() + (deadlineMinutes * 60_000L);
+                : deadlineMinutes * 60_000L;
 
         if (type == MissionObjectiveType.FREEFORM) {
-            return new ObjectiveValidation(CreateStatus.SUCCESS, MissionObjective.freeform(), expiresAt, false);
+            return new ObjectiveValidation(CreateStatus.SUCCESS, MissionObjective.freeform(), deadlineDurationMillis, false);
         }
         if (type == MissionObjectiveType.VISIT_LOCATION) {
             return new ObjectiveValidation(
@@ -713,7 +815,7 @@ public final class MissionManager {
                     MissionObjective.visitLocation(
                             TerritoryManager.dimensionId(sender.level()), sender.blockPosition(), Config.MISSION_VISIT_RADIUS.get()
                     ),
-                    expiresAt,
+                    deadlineDurationMillis,
                     automaticCompletion
             );
         }
@@ -733,7 +835,7 @@ public final class MissionManager {
                 return ObjectiveValidation.invalid(CreateStatus.INVALID_OBJECTIVE_TARGET);
             }
             return new ObjectiveValidation(
-                    CreateStatus.SUCCESS, MissionObjective.killEntity(id.toString(), requestedAmount), expiresAt,
+                    CreateStatus.SUCCESS, MissionObjective.killEntity(id.toString(), requestedAmount), deadlineDurationMillis,
                     automaticCompletion
             );
         }
@@ -743,7 +845,7 @@ public final class MissionManager {
         MissionObjective objective = type == MissionObjectiveType.DELIVER_ITEM
                 ? MissionObjective.deliverItem(id.toString(), requestedAmount)
                 : MissionObjective.gatherItem(id.toString(), requestedAmount);
-        return new ObjectiveValidation(CreateStatus.SUCCESS, objective, expiresAt, automaticCompletion);
+        return new ObjectiveValidation(CreateStatus.SUCCESS, objective, deadlineDurationMillis, automaticCompletion);
     }
 
     private CreateStatus missionCreationLimitStatus(Organization organization, UUID assignedMemberId) {
@@ -807,7 +909,8 @@ public final class MissionManager {
     }
 
     public static boolean canClaimOpenMission(Organization organization, UUID viewerId, OrganizationMission mission) {
-        return mission.isOpenForClaim() && canAssignTo(organization, mission.assignedById(), viewerId);
+        return (mission.isOpenForClaim() || mission.canJoinCompetition(viewerId))
+                && canAssignTo(organization, mission.assignedById(), viewerId);
     }
 
     public static boolean canReview(Organization organization, UUID viewerId, OrganizationMission mission) {
@@ -836,7 +939,7 @@ public final class MissionManager {
         private static RewardReservation success(ItemStack stack) { return new RewardReservation(CreateStatus.SUCCESS, stack); }
         private static RewardReservation invalid(CreateStatus status) { return new RewardReservation(status, ItemStack.EMPTY); }
     }
-    private record ObjectiveValidation(CreateStatus status, MissionObjective objective, long expiresAt, boolean automaticCompletion) {
+    private record ObjectiveValidation(CreateStatus status, MissionObjective objective, long deadlineDurationMillis, boolean automaticCompletion) {
         private static ObjectiveValidation invalid(CreateStatus status) {
             return new ObjectiveValidation(status, MissionObjective.freeform(), 0L, false);
         }
