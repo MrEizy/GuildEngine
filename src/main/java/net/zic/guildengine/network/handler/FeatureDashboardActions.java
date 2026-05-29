@@ -9,6 +9,7 @@ import net.zic.guildengine.treasury.TreasuryManager;
 import java.util.UUID;
 
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.notice;
+import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseAmount;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseSlot;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseUuid;
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.singular;
@@ -158,15 +159,20 @@ public final class FeatureDashboardActions {
     public static void depositTreasuryStack(
             ServerPlayer sender,
             TreasuryManager manager,
-            String slotValue
+            String slotValue,
+            String amountValue
     ) {
         Integer slot = parseSlot(sender, slotValue);
-
         if (slot == null) {
             return;
         }
 
-        switch (manager.depositInventoryStack(sender, slot)) {
+        Integer amount = parseAmount(sender, amountValue);
+        if (amount == null) {
+            return;
+        }
+
+        switch (manager.depositInventoryStack(sender, slot, amount)) {
             case SUCCESS -> notice(sender, Component.translatable("message.guildengine.treasury.deposited"));
             case FEATURE_DISABLED -> notice(sender, Component.translatable("message.guildengine.treasury.disabled"));
             case NOT_IN_ORGANIZATION -> notice(sender, Component.translatable(
@@ -174,7 +180,7 @@ public final class FeatureDashboardActions {
                     singular()
             ));
             case NO_PERMISSION -> notice(sender, Component.translatable("message.guildengine.treasury.no_deposit_permission"));
-            case INVALID_SLOT, EMPTY_STACK -> notice(sender, Component.translatable("message.guildengine.treasury.no_stack"));
+            case INVALID_SLOT, INVALID_AMOUNT, EMPTY_STACK -> notice(sender, Component.translatable("message.guildengine.treasury.no_stack"));
             case TREASURY_FULL -> notice(sender, Component.translatable("message.guildengine.treasury.full"));
             case PLAYER_INVENTORY_FULL -> notice(sender, Component.translatable("message.guildengine.treasury.inventory_full"));
         }
@@ -183,15 +189,20 @@ public final class FeatureDashboardActions {
     public static void withdrawTreasuryStack(
             ServerPlayer sender,
             TreasuryManager manager,
-            String slotValue
+            String slotValue,
+            String amountValue
     ) {
         Integer slot = parseSlot(sender, slotValue);
-
         if (slot == null) {
             return;
         }
 
-        switch (manager.withdrawTreasuryStack(sender, slot)) {
+        Integer amount = parseAmount(sender, amountValue);
+        if (amount == null) {
+            return;
+        }
+
+        switch (manager.withdrawTreasuryStack(sender, slot, amount)) {
             case SUCCESS -> notice(sender, Component.translatable("message.guildengine.treasury.withdrawn"));
             case FEATURE_DISABLED -> notice(sender, Component.translatable("message.guildengine.treasury.disabled"));
             case NOT_IN_ORGANIZATION -> notice(sender, Component.translatable(
@@ -199,7 +210,7 @@ public final class FeatureDashboardActions {
                     singular()
             ));
             case NO_PERMISSION -> notice(sender, Component.translatable("message.guildengine.treasury.no_withdraw_permission"));
-            case INVALID_SLOT, EMPTY_STACK -> notice(sender, Component.translatable("message.guildengine.treasury.no_stack"));
+            case INVALID_SLOT, INVALID_AMOUNT, EMPTY_STACK -> notice(sender, Component.translatable("message.guildengine.treasury.no_stack"));
             case TREASURY_FULL -> notice(sender, Component.translatable("message.guildengine.treasury.full"));
             case PLAYER_INVENTORY_FULL -> notice(sender, Component.translatable("message.guildengine.treasury.inventory_full"));
         }

@@ -49,6 +49,7 @@ public record OrganizationDashboardPayload(
         boolean viewerCanDepositTreasury,
         boolean viewerCanWithdrawTreasury,
         List<TreasuryStackView> treasuryStacks,
+        int inventoryCapacity,
         List<TreasuryStackView> inventoryStacks,
         List<MissionView> missions,
         List<AllianceView> alliances,
@@ -162,6 +163,7 @@ public record OrganizationDashboardPayload(
         ByteBufCodecs.BOOL.encode(buffer, viewerCanDepositTreasury);
         ByteBufCodecs.BOOL.encode(buffer, viewerCanWithdrawTreasury);
         TREASURY_STACK_LIST_CODEC.encode(buffer, treasuryStacks);
+        ByteBufCodecs.VAR_INT.encode(buffer, inventoryCapacity);
         TREASURY_STACK_LIST_CODEC.encode(buffer, inventoryStacks);
         MISSION_LIST_CODEC.encode(buffer, missions);
         ALLIANCE_LIST_CODEC.encode(buffer, alliances);
@@ -211,6 +213,7 @@ public record OrganizationDashboardPayload(
                 ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
                 TREASURY_STACK_LIST_CODEC.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
                 TREASURY_STACK_LIST_CODEC.decode(buffer),
                 MISSION_LIST_CODEC.decode(buffer),
                 ALLIANCE_LIST_CODEC.decode(buffer),
@@ -301,6 +304,7 @@ public record OrganizationDashboardPayload(
                 viewerCanDepositTreasury,
                 viewerCanWithdrawTreasury,
                 treasuryStacks,
+                inventoryCapacity,
                 inventoryStacks,
                 missions,
                 alliances,

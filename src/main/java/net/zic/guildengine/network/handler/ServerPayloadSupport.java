@@ -20,6 +20,19 @@ public final class ServerPayloadSupport {
         }
     }
 
+    public static Integer parseAmount(ServerPlayer player, String value) {
+        try {
+            int amount = Integer.parseInt(value);
+            if (amount <= 0) {
+                throw new NumberFormatException();
+            }
+            return amount;
+        } catch (NumberFormatException exception) {
+            notice(player, Component.translatable("message.guildengine.treasury.invalid_amount"));
+            return null;
+        }
+    }
+
     public static UUID parseUuid(ServerPlayer player, String value) {
         UUID id = tryParseUuid(value);
 

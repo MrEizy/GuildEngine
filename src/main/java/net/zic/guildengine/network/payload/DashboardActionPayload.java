@@ -198,22 +198,30 @@ public record DashboardActionPayload(
         return new DashboardActionPayload(SET_EMBLEM, "", encodedEmblem, false);
     }
 
-    public static DashboardActionPayload depositTreasuryStack(int inventorySlot) {
+    public static DashboardActionPayload depositTreasuryStack(int inventorySlot, int amount) {
         return new DashboardActionPayload(
                 DEPOSIT_TREASURY_STACK,
                 Integer.toString(inventorySlot),
-                "",
+                Integer.toString(amount),
+                false
+        );
+    }
+
+    public static DashboardActionPayload depositTreasuryStack(int inventorySlot) {
+        return depositTreasuryStack(inventorySlot, Integer.MAX_VALUE);
+    }
+
+    public static DashboardActionPayload withdrawTreasuryStack(int treasurySlot, int amount) {
+        return new DashboardActionPayload(
+                WITHDRAW_TREASURY_STACK,
+                Integer.toString(treasurySlot),
+                Integer.toString(amount),
                 false
         );
     }
 
     public static DashboardActionPayload withdrawTreasuryStack(int treasurySlot) {
-        return new DashboardActionPayload(
-                WITHDRAW_TREASURY_STACK,
-                Integer.toString(treasurySlot),
-                "",
-                false
-        );
+        return withdrawTreasuryStack(treasurySlot, Integer.MAX_VALUE);
     }
 
     @Override

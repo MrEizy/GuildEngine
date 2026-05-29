@@ -113,6 +113,19 @@ public final class OrganizationTreasury {
     }
 
 
+    public ItemStack extractUpTo(int slot, int amount, int capacity) {
+        if (slot < 0 || slot >= capacity || amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack stored = stacks.get(slot);
+        if (stored == null || stored.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+
+        return extractAmount(slot, Math.min(amount, stored.getCount()), capacity);
+    }
+
     public ItemStack extractAmount(int slot, int amount, int capacity) {
         if (slot < 0 || slot >= capacity || amount <= 0) {
             return ItemStack.EMPTY;

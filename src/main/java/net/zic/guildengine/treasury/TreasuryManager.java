@@ -49,6 +49,10 @@ public final class TreasuryManager {
     }
 
     public ActionStatus depositInventoryStack(ServerPlayer player, int inventorySlot) {
+        return depositInventoryStack(player, inventorySlot, Integer.MAX_VALUE);
+    }
+
+    public ActionStatus depositInventoryStack(ServerPlayer player, int inventorySlot, int requestedAmount) {
         if (!Config.ENABLE_TREASURY.get()) {
             return ActionStatus.FEATURE_DISABLED;
         }
@@ -66,24 +70,36 @@ public final class TreasuryManager {
         if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) {
             return ActionStatus.INVALID_SLOT;
         }
+        if (requestedAmount <= 0) {
+            return ActionStatus.INVALID_AMOUNT;
+        }
 
         ItemStack carried = player.getInventory().getItem(inventorySlot);
         if (carried.isEmpty()) {
             return ActionStatus.EMPTY_STACK;
         }
 
-        ItemStack remainder = organization.treasury().insert(carried, capacityFor(organization));
-        if (remainder.getCount() == carried.getCount()) {
+        ItemStack requested = carried.copyWithCount(Math.min(requestedAmount, carried.getCount()));
+        ItemStack remainder = organization.treasury().insert(requested, capacityFor(organization));
+        int moved = requested.getCount() - remainder.getCount();
+        if (moved <= 0) {
             return ActionStatus.TREASURY_FULL;
         }
 
-        player.getInventory().setItem(inventorySlot, remainder);
+        carried.shrink(moved);
+        if (carried.isEmpty()) {
+            player.getInventory().setItem(inventorySlot, ItemStack.EMPTY);
+        }
         player.inventoryMenu.broadcastChanges();
         data.markChanged();
         return ActionStatus.SUCCESS;
     }
 
     public ActionStatus withdrawTreasuryStack(ServerPlayer player, int treasurySlot) {
+        return withdrawTreasuryStack(player, treasurySlot, Integer.MAX_VALUE);
+    }
+
+    public ActionStatus withdrawTreasuryStack(ServerPlayer player, int treasurySlot, int requestedAmount) {
         if (!Config.ENABLE_TREASURY.get()) {
             return ActionStatus.FEATURE_DISABLED;
         }
@@ -97,9 +113,12 @@ public final class TreasuryManager {
         if (!canWithdraw(organization, player.getUUID())) {
             return ActionStatus.NO_PERMISSION;
         }
+        if (requestedAmount <= 0) {
+            return ActionStatus.INVALID_AMOUNT;
+        }
 
         int capacity = capacityFor(organization);
-        ItemStack extracted = organization.treasury().extract(treasurySlot, capacity);
+        ItemStack extracted = organization.treasury().extractUpTo(treasurySlot, requestedAmount, capacity);
         if (extracted.isEmpty()) {
             return ActionStatus.EMPTY_STACK;
         }
@@ -127,6 +146,7 @@ public final class TreasuryManager {
         NOT_IN_ORGANIZATION,
         NO_PERMISSION,
         INVALID_SLOT,
+        INVALID_AMOUNT,
         EMPTY_STACK,
         TREASURY_FULL,
         PLAYER_INVENTORY_FULL

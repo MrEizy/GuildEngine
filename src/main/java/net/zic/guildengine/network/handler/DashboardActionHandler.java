@@ -137,10 +137,10 @@ public final class DashboardActionHandler {
                     OrganizationDashboardActions.setEmblem(player, manager, payload.value());
 
             case DashboardActionPayload.DEPOSIT_TREASURY_STACK ->
-                    FeatureDashboardActions.depositTreasuryStack(player, treasuryManager, payload.targetId());
+                    FeatureDashboardActions.depositTreasuryStack(player, treasuryManager, payload.targetId(), payload.value());
 
             case DashboardActionPayload.WITHDRAW_TREASURY_STACK ->
-                    FeatureDashboardActions.withdrawTreasuryStack(player, treasuryManager, payload.targetId());
+                    FeatureDashboardActions.withdrawTreasuryStack(player, treasuryManager, payload.targetId(), payload.value());
 
             default -> player.sendSystemMessage(
                     Component.translatable("message.guildengine.dashboard.unknown_action")

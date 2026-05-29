@@ -44,6 +44,9 @@ public final class TreasuryPanel extends UiSurface {
             return;
         }
 
+        TreasuryTransferPanel transferPanel = new TreasuryTransferPanel(frame, 18, 199, 598, 44);
+        addChild(transferPanel);
+
         if (payload.viewerCanViewTreasury()) {
             addChild(new UiText(
                     frame, 19, 39, 350, 11,
@@ -55,56 +58,74 @@ public final class TreasuryPanel extends UiSurface {
                     GuildEngineTheme.TEXT_MUTED, 0.76f
             ));
 
-            addChild(new ScrollableTreasuryStackList(
+            addChild(new TreasurySlotGrid(
                     frame,
                     18,
                     59,
-                    360,
-                    184,
+                    294,
+                    132,
+                    Component.translatable("gui.guildengine.treasury.storage"),
+                    payload.treasuryCapacity(),
                     payload.treasuryStacks(),
-                    payload.viewerCanWithdrawTreasury()
+                    TreasuryTransferSource.STORAGE,
+                    payload.viewerCanWithdrawTreasury(),
+                    transferPanel
             ));
         } else {
-            UiSurface storageLocked = new UiSurface(
-                    frame, 18, 59, 360, 184, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER
-            );
-            storageLocked.addChild(new UiText(
-                    frame, 10, 8, 340, 11,
+            addLockedPanel(
+                    frame,
+                    18,
+                    294,
                     Component.translatable("gui.guildengine.treasury.storage"),
-                    GuildEngineTheme.GOLD_MUTED, 0.74f
-            ));
-            storageLocked.addChild(new UiText(
-                    frame, 10, 38, 330, 30,
-                    Component.translatable("gui.guildengine.treasury.no_view_permission"),
-                    GuildEngineTheme.TEXT_MUTED, 0.74f
-            ));
-            addChild(storageLocked);
+                    Component.translatable("gui.guildengine.treasury.no_view_permission")
+            );
         }
 
         if (payload.viewerCanDepositTreasury()) {
-            addChild(new ScrollableInventoryDepositList(
+            addChild(new TreasurySlotGrid(
                     frame,
-                    392,
+                    322,
                     59,
-                    224,
-                    184,
-                    payload.inventoryStacks()
+                    294,
+                    132,
+                    Component.translatable("gui.guildengine.treasury.inventory"),
+                    payload.inventoryCapacity(),
+                    payload.inventoryStacks(),
+                    TreasuryTransferSource.INVENTORY,
+                    true,
+                    transferPanel
             ));
         } else {
-            UiSurface depositLocked = new UiSurface(
-                    frame, 392, 59, 224, 184, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER
-            );
-            depositLocked.addChild(new UiText(
-                    frame, 10, 8, 204, 11,
+            addLockedPanel(
+                    frame,
+                    322,
+                    294,
                     Component.translatable("gui.guildengine.treasury.inventory"),
-                    GuildEngineTheme.GOLD_MUTED, 0.74f
-            ));
-            depositLocked.addChild(new UiText(
-                    frame, 10, 38, 204, 30,
-                    Component.translatable("gui.guildengine.treasury.no_deposit_permission"),
-                    GuildEngineTheme.TEXT_MUTED, 0.72f
-            ));
-            addChild(depositLocked);
+                    Component.translatable("gui.guildengine.treasury.no_deposit_permission")
+            );
         }
+    }
+
+    private void addLockedPanel(
+            UIFrame frame,
+            int x,
+            int width,
+            Component title,
+            Component message
+    ) {
+        UiSurface locked = new UiSurface(
+                frame, x, 59, width, 132, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER
+        );
+        locked.addChild(new UiText(
+                frame, 10, 8, width - 20, 11,
+                title,
+                GuildEngineTheme.GOLD_MUTED, 0.74f
+        ));
+        locked.addChild(new UiText(
+                frame, 10, 38, width - 20, 30,
+                message,
+                GuildEngineTheme.TEXT_MUTED, 0.72f
+        ));
+        addChild(locked);
     }
 }

@@ -157,6 +157,7 @@ public final class OrganizationDashboardSnapshotFactory {
         boolean viewerCanDepositTreasury = false;
         boolean viewerCanWithdrawTreasury = false;
         List<TreasuryStackView> treasuryStacks = List.of();
+        int inventoryCapacity = player.getInventory().getContainerSize();
         List<TreasuryStackView> inventoryStacks = List.of();
         List<MissionView> missions = List.of();
         List<AllianceView> alliances = List.of();
@@ -481,6 +482,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 viewerCanDepositTreasury,
                 viewerCanWithdrawTreasury,
                 treasuryStacks,
+                inventoryCapacity,
                 inventoryStacks,
                 missions,
                 alliances,

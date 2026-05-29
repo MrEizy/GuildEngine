@@ -130,8 +130,6 @@
   "gui.guildengine.treasury.capacity": "Shared storage • %s / %s occupied slots",
   "gui.guildengine.treasury.storage": "STORED RESOURCES",
   "gui.guildengine.treasury.inventory": "YOUR INVENTORY",
-  "gui.guildengine.treasury.empty": "The treasury is empty.",
-  "gui.guildengine.treasury.inventory_empty": "Nothing to contribute.",
   "gui.guildengine.treasury.deposit": "Deposit",
   "gui.guildengine.treasury.withdraw": "Withdraw",
   "message.guildengine.treasury.deposited": "Items deposited into the treasury.",
@@ -473,8 +471,6 @@
   "gui.guildengine.missions.short_status.void": "Void",
   "gui.guildengine.missions.short_status.expired": "Expired",
   "gui.guildengine.missions.short_status.assigned": "Assigned",
-  "gui.guildengine.treasury.stack": "%s x%s",
-  "gui.guildengine.treasury.count": "x%s",
   "message.guildengine.dashboard.invalid_target": "That dashboard target is no longer valid.",
   "message.guildengine.mission.unknown_action": "Unknown mission action.",
   "message.guildengine.mission.assigned": "Mission assigned.",
@@ -728,5 +724,14 @@
   "message.guildengine.mission.competitive_posted": "Competitive mission posted to the board.",
   "message.guildengine.mission.assignee_only_accept": "Only the assigned member may accept this mission.",
   "message.guildengine.mission.accept_invalid": "That mission cannot be accepted right now.",
-  "gui.guildengine.missions.assignment.competitive_winner": "Winner: %s   Entries: %s   By: %s"
+  "gui.guildengine.missions.assignment.competitive_winner": "Winner: %s   Entries: %s   By: %s",
+  "gui.guildengine.treasury.select_stack": "Select a stored or personal inventory stack to transfer.",
+  "gui.guildengine.treasury.selected_stack": "%s  x%s",
+  "gui.guildengine.treasury.selected.storage": "Stored resource",
+  "gui.guildengine.treasury.selected.inventory": "Personal inventory",
+  "gui.guildengine.treasury.amount.one": "1",
+  "gui.guildengine.treasury.amount.half": "Half",
+  "gui.guildengine.treasury.amount.stack": "All",
+  "gui.guildengine.treasury.slot_range": "Slots %s-%s / %s",
+  "message.guildengine.treasury.invalid_amount": "That treasury transfer amount is invalid."
 }
