@@ -1,0 +1,576 @@
+package net.zic.guildengine.network.handler;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.zic.guildengine.Config;
+import net.zic.guildengine.chat.OrganizationChatService;
+import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationManager;
+import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.RecruitmentMode;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static net.zic.guildengine.network.handler.ServerPayloadSupport.notice;
+import static net.zic.guildengine.network.handler.ServerPayloadSupport.parseUuid;
+import static net.zic.guildengine.network.handler.ServerPayloadSupport.singular;
+
+/**
+ * Handles organisation membership, role, identity, emblem, settings and chat mutations.
+ */
+final class OrganizationDashboardActions {
+
+    private OrganizationDashboardActions() {
+    }
+
+    static void setEmblem(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String encodedEmblem
+    ) {
+        Optional<OrganizationEmblem> parsed = OrganizationEmblem.fromWire(encodedEmblem);
+
+        if (parsed.isEmpty()) {
+            notice(sender, "message.guildengine.emblem.invalid");
+            return;
+        }
+
+        switch (manager.setEmblem(sender.getUUID(), parsed.get())) {
+            case SUCCESS -> notice(sender, "message.guildengine.emblem.updated");
+            case FEATURE_DISABLED -> notice(sender, "message.guildengine.emblem.disabled");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.emblem.no_permission");
+            case NO_CHANGE -> notice(sender, "message.guildengine.emblem.no_change");
+        }
+    }
+
+
+    static void acceptInvitation(
+            ServerPlayer player,
+            OrganizationManager manager,
+            String organizationId
+    ) {
+        UUID id = parseUuid(player, organizationId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.AcceptStatus status =
+                manager.acceptInvitation(
+                        player.getUUID(),
+                        player.getName().getString(),
+                        id
+                );
+
+        switch (status) {
+            case SUCCESS -> notice(player, "message.guildengine.invitation.accepted");
+            case ORGANIZATION_NOT_FOUND -> notice(player, "message.guildengine.organization.not_found");
+            case NOT_INVITED -> notice(player, "message.guildengine.invitation.unavailable");
+            case ORGANIZATION_FULL -> notice(player, "message.guildengine.organization.target_full", singular());
+            case ALREADY_IN_ORGANIZATION -> notice(player, "message.guildengine.organization.already_member", singular());
+        }
+    }
+
+    static void declineInvitation(
+            ServerPlayer player,
+            OrganizationManager manager,
+            String organizationId
+    ) {
+        UUID id = parseUuid(player, organizationId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.DeclineStatus status =
+                manager.declineInvitation(player.getUUID(), id);
+
+        switch (status) {
+            case SUCCESS -> notice(player, "message.guildengine.invitation.declined");
+            case ORGANIZATION_NOT_FOUND -> notice(player, "message.guildengine.organization.not_found");
+            case NOT_INVITED -> notice(player, "message.guildengine.invitation.unavailable");
+        }
+    }
+
+    static void joinOpenOrganization(
+            ServerPlayer player,
+            OrganizationManager manager,
+            String organizationId
+    ) {
+        UUID id = parseUuid(player, organizationId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.JoinStatus status =
+                manager.joinOpenOrganization(
+                        player.getUUID(),
+                        player.getName().getString(),
+                        id
+                );
+
+        switch (status) {
+            case SUCCESS -> notice(player, "message.guildengine.organization.joined", singular());
+            case ORGANIZATION_NOT_FOUND -> notice(player, "message.guildengine.organization.not_found");
+            case NOT_OPEN -> notice(player, "message.guildengine.organization.not_open", singular());
+            case ORGANIZATION_FULL -> notice(player, "message.guildengine.organization.target_full", singular());
+            case ALREADY_IN_ORGANIZATION -> notice(player, "message.guildengine.organization.already_member", singular());
+        }
+    }
+
+    static void invitePlayer(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String playerId
+    ) {
+        UUID id = parseUuid(sender, playerId);
+
+        if (id == null) {
+            return;
+        }
+
+        ServerPlayer target =
+                sender.level().getServer().getPlayerList().getPlayer(id);
+
+        if (target == null) {
+            notice(sender, "message.guildengine.player.not_online");
+            return;
+        }
+
+        OrganizationManager.InviteStatus status =
+                manager.inviteMember(
+                        sender.getUUID(),
+                        target.getUUID(),
+                        target.getName().getString()
+                );
+
+        switch (status) {
+            case SUCCESS -> {
+                notice(sender, "message.guildengine.invitation.sent", target.getName().getString());
+                notice(target, "message.guildengine.invitation.received", singular());
+            }
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.invitation.no_invite_permission");
+            case TARGET_ALREADY_IN_ORGANIZATION -> notice(sender, "message.guildengine.member.already_in_organization", singular());
+            case ORGANIZATION_FULL -> notice(sender, "message.guildengine.organization.own_full", singular());
+            case ALREADY_INVITED -> notice(sender, "message.guildengine.invitation.already_pending");
+            case RECRUITMENT_CLOSED -> notice(sender, "message.guildengine.organization.recruitment_closed", singular());
+        }
+    }
+
+    static void cancelInvitation(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String playerId
+    ) {
+        UUID id = parseUuid(sender, playerId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.CancelInviteStatus status =
+                manager.cancelInvitation(sender.getUUID(), id);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.invitation.cancelled");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.invitation.no_manage_permission");
+            case INVITATION_NOT_FOUND -> notice(sender, "message.guildengine.invitation.not_found");
+        }
+    }
+
+    static void kickMember(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String playerId
+    ) {
+        UUID id = parseUuid(sender, playerId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.KickStatus status =
+                manager.kickMember(sender.getUUID(), id);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.member.removed");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.member.no_remove_permission");
+            case CANNOT_KICK_OWNER -> notice(sender, "message.guildengine.member.cannot_remove_owner");
+            case TARGET_NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.member.not_a_member");
+        }
+    }
+
+    static void setMemberRole(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String playerId,
+            String roleId
+    ) {
+        UUID id = parseUuid(sender, playerId);
+
+        if (id == null) {
+            return;
+        }
+
+        OrganizationManager.RoleChangeStatus status =
+                manager.changeMemberRole(sender.getUUID(), id, roleId);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.member.role_updated");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.role.no_manage_permission");
+            case CANNOT_CHANGE_OWNER -> notice(sender, "message.guildengine.role.cannot_change_owner");
+            case TARGET_NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.member.not_a_member");
+            case INVALID_ROLE -> notice(sender, "message.guildengine.role.invalid");
+            case NO_CHANGE -> notice(sender, "message.guildengine.role.member_no_change");
+        }
+    }
+
+    static void setRolePermission(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String roleId,
+            String permissionId,
+            boolean enabled
+    ) {
+        OrganizationPermission permission;
+
+        try {
+            permission = OrganizationPermission.fromId(permissionId);
+        } catch (IllegalArgumentException exception) {
+            notice(sender, "message.guildengine.role.permission_invalid");
+            return;
+        }
+
+        OrganizationManager.PermissionChangeStatus status =
+                manager.setRolePermission(
+                        sender.getUUID(),
+                        roleId,
+                        permission,
+                        enabled
+                );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.role.permission_updated");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.role.permission_owner_only");
+            case CANNOT_EDIT_OWNER -> notice(sender, "message.guildengine.role.owner_permissions_fixed");
+            case INVALID_ROLE -> notice(sender, "message.guildengine.role.invalid");
+            case NO_CHANGE -> notice(sender, "message.guildengine.role.permission_no_change");
+        }
+    }
+
+    static void createRole(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedName
+    ) {
+        OrganizationManager.CustomRoleStatus status =
+                manager.createCustomRole(sender.getUUID(), requestedName);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.role.created", requestedName.strip());
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.role.create_owner_only");
+            case INVALID_NAME -> notice(sender, "message.guildengine.role.invalid_name");
+            case NAME_TAKEN -> notice(sender, "message.guildengine.role.name_taken");
+            case ROLE_LIMIT_REACHED -> notice(sender, "message.guildengine.role.limit_reached", singular());
+            case INVALID_ROLE, NO_CHANGE -> notice(sender, "message.guildengine.role.create_failed");
+        }
+    }
+
+    static void renameRole(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String roleId,
+            String requestedName
+    ) {
+        OrganizationManager.CustomRoleStatus status =
+                manager.renameCustomRole(sender.getUUID(), roleId, requestedName);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.role.renamed", requestedName.strip());
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.role.rename_owner_only");
+            case INVALID_NAME -> notice(sender, "message.guildengine.role.invalid_name");
+            case NAME_TAKEN -> notice(sender, "message.guildengine.role.name_taken");
+            case INVALID_ROLE -> notice(sender, "message.guildengine.role.rename_custom_only");
+            case ROLE_LIMIT_REACHED -> notice(sender, "message.guildengine.role.operation_unavailable");
+            case NO_CHANGE -> notice(sender, "message.guildengine.role.no_change");
+        }
+    }
+
+    static void deleteRole(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String roleId
+    ) {
+        OrganizationManager.CustomRoleStatus status =
+                manager.deleteCustomRole(sender.getUUID(), roleId);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.role.deleted");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.role.delete_owner_only");
+            case INVALID_ROLE -> notice(sender, "message.guildengine.role.delete_custom_only");
+            case INVALID_NAME, NAME_TAKEN, ROLE_LIMIT_REACHED, NO_CHANGE -> notice(sender, "message.guildengine.role.delete_failed");
+        }
+    }
+
+    static void setFriendlyFire(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            boolean enabled
+    ) {
+        OrganizationManager.SettingsChangeStatus status =
+                manager.setFriendlyFire(sender.getUUID(), enabled);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.settings.friendly_fire_updated");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.settings.no_permission");
+            case INVALID_VALUE -> notice(sender, "message.guildengine.settings.invalid_value");
+            case NO_CHANGE -> notice(sender, "message.guildengine.settings.friendly_fire_no_change");
+        }
+    }
+
+    static void setRecruitmentMode(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String modeId
+    ) {
+        RecruitmentMode mode;
+
+        try {
+            mode = RecruitmentMode.fromId(modeId);
+        } catch (IllegalArgumentException exception) {
+            notice(sender, "message.guildengine.settings.recruitment_invalid");
+            return;
+        }
+
+        OrganizationManager.SettingsChangeStatus status =
+                manager.setRecruitmentMode(sender.getUUID(), mode);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.settings.recruitment_updated", Component.translatable(mode.translationKey()));
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.settings.no_permission");
+            case INVALID_VALUE -> notice(sender, "message.guildengine.settings.recruitment_invalid");
+            case NO_CHANGE -> notice(sender, "message.guildengine.settings.recruitment_no_change");
+        }
+    }
+
+    static void setMemberLimit(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedLimit
+    ) {
+        final int limit;
+
+        try {
+            limit = Integer.parseInt(requestedLimit);
+        } catch (NumberFormatException exception) {
+            notice(sender, "message.guildengine.settings.member_limit_invalid");
+            return;
+        }
+
+        OrganizationManager.SettingsChangeStatus status =
+                manager.setMemberLimit(sender.getUUID(), limit);
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.settings.member_limit_updated", limit);
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.settings.no_permission");
+            case INVALID_VALUE -> notice(sender, "message.guildengine.settings.member_limit_out_of_range");
+            case NO_CHANGE -> notice(sender, "message.guildengine.settings.member_limit_no_change", limit);
+        }
+    }
+
+    static void leaveOrganization(
+            ServerPlayer sender,
+            OrganizationManager manager
+    ) {
+        OrganizationManager.LeaveStatus status =
+                manager.leaveOrganization(sender.getUUID());
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.organization.left", singular());
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case OWNER_MUST_DISBAND -> notice(sender, "message.guildengine.organization.owner_must_disband", singular());
+        }
+    }
+
+    static void disbandOrganization(
+            ServerPlayer sender,
+            OrganizationManager manager
+    ) {
+        Optional<Organization> existingOrganization =
+                manager.findOrganizationForPlayer(sender.getUUID());
+
+        OrganizationManager.DisbandStatus status =
+                manager.disbandOrganization(sender.getUUID());
+
+        switch (status) {
+            case SUCCESS -> {
+                existingOrganization.ifPresent(organization ->
+                        OrganizationChatService.get(sender.level().getServer())
+                                .removeHistory(organization.id())
+                );
+                notice(sender, "message.guildengine.organization.disbanded", singular());
+            }
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.organization.disband_owner_only", singular());
+        }
+    }
+
+
+    static void createOrganization(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedName,
+            String requestedMotto
+    ) {
+        OrganizationManager.CreationStatus status = manager.createOrganization(
+                sender.getUUID(),
+                sender.getName().getString(),
+                requestedName,
+                requestedMotto
+        );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.created", singular(), requestedName.strip()
+            ));
+            case INVALID_NAME -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.invalid_name", singular()
+            ));
+            case INVALID_MOTTO -> notice(sender, Component.translatable(
+                    "message.guildengine.motto.invalid"
+            ));
+            case NAME_TAKEN -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.name_taken", singular()
+            ));
+            case ALREADY_IN_ORGANIZATION -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.already_member", singular()
+            ));
+        }
+    }
+
+    static void renameOrganization(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedName
+    ) {
+        OrganizationManager.RenameStatus status = manager.renameOrganization(
+                sender.getUUID(),
+                requestedName
+        );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, "message.guildengine.organization.renamed", singular(), requestedName.strip());
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.organization.rename_no_permission", singular());
+            case INVALID_NAME -> notice(sender, "message.guildengine.organization.invalid_name", singular());
+            case NAME_TAKEN -> notice(sender, "message.guildengine.organization.name_taken", singular());
+            case NO_CHANGE -> notice(sender, "message.guildengine.organization.rename_no_change", singular());
+        }
+    }
+
+    static void setLeaderTitle(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedTitle
+    ) {
+        OrganizationManager.LeaderTitleStatus status = manager.setLeaderTitle(
+                sender.getUUID(),
+                requestedTitle
+        );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, Component.translatable(
+                    "message.guildengine.leader_title.updated",
+                    requestedTitle.strip()
+            ));
+            case NOT_IN_ORGANIZATION -> notice(sender, Component.translatable(
+                    "message.guildengine.not_in_organization",
+                    singular()
+            ));
+            case NO_PERMISSION -> notice(sender, Component.translatable(
+                    "message.guildengine.leader_title.owner_only"
+            ));
+            case INVALID_TITLE -> notice(sender, Component.translatable(
+                    "message.guildengine.leader_title.invalid"
+            ));
+            case NO_CHANGE -> notice(sender, Component.translatable(
+                    "message.guildengine.leader_title.no_change"
+            ));
+        }
+    }
+
+    static void setMotto(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedMotto
+    ) {
+        OrganizationManager.MottoStatus status = manager.setMotto(
+                sender.getUUID(),
+                requestedMotto
+        );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, Component.translatable("message.guildengine.motto.updated"));
+            case NOT_IN_ORGANIZATION -> notice(sender, Component.translatable(
+                    "message.guildengine.not_in_organization", singular()
+            ));
+            case NO_PERMISSION -> notice(sender, Component.translatable("message.guildengine.motto.no_permission"));
+            case INVALID_MOTTO -> notice(sender, Component.translatable("message.guildengine.motto.invalid"));
+            case NO_CHANGE -> notice(sender, Component.translatable("message.guildengine.motto.no_change"));
+        }
+    }
+
+    static void sendChatMessage(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String requestedMessage
+    ) {
+        if (!Config.ENABLE_CHAT.get()) {
+            notice(sender, "message.guildengine.chat.disabled");
+            return;
+        }
+
+        Optional<Organization> result =
+                manager.findOrganizationForPlayer(sender.getUUID());
+
+        if (result.isEmpty()) {
+            notice(sender, "message.guildengine.chat.members_only", singular());
+            return;
+        }
+
+        Organization organization = result.get();
+
+        OrganizationChatService.SendStatus status =
+                OrganizationChatService.get(sender.level().getServer()).sendMessage(
+                        organization,
+                        organization.getMember(sender.getUUID()),
+                        sender.getName().getString(),
+                        requestedMessage
+                );
+
+        switch (status) {
+            case SUCCESS -> {
+            }
+            case NOT_A_MEMBER -> notice(sender, "message.guildengine.chat.not_member", singular());
+            case EMPTY_MESSAGE -> notice(sender, "message.guildengine.chat.empty");
+            case MESSAGE_TOO_LONG -> notice(sender, "message.guildengine.chat.too_long",
+                    OrganizationChatService.MAX_MESSAGE_LENGTH);
+            case INVALID_CHARACTERS -> notice(sender, "message.guildengine.chat.invalid_characters");
+        }
+    }
+}

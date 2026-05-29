@@ -1,0 +1,283 @@
+package net.zic.guildengine.network.handler;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.zic.guildengine.alliance.AllianceManager;
+import net.zic.guildengine.network.OrganizationDashboardSync;
+import net.zic.guildengine.network.payload.DashboardActionPayload;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationManager;
+import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.treasury.TreasuryManager;
+
+import java.util.LinkedHashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static net.zic.guildengine.network.handler.ServerPayloadSupport.tryParseUuid;
+
+/**
+ * Dispatches dashboard actions and refreshes all potentially affected viewers.
+ */
+public final class DashboardActionHandler {
+
+    private DashboardActionHandler() {
+    }
+
+    public static void handleDashboardAction(
+            DashboardActionPayload payload,
+            IPayloadContext context
+    ) {
+        if (!(context.player() instanceof ServerPlayer player)) {
+            return;
+        }
+
+        MinecraftServer server = player.level().getServer();
+        OrganizationManager manager = OrganizationManager.get(server);
+        AllianceManager allianceManager = AllianceManager.get(server);
+        TerritoryManager territoryManager = TerritoryManager.get(server);
+        TreasuryManager treasuryManager = TreasuryManager.get(server);
+
+
+        Set<UUID> affectedPlayers = new LinkedHashSet<>();
+        collectAffectedPlayers(affectedPlayers, player, manager, payload);
+        collectAllianceAffectedPlayers(affectedPlayers, player, manager, allianceManager, payload);
+
+        switch (payload.action()) {
+            case DashboardActionPayload.ACCEPT_INVITATION ->
+                    OrganizationDashboardActions.acceptInvitation(player, manager, payload.targetId());
+
+            case DashboardActionPayload.DECLINE_INVITATION ->
+                    OrganizationDashboardActions.declineInvitation(player, manager, payload.targetId());
+
+            case DashboardActionPayload.JOIN_OPEN_ORGANIZATION ->
+                    OrganizationDashboardActions.joinOpenOrganization(player, manager, payload.targetId());
+
+            case DashboardActionPayload.INVITE_PLAYER ->
+                    OrganizationDashboardActions.invitePlayer(player, manager, payload.targetId());
+
+            case DashboardActionPayload.CANCEL_INVITATION ->
+                    OrganizationDashboardActions.cancelInvitation(player, manager, payload.targetId());
+
+            case DashboardActionPayload.KICK_MEMBER ->
+                    OrganizationDashboardActions.kickMember(player, manager, payload.targetId());
+
+            case DashboardActionPayload.SET_MEMBER_ROLE ->
+                    OrganizationDashboardActions.setMemberRole(player, manager, payload.targetId(), payload.value());
+
+            case DashboardActionPayload.SET_ROLE_PERMISSION ->
+                    OrganizationDashboardActions.setRolePermission(
+                            player,
+                            manager,
+                            payload.targetId(),
+                            payload.value(),
+                            payload.enabled()
+                    );
+
+            case DashboardActionPayload.SET_FRIENDLY_FIRE ->
+                    OrganizationDashboardActions.setFriendlyFire(player, manager, payload.enabled());
+
+            case DashboardActionPayload.SET_RECRUITMENT_MODE ->
+                    OrganizationDashboardActions.setRecruitmentMode(player, manager, payload.value());
+
+            case DashboardActionPayload.SET_MEMBER_LIMIT ->
+                    OrganizationDashboardActions.setMemberLimit(player, manager, payload.value());
+
+            case DashboardActionPayload.LEAVE_ORGANIZATION ->
+                    OrganizationDashboardActions.leaveOrganization(player, manager);
+
+            case DashboardActionPayload.DISBAND_ORGANIZATION ->
+                    OrganizationDashboardActions.disbandOrganization(player, manager);
+
+            case DashboardActionPayload.CREATE_ORGANIZATION ->
+                    OrganizationDashboardActions.createOrganization(player, manager, payload.value(), payload.targetId());
+
+            case DashboardActionPayload.RENAME_ORGANIZATION ->
+                    OrganizationDashboardActions.renameOrganization(player, manager, payload.value());
+
+            case DashboardActionPayload.SET_LEADER_TITLE ->
+                    OrganizationDashboardActions.setLeaderTitle(player, manager, payload.value());
+
+            case DashboardActionPayload.SET_MOTTO ->
+                    OrganizationDashboardActions.setMotto(player, manager, payload.value());
+
+            case DashboardActionPayload.SEND_CHAT_MESSAGE ->
+                    OrganizationDashboardActions.sendChatMessage(player, manager, payload.value());
+
+            case DashboardActionPayload.CREATE_ROLE ->
+                    OrganizationDashboardActions.createRole(player, manager, payload.value());
+
+            case DashboardActionPayload.RENAME_ROLE ->
+                    OrganizationDashboardActions.renameRole(player, manager, payload.targetId(), payload.value());
+
+            case DashboardActionPayload.DELETE_ROLE ->
+                    OrganizationDashboardActions.deleteRole(player, manager, payload.targetId());
+
+            case DashboardActionPayload.PROPOSE_ALLIANCE ->
+                    FeatureDashboardActions.proposeAlliance(player, allianceManager, payload.targetId());
+
+            case DashboardActionPayload.ACCEPT_ALLIANCE_REQUEST ->
+                    FeatureDashboardActions.acceptAllianceRequest(player, allianceManager, payload.targetId());
+
+            case DashboardActionPayload.DECLINE_ALLIANCE_REQUEST ->
+                    FeatureDashboardActions.declineAllianceRequest(player, allianceManager, payload.targetId());
+
+            case DashboardActionPayload.CANCEL_ALLIANCE_REQUEST ->
+                    FeatureDashboardActions.cancelAllianceRequest(player, allianceManager, payload.targetId());
+
+            case DashboardActionPayload.END_ALLIANCE ->
+                    FeatureDashboardActions.endAlliance(player, allianceManager, payload.targetId());
+
+            case DashboardActionPayload.UPGRADE_TERRITORY_ANCHOR ->
+                    FeatureDashboardActions.upgradeTerritoryAnchor(player, territoryManager, payload.targetId());
+
+            case DashboardActionPayload.RENAME_TERRITORY_ANCHOR ->
+                    FeatureDashboardActions.renameTerritoryAnchor(player, territoryManager, payload.targetId(), payload.value());
+
+            case DashboardActionPayload.SET_EMBLEM ->
+                    OrganizationDashboardActions.setEmblem(player, manager, payload.value());
+
+            case DashboardActionPayload.DEPOSIT_TREASURY_STACK ->
+                    FeatureDashboardActions.depositTreasuryStack(player, treasuryManager, payload.targetId());
+
+            case DashboardActionPayload.WITHDRAW_TREASURY_STACK ->
+                    FeatureDashboardActions.withdrawTreasuryStack(player, treasuryManager, payload.targetId());
+
+            default -> player.sendSystemMessage(
+                    Component.translatable("message.guildengine.dashboard.unknown_action")
+            );
+        }
+
+        collectAffectedPlayers(affectedPlayers, player, manager, payload);
+        collectAllianceAffectedPlayers(affectedPlayers, player, manager, allianceManager, payload);
+        OrganizationDashboardSync.silentlyRefreshOnlinePlayers(server, affectedPlayers);
+    }
+
+    private static void collectAllianceAffectedPlayers(
+            Set<UUID> targets,
+            ServerPlayer actor,
+            OrganizationManager organizationManager,
+            AllianceManager allianceManager,
+            DashboardActionPayload action
+    ) {
+        Optional<Organization> actorOrganization =
+                organizationManager.findOrganizationForPlayer(actor.getUUID());
+
+        if (actorOrganization.isEmpty()) {
+            return;
+        }
+
+        Organization organization = actorOrganization.get();
+        UUID targetId = tryParseUuid(action.targetId());
+
+        switch (action.action()) {
+            case DashboardActionPayload.PROPOSE_ALLIANCE -> {
+                if (targetId != null) {
+                    addOrganizationMembersById(targets, organizationManager, targetId);
+                }
+            }
+
+            case DashboardActionPayload.ACCEPT_ALLIANCE_REQUEST,
+                 DashboardActionPayload.DECLINE_ALLIANCE_REQUEST,
+                 DashboardActionPayload.CANCEL_ALLIANCE_REQUEST -> {
+                if (targetId != null) {
+                    allianceManager.findRequest(targetId).ifPresent(request -> {
+                        addOrganizationMembersById(
+                                targets,
+                                organizationManager,
+                                request.senderOrganizationId()
+                        );
+                        addOrganizationMembersById(
+                                targets,
+                                organizationManager,
+                                request.targetOrganizationId()
+                        );
+                    });
+                }
+            }
+
+            case DashboardActionPayload.END_ALLIANCE -> {
+                if (targetId != null) {
+                    allianceManager.findAlliance(targetId).ifPresent(alliance -> {
+                        addOrganizationMembersById(
+                                targets,
+                                organizationManager,
+                                alliance.firstOrganizationId()
+                        );
+                        addOrganizationMembersById(
+                                targets,
+                                organizationManager,
+                                alliance.secondOrganizationId()
+                        );
+                    });
+                }
+            }
+
+            case DashboardActionPayload.RENAME_ORGANIZATION,
+                 DashboardActionPayload.DISBAND_ORGANIZATION -> {
+                for (UUID relatedId : allianceManager.relatedOrganizationIds(organization.id())) {
+                    addOrganizationMembersById(targets, organizationManager, relatedId);
+                }
+            }
+
+            default -> {
+            }
+        }
+    }
+
+    private static void addOrganizationMembersById(
+            Set<UUID> targets,
+            OrganizationManager manager,
+            UUID organizationId
+    ) {
+        manager.findOrganizationById(organizationId).ifPresent(organization ->
+                OrganizationDashboardSync.addOrganizationMembers(targets, organization)
+        );
+    }
+
+    private static void collectAffectedPlayers(
+            Set<UUID> targets,
+            ServerPlayer actor,
+            OrganizationManager manager,
+            DashboardActionPayload action
+    ) {
+        targets.add(actor.getUUID());
+
+        manager.findOrganizationForPlayer(actor.getUUID())
+                .ifPresent(organization ->
+                        OrganizationDashboardSync.addOrganizationMembers(targets, organization)
+                );
+
+        UUID targetId = tryParseUuid(action.targetId());
+
+        if (targetId == null) {
+            return;
+        }
+
+        switch (action.action()) {
+            case DashboardActionPayload.ACCEPT_INVITATION,
+                 DashboardActionPayload.DECLINE_INVITATION,
+                 DashboardActionPayload.JOIN_OPEN_ORGANIZATION ->
+                    manager.findOrganizationById(targetId)
+                            .ifPresent(organization ->
+                                    OrganizationDashboardSync.addOrganizationMembers(
+                                            targets,
+                                            organization
+                                    )
+                            );
+
+            case DashboardActionPayload.INVITE_PLAYER,
+                 DashboardActionPayload.CANCEL_INVITATION,
+                 DashboardActionPayload.KICK_MEMBER,
+                 DashboardActionPayload.SET_MEMBER_ROLE ->
+                    targets.add(targetId);
+
+            default -> {
+            }
+        }
+    }
+
+}

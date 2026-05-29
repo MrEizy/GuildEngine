@@ -19,6 +19,8 @@ import net.zic.guildengine.organization.OrganizationPermission;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -128,6 +130,66 @@ public final class TerritoryManager {
             UUID viewerPlayerId
     ) {
         return findInfluencesAt(level, position, viewerPlayerId).stream().findFirst();
+    }
+
+    /**
+     * Creates a reusable influence lookup for multiple positions in the same dimension.
+     *
+     * <p>Dashboard maps request many neighbouring chunks at once. Caching the
+     * dimension anchor set and viewer relationships prevents repeating identical
+     * organisation/alliance lookups for every cell.</p>
+     */
+    public InfluenceQuery createInfluenceQuery(ServerLevel level, UUID viewerPlayerId) {
+        return new InfluenceQuery(level, viewerPlayerId);
+    }
+
+    public final class InfluenceQuery {
+
+        private final String dimensionId;
+        private final UUID viewerPlayerId;
+        private final List<TerritoryAnchor> dimensionAnchors;
+        private final Map<UUID, TerritoryRelationship> relationshipCache = new HashMap<>();
+
+        private InfluenceQuery(ServerLevel level, UUID viewerPlayerId) {
+            this.dimensionId = TerritoryManager.dimensionId(level);
+            this.viewerPlayerId = viewerPlayerId;
+            this.dimensionAnchors = data.territoryAnchors().stream()
+                    .filter(anchor -> anchor.isInDimension(dimensionId))
+                    .toList();
+        }
+
+        public List<TerritoryInfluenceContext> findInfluencesAt(BlockPos position) {
+            ChunkPos chunk = chunkAt(position);
+            List<TerritoryInfluenceContext> contexts = new ArrayList<>();
+
+            dimensionAnchors.stream()
+                    .filter(anchor -> anchor.influences(dimensionId, chunk))
+                    .sorted(PRIMARY_INFLUENCE_ORDER)
+                    .forEach(anchor -> data.findById(anchor.organizationId()).ifPresent(organization -> {
+                        TerritoryRelationship relationship = relationshipCache.computeIfAbsent(
+                                organization.id(),
+                                ignored -> resolveRelationship(organization, viewerPlayerId)
+                        );
+                        double distance = Math.sqrt(anchor.position().distSqr(position));
+
+                        contexts.add(new TerritoryInfluenceContext(
+                                anchor.id(),
+                                organization.id(),
+                                organization.name(),
+                                anchor.displayName(),
+                                anchor.dimensionId(),
+                                anchor.position(),
+                                anchor.tierLevel(),
+                                anchor.radiusChunks(),
+                                anchor.coveredChunkCount(),
+                                distance,
+                                relationship,
+                                anchor.sourceBlockId()
+                        ));
+                    }));
+
+            return List.copyOf(contexts);
+        }
     }
 
     public PlacementStatus checkPlacement(

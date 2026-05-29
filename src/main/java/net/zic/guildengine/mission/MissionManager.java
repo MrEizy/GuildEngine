@@ -147,7 +147,7 @@ public final class MissionManager {
             return limitStatus;
         }
 
-        MissionText text = validatedText(requestedTitle, requestedDescription, requestedRewardText);
+        MissionTextValidator.MissionText text = MissionTextValidator.validate(requestedTitle, requestedDescription, requestedRewardText);
         if (text.status() != CreateStatus.SUCCESS) {
             return text.status();
         }
@@ -247,7 +247,7 @@ public final class MissionManager {
             return limitStatus;
         }
 
-        MissionText text = validatedText(requestedTitle, requestedDescription, requestedRewardText);
+        MissionTextValidator.MissionText text = MissionTextValidator.validate(requestedTitle, requestedDescription, requestedRewardText);
         if (text.status() != CreateStatus.SUCCESS) {
             return text.status();
         }
@@ -779,16 +779,6 @@ public final class MissionManager {
                 ? CreateStatus.SUCCESS : CreateStatus.NO_PERMISSION;
     }
 
-    private MissionText validatedText(String requestedTitle, String requestedDescription, String requestedRewardText) {
-        String title = requestedTitle.strip();
-        String description = requestedDescription.strip();
-        String rewardText = requestedRewardText.strip();
-        if (!isValidText(title, MIN_TITLE_LENGTH, MAX_TITLE_LENGTH)) return new MissionText(CreateStatus.INVALID_TITLE, "", "", "");
-        if (!isValidOptionalText(description, MAX_DESCRIPTION_LENGTH)) return new MissionText(CreateStatus.INVALID_DESCRIPTION, "", "", "");
-        if (!isValidOptionalText(rewardText, MAX_REWARD_LENGTH)) return new MissionText(CreateStatus.INVALID_REWARD, "", "", "");
-        return new MissionText(CreateStatus.SUCCESS, title, description, rewardText);
-    }
-
     private Optional<MissionContext> findMissionForMember(UUID memberId, UUID missionId) {
         return data.findByMember(memberId).map(organization -> {
             OrganizationMission mission = organization.getMission(missionId);
@@ -827,16 +817,7 @@ public final class MissionManager {
                 && organization.hasPermission(viewerId, OrganizationPermission.ASSIGN_MISSIONS);
     }
 
-    private static boolean isValidText(String value, int minimumLength, int maximumLength) {
-        return value.length() >= minimumLength && value.length() <= maximumLength && value.chars().noneMatch(Character::isISOControl);
-    }
-
-    private static boolean isValidOptionalText(String value, int maximumLength) {
-        return value.length() <= maximumLength && value.chars().noneMatch(Character::isISOControl);
-    }
-
     private enum ReviewAction { APPROVE, RETURN }
-    private record MissionText(CreateStatus status, String title, String description, String rewardText) { }
     private record MissionContext(Organization organization, OrganizationMission mission) { }
     private record RewardDelivery(int moved, int remaining) { }
     private record RewardReservation(CreateStatus status, ItemStack stack) {

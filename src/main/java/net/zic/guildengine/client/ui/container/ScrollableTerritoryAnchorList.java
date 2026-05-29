@@ -2,9 +2,6 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.events.EasyEvents;
-import net.lucent.easygui.gui.events.type.EasyEvent;
-import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiButton;
@@ -14,7 +11,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.function.Consumer;
 
-public final class ScrollableTerritoryAnchorList extends UiSurface {
+public final class ScrollableTerritoryAnchorList extends AbstractScrollableSurface {
 
     private static final int VISIBLE_ROWS = 1;
 
@@ -25,7 +22,6 @@ public final class ScrollableTerritoryAnchorList extends UiSurface {
     private final UiText rangeText;
 
     private String selectedAnchorId;
-    private int scrollOffset;
 
     public ScrollableTerritoryAnchorList(
             UIFrame frame,
@@ -53,35 +49,7 @@ public final class ScrollableTerritoryAnchorList extends UiSurface {
         addChild(new UiButton(frame, width - 57, height - 22, 22, 17, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
         addChild(new UiButton(frame, width - 29, height - 22, 22, 17, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
 
-        addEventListener(EasyEvents.GLOBAL_MOUSE_SCROLL_EVENT, this::onMouseScrolled);
         rebuildRows();
-    }
-
-    private void onMouseScrolled(EasyEvent event) {
-        if (!(event instanceof EasyMouseEvent mouseEvent)
-                || !isPointBounded(mouseEvent.getMouseX(), mouseEvent.getMouseY())) {
-            return;
-        }
-
-        if (mouseEvent.getScrollY() > 0.0D) {
-            scrollUp();
-        } else if (mouseEvent.getScrollY() < 0.0D) {
-            scrollDown();
-        }
-    }
-
-    private void scrollUp() {
-        if (scrollOffset > 0) {
-            scrollOffset--;
-            rebuildRows();
-        }
-    }
-
-    private void scrollDown() {
-        if (scrollOffset < maximumScrollOffset()) {
-            scrollOffset++;
-            rebuildRows();
-        }
     }
 
     private void selectAnchor(String anchorId) {
@@ -99,7 +67,7 @@ public final class ScrollableTerritoryAnchorList extends UiSurface {
         if (size == 0) {
             rowsHost.addChild(new UiText(frame, 8, 13, getWidth() - 16, 12,
                     Component.translatable("gui.guildengine.territory.no_standards"), GuildEngineTheme.TEXT_MUTED, 0.69f));
-            rangeText.setText(Component.literal(""));
+            rangeText.setText(Component.empty());
             return;
         }
 
@@ -127,7 +95,13 @@ public final class ScrollableTerritoryAnchorList extends UiSurface {
         rowsHost.addChild(row);
     }
 
-    private int maximumScrollOffset() {
+    @Override
+    protected void refreshScrolledContent() {
+        rebuildRows();
+    }
+
+    @Override
+    protected int maximumScrollOffset() {
         return Math.max(0, payload.territoryAnchors().size() - VISIBLE_ROWS);
     }
 }

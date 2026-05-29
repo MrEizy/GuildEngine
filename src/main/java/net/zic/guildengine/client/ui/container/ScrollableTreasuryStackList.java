@@ -2,9 +2,6 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.events.EasyEvents;
-import net.lucent.easygui.gui.events.type.EasyEvent;
-import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
@@ -16,7 +13,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.List;
 
-public final class ScrollableTreasuryStackList extends UiSurface {
+public final class ScrollableTreasuryStackList extends AbstractScrollableSurface {
 
     private static final int VISIBLE_ROWS = 5;
 
@@ -26,7 +23,6 @@ public final class ScrollableTreasuryStackList extends UiSurface {
     private final RenderableElement rowsHost;
     private final UiText rangeText;
 
-    private int scrollOffset;
 
     public ScrollableTreasuryStackList(
             UIFrame frame,
@@ -57,36 +53,8 @@ public final class ScrollableTreasuryStackList extends UiSurface {
         addChild(rangeText);
         addChild(new UiButton(frame, width - 62, height - 25, 24, 17, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
         addChild(new UiButton(frame, width - 32, height - 25, 24, 17, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
-        addEventListener(EasyEvents.GLOBAL_MOUSE_SCROLL_EVENT, this::onMouseScrolled);
 
         rebuildRows();
-    }
-
-    private void onMouseScrolled(EasyEvent event) {
-        if (!(event instanceof EasyMouseEvent mouseEvent)
-                || !isPointBounded(mouseEvent.getMouseX(), mouseEvent.getMouseY())) {
-            return;
-        }
-
-        if (mouseEvent.getScrollY() > 0.0D) {
-            scrollUp();
-        } else if (mouseEvent.getScrollY() < 0.0D) {
-            scrollDown();
-        }
-    }
-
-    private void scrollUp() {
-        if (scrollOffset > 0) {
-            scrollOffset--;
-            rebuildRows();
-        }
-    }
-
-    private void scrollDown() {
-        if (scrollOffset < maximumScrollOffset()) {
-            scrollOffset++;
-            rebuildRows();
-        }
     }
 
     private void rebuildRows() {
@@ -138,13 +106,19 @@ public final class ScrollableTreasuryStackList extends UiSurface {
         }
 
         if (stacks.isEmpty()) {
-            rangeText.setText(Component.literal(""));
+            rangeText.setText(Component.empty());
         } else {
             rangeText.setText(Component.translatable("gui.guildengine.pagination", scrollOffset + 1, end, stacks.size()));
         }
     }
 
-    private int maximumScrollOffset() {
+    @Override
+    protected void refreshScrolledContent() {
+        rebuildRows();
+    }
+
+    @Override
+    protected int maximumScrollOffset() {
         return Math.max(0, stacks.size() - VISIBLE_ROWS);
     }
 

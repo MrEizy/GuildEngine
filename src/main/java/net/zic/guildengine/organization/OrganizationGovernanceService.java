@@ -1,0 +1,425 @@
+package net.zic.guildengine.organization;
+
+import net.minecraft.server.MinecraftServer;
+import net.zic.guildengine.Config;
+import net.zic.guildengine.data.GuildEngineSavedData;
+import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.territory.TerritoryManager;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import net.zic.guildengine.organization.OrganizationManager.CustomRoleStatus;
+import net.zic.guildengine.organization.OrganizationManager.EmblemChangeStatus;
+import net.zic.guildengine.organization.OrganizationManager.LeaderTitleStatus;
+import net.zic.guildengine.organization.OrganizationManager.MottoStatus;
+import net.zic.guildengine.organization.OrganizationManager.PermissionChangeStatus;
+import net.zic.guildengine.organization.OrganizationManager.RenameStatus;
+import net.zic.guildengine.organization.OrganizationManager.RoleChangeStatus;
+import net.zic.guildengine.organization.OrganizationManager.SettingsChangeStatus;
+
+
+final class OrganizationGovernanceService {
+
+    private final MinecraftServer server;
+    private final GuildEngineSavedData data;
+
+    OrganizationGovernanceService(MinecraftServer server, GuildEngineSavedData data) {
+        this.server = server;
+        this.data = data;
+    }
+
+    RoleChangeStatus changeMemberRole(
+            UUID senderId,
+            UUID targetId,
+            String roleId
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return RoleChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(
+                senderId,
+                OrganizationPermission.MANAGE_ROLES
+        )) {
+            return RoleChangeStatus.NO_PERMISSION;
+        }
+
+        if (organization.isOwner(targetId)) {
+            return RoleChangeStatus.CANNOT_CHANGE_OWNER;
+        }
+
+        if (!organization.containsMember(targetId)) {
+            return RoleChangeStatus.TARGET_NOT_IN_ORGANIZATION;
+        }
+
+        OrganizationRole assignedRole = organization.getRole(roleId);
+
+        if (assignedRole == null || Organization.OWNER_ROLE_ID.equals(roleId)) {
+            return RoleChangeStatus.INVALID_ROLE;
+        }
+
+        if (!organization.isOwner(senderId)) {
+            OrganizationRole senderRole = organization.getMemberRole(senderId);
+
+            if (senderRole == null || assignedRole.priority() >= senderRole.priority()) {
+                return RoleChangeStatus.NO_PERMISSION;
+            }
+        }
+
+        if (!organization.setMemberRole(targetId, roleId)) {
+            return RoleChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+
+        return RoleChangeStatus.SUCCESS;
+    }
+
+    PermissionChangeStatus setRolePermission(
+            UUID senderId,
+            String roleId,
+            OrganizationPermission permission,
+            boolean enabled
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return PermissionChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.isOwner(senderId)) {
+            return PermissionChangeStatus.NO_PERMISSION;
+        }
+
+        if (Organization.OWNER_ROLE_ID.equals(roleId)) {
+            return PermissionChangeStatus.CANNOT_EDIT_OWNER;
+        }
+
+        if (organization.getRole(roleId) == null) {
+            return PermissionChangeStatus.INVALID_ROLE;
+        }
+
+        if (!organization.setRolePermission(roleId, permission, enabled)) {
+            return PermissionChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+
+        return PermissionChangeStatus.SUCCESS;
+    }
+
+    CustomRoleStatus createCustomRole(
+            UUID senderId,
+            String requestedName
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return CustomRoleStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.isOwner(senderId)) {
+            return CustomRoleStatus.NO_PERMISSION;
+        }
+
+        String roleName = requestedName.strip();
+
+        if (!OrganizationInputPolicy.isValidRoleName(roleName)) {
+            return CustomRoleStatus.INVALID_NAME;
+        }
+
+        if (organization.hasRoleNamed(roleName)) {
+            return CustomRoleStatus.NAME_TAKEN;
+        }
+
+        if (organization.customRoleCount() >= Config.MAX_CUSTOM_ROLES.get()) {
+            return CustomRoleStatus.ROLE_LIMIT_REACHED;
+        }
+
+        organization.createCustomRole(roleName);
+        data.markChanged();
+
+        return CustomRoleStatus.SUCCESS;
+    }
+
+    CustomRoleStatus renameCustomRole(
+            UUID senderId,
+            String roleId,
+            String requestedName
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return CustomRoleStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.isOwner(senderId)) {
+            return CustomRoleStatus.NO_PERMISSION;
+        }
+
+        if (!organization.isCustomRole(roleId) || organization.getRole(roleId) == null) {
+            return CustomRoleStatus.INVALID_ROLE;
+        }
+
+        String roleName = requestedName.strip();
+
+        if (!OrganizationInputPolicy.isValidRoleName(roleName)) {
+            return CustomRoleStatus.INVALID_NAME;
+        }
+
+        OrganizationRole existingRole = organization.getRole(roleId);
+        if (existingRole.displayName().equalsIgnoreCase(roleName)) {
+            return CustomRoleStatus.NO_CHANGE;
+        }
+
+        if (organization.hasRoleNamed(roleName)) {
+            return CustomRoleStatus.NAME_TAKEN;
+        }
+
+        organization.renameCustomRole(roleId, roleName);
+        data.markChanged();
+
+        return CustomRoleStatus.SUCCESS;
+    }
+
+    CustomRoleStatus deleteCustomRole(
+            UUID senderId,
+            String roleId
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return CustomRoleStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.isOwner(senderId)) {
+            return CustomRoleStatus.NO_PERMISSION;
+        }
+
+        if (!organization.isCustomRole(roleId) || organization.getRole(roleId) == null) {
+            return CustomRoleStatus.INVALID_ROLE;
+        }
+
+        organization.deleteCustomRole(roleId);
+        data.markChanged();
+
+        return CustomRoleStatus.SUCCESS;
+    }
+
+
+    SettingsChangeStatus setFriendlyFire(
+            UUID senderId,
+            boolean enabled
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return SettingsChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.CHANGE_SETTINGS)) {
+            return SettingsChangeStatus.NO_PERMISSION;
+        }
+
+        if (!organization.settings().setFriendlyFire(enabled)) {
+            return SettingsChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        return SettingsChangeStatus.SUCCESS;
+    }
+
+    SettingsChangeStatus setRecruitmentMode(
+            UUID senderId,
+            RecruitmentMode mode
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return SettingsChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.CHANGE_SETTINGS)) {
+            return SettingsChangeStatus.NO_PERMISSION;
+        }
+
+        if (!organization.settings().setRecruitmentMode(mode)) {
+            return SettingsChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        return SettingsChangeStatus.SUCCESS;
+    }
+
+    SettingsChangeStatus setMemberLimit(
+            UUID senderId,
+            int requestedLimit
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return SettingsChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.CHANGE_SETTINGS)) {
+            return SettingsChangeStatus.NO_PERMISSION;
+        }
+
+        if (requestedLimit < Math.max(2, organization.memberCount())
+                || requestedLimit > Config.MAX_MEMBERS.get()) {
+            return SettingsChangeStatus.INVALID_VALUE;
+        }
+
+        if (!organization.settings().setMemberLimit(requestedLimit)) {
+            return SettingsChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        return SettingsChangeStatus.SUCCESS;
+    }
+
+    RenameStatus renameOrganization(
+            UUID senderId,
+            String requestedName
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return RenameStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.CHANGE_SETTINGS)) {
+            return RenameStatus.NO_PERMISSION;
+        }
+
+        String name = requestedName.strip();
+
+        if (!OrganizationInputPolicy.isValidName(name)) {
+            return RenameStatus.INVALID_NAME;
+        }
+
+        if (organization.name().equalsIgnoreCase(name)) {
+            return RenameStatus.NO_CHANGE;
+        }
+
+        if (data.hasOrganizationNamed(name)) {
+            return RenameStatus.NAME_TAKEN;
+        }
+
+        organization.rename(name);
+        data.markChanged();
+
+        return RenameStatus.SUCCESS;
+    }
+
+    LeaderTitleStatus setLeaderTitle(
+            UUID senderId,
+            String requestedTitle
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return LeaderTitleStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.isOwner(senderId)) {
+            return LeaderTitleStatus.NO_PERMISSION;
+        }
+
+        String title = requestedTitle.strip();
+
+        if (!OrganizationInputPolicy.isValidLeaderTitle(title)) {
+            return LeaderTitleStatus.INVALID_TITLE;
+        }
+
+        if (!organization.settings().setLeaderTitle(title)) {
+            return LeaderTitleStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        return LeaderTitleStatus.SUCCESS;
+    }
+
+    MottoStatus setMotto(
+            UUID senderId,
+            String requestedMotto
+    ) {
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return MottoStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.CHANGE_SETTINGS)) {
+            return MottoStatus.NO_PERMISSION;
+        }
+
+        String motto = requestedMotto == null ? "" : requestedMotto.strip();
+
+        if (!OrganizationInputPolicy.isValidMotto(motto)) {
+            return MottoStatus.INVALID_MOTTO;
+        }
+
+        if (!organization.settings().setMotto(motto)) {
+            return MottoStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        return MottoStatus.SUCCESS;
+    }
+
+    EmblemChangeStatus setEmblem(
+            UUID senderId,
+            OrganizationEmblem emblem
+    ) {
+        if (!Config.ENABLE_EMBLEMS.get()) {
+            return EmblemChangeStatus.FEATURE_DISABLED;
+        }
+
+        Optional<Organization> result = data.findByMember(senderId);
+
+        if (result.isEmpty()) {
+            return EmblemChangeStatus.NOT_IN_ORGANIZATION;
+        }
+
+        Organization organization = result.get();
+
+        if (!organization.hasPermission(senderId, OrganizationPermission.EDIT_EMBLEM)) {
+            return EmblemChangeStatus.NO_PERMISSION;
+        }
+
+        if (!organization.setEmblem(emblem)) {
+            return EmblemChangeStatus.NO_CHANGE;
+        }
+
+        data.markChanged();
+        TerritoryManager.get(server).syncOrganizationEmblem(organization);
+        return EmblemChangeStatus.SUCCESS;
+    }
+
+}

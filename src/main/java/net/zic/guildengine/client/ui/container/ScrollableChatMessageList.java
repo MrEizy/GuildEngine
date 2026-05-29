@@ -125,7 +125,7 @@ public final class ScrollableChatMessageList extends UiSurface {
                     0.88f
             ));
 
-            rangeText.setText(Component.literal(""));
+            rangeText.setText(Component.empty());
             return;
         }
 

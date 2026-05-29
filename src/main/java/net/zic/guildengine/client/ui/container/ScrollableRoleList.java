@@ -2,13 +2,9 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.events.EasyEvents;
-import net.lucent.easygui.gui.events.type.EasyEvent;
-import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
@@ -16,7 +12,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 
-public final class ScrollableRoleList extends UiSurface {
+public final class ScrollableRoleList extends AbstractScrollableSurface {
 
     private static final int VISIBLE_ROLES_WITH_CREATE = 5;
     private static final int VISIBLE_ROLES_READ_ONLY = 6;
@@ -31,7 +27,6 @@ public final class ScrollableRoleList extends UiSurface {
     private final UiButton createButton;
 
     private String selectedRoleId;
-    private int scrollOffset;
 
     public ScrollableRoleList(
             UIFrame frame,
@@ -108,7 +103,6 @@ public final class ScrollableRoleList extends UiSurface {
                 ? new UiButton(frame, 8, 160, 151, 20, Component.translatable("gui.guildengine.roles.new"), createRoleAction)
                 : null;
 
-        addEventListener(EasyEvents.GLOBAL_MOUSE_SCROLL_EVENT, this::onMouseScrolled);
 
         addChild(roleButtonsHost);
         addChild(rangeText);
@@ -131,36 +125,6 @@ public final class ScrollableRoleList extends UiSurface {
         selectedRoleId = roleId;
         ensureSelectedVisible();
         rebuildRoleButtons();
-    }
-
-    private void onMouseScrolled(EasyEvent event) {
-        if (!(event instanceof EasyMouseEvent mouseEvent)) {
-            return;
-        }
-
-        if (!isPointBounded(mouseEvent.getMouseX(), mouseEvent.getMouseY())) {
-            return;
-        }
-
-        if (mouseEvent.getScrollY() > 0.0D) {
-            scrollUp();
-        } else if (mouseEvent.getScrollY() < 0.0D) {
-            scrollDown();
-        }
-    }
-
-    private void scrollUp() {
-        if (scrollOffset > 0) {
-            scrollOffset--;
-            rebuildRoleButtons();
-        }
-    }
-
-    private void scrollDown() {
-        if (scrollOffset < maximumScrollOffset()) {
-            scrollOffset++;
-            rebuildRoleButtons();
-        }
     }
 
     private void ensureSelectedVisible() {
@@ -222,7 +186,13 @@ public final class ScrollableRoleList extends UiSurface {
         return owner ? VISIBLE_ROLES_WITH_CREATE : VISIBLE_ROLES_READ_ONLY;
     }
 
-    private int maximumScrollOffset() {
+    @Override
+    protected void refreshScrolledContent() {
+        rebuildRoleButtons();
+    }
+
+    @Override
+    protected int maximumScrollOffset() {
         return Math.max(0, roles.size() - visibleRoleCount());
     }
 
