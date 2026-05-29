@@ -45,6 +45,7 @@ public record DashboardActionPayload(
     public static final String SET_EMBLEM = "set_emblem";
     public static final String DEPOSIT_TREASURY_STACK = "deposit_treasury_stack";
     public static final String WITHDRAW_TREASURY_STACK = "withdraw_treasury_stack";
+    public static final String UPGRADE_ORGANIZATION_TIER = "upgrade_organization_tier";
 
     public static final Type<DashboardActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(
@@ -222,6 +223,10 @@ public record DashboardActionPayload(
 
     public static DashboardActionPayload withdrawTreasuryStack(int treasurySlot) {
         return withdrawTreasuryStack(treasurySlot, Integer.MAX_VALUE);
+    }
+
+    public static DashboardActionPayload upgradeOrganizationTier() {
+        return new DashboardActionPayload(UPGRADE_ORGANIZATION_TIER, "", "", false);
     }
 
     @Override

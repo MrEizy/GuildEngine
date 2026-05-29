@@ -2,6 +2,8 @@ package net.zic.guildengine;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.List;
+
 public final class Config {
 
     public static final ModConfigSpec SPEC;
@@ -20,6 +22,7 @@ public final class Config {
     public static final ModConfigSpec.IntValue MAX_MEMBERS;
     public static final ModConfigSpec.IntValue MAX_CUSTOM_ROLES;
     public static final ModConfigSpec.BooleanValue DEFAULT_FRIENDLY_FIRE;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_DEFINITIONS;
     public static final ModConfigSpec.IntValue MAX_MISSION_OBJECTIVE_AMOUNT;
     public static final ModConfigSpec.IntValue MAX_MISSION_DEADLINE_MINUTES;
     public static final ModConfigSpec.IntValue MISSION_VISIT_RADIUS;
@@ -93,16 +96,35 @@ public final class Config {
         builder.push("rules");
 
         MAX_MEMBERS = builder
-                .comment("Maximum number of members allowed in one organization.")
-                .defineInRange("maxMembers", 20, 2, 1000);
+                .comment("Hard server upper limit for members in one organization. Set this at or above all organization tier allowances.")
+                .defineInRange("maxMembers", 64, 2, 1000);
 
         MAX_CUSTOM_ROLES = builder
-                .comment("Maximum number of custom roles that an organization may create.")
-                .defineInRange("maxCustomRoles", 3, 0, 64);
+                .comment("Hard server upper limit for custom roles. Active organization tiers can grant allowances below this limit.")
+                .defineInRange("maxCustomRoles", 6, 0, 64);
 
         DEFAULT_FRIENDLY_FIRE = builder
                 .comment("Default friendly fire setting for newly created organizations.")
                 .define("defaultFriendlyFire", false);
+
+        builder.pop();
+
+        builder.push("organizationTiers");
+
+        ORGANIZATION_TIER_DEFINITIONS = builder
+                .comment(
+                        "Ordered organization tiers. Add or remove entries to define the tier ladder; at least one tier must remain configured.",
+                        "Format: id|displayName|maxMembers|treasurySlots|maxActiveMissions|maxStandards|maxCustomRoles|requiredMembers|upgradeItemId|upgradeItemCount",
+                        "Each tier id should be unique; duplicate ids after the first are ignored.",
+                        "The first tier is assigned to existing organizations without saved tier data.",
+                        "upgradeItemId may be blank and upgradeItemCount may be 0 for a free upgrade. Item costs are consumed from treasury storage."
+                )
+                .defineList("definitions", List.of(
+                        "founding|Founding Guild|20|54|32|3|3|0||0",
+                        "established|Established Guild|32|81|40|4|4|5||0",
+                        "renowned|Renowned Guild|48|108|52|6|5|12||0",
+                        "legendary|Legendary Guild|64|144|64|8|6|24||0"
+                ), Config::isValidOrganizationTierDefinition);
 
         builder.pop();
 
@@ -121,8 +143,8 @@ public final class Config {
                 .defineInRange("visitLocationRadius", 8, 1, 128);
 
         MAX_ACTIVE_MISSIONS_PER_ORGANIZATION = builder
-                .comment("Maximum number of non-terminal missions one organization may have at once.")
-                .defineInRange("maximumActiveMissionsPerOrganization", 32, 1, 64);
+                .comment("Hard server upper limit for non-terminal missions in one organization. Active tiers can grant allowances below this limit.")
+                .defineInRange("maximumActiveMissionsPerOrganization", 64, 1, 64);
 
         MAX_ACTIVE_MISSIONS_PER_MEMBER = builder
                 .comment("Maximum number of non-terminal assigned missions one member may hold at once.")
@@ -145,8 +167,8 @@ public final class Config {
 
         TREASURY_BASE_SLOTS = builder
                 .comment(
-                        "Usable treasury slot count before organization tiers are implemented.",
-                        "Future organization tiers may grant up to treasuryMaxSlots."
+                        "Legacy baseline retained for compatibility with existing server configuration files.",
+                        "Organization tier definitions now determine usable capacity up to treasuryMaxSlots."
                 )
                 .defineInRange("baseSlots", 54, 9, 540);
 
@@ -167,8 +189,8 @@ public final class Config {
         builder.push("territory");
 
         MAX_FLAGS_PER_ORGANIZATION = builder
-                .comment("Maximum number of physical standards one organization may establish.")
-                .defineInRange("maximumFlagsPerOrganization", 3, 0, 128);
+                .comment("Hard server upper limit for standards. Active organization tiers can grant allowances below this limit.")
+                .defineInRange("maximumFlagsPerOrganization", 8, 0, 128);
 
         FLAG_TIER_ONE_RADIUS_CHUNKS = builder
                 .comment("Influence radius in chunks for a Tier I standard. 0 means only the standard's chunk.")
@@ -211,6 +233,43 @@ public final class Config {
         builder.pop();
 
         SPEC = builder.build();
+    }
+
+    private static boolean isValidOrganizationTierDefinition(Object value) {
+        if (!(value instanceof String entry)) {
+            return false;
+        }
+
+        String[] parts = entry.split("\\|", -1);
+        if (parts.length != 10
+                || !parts[0].strip().matches("[a-z0-9_-]{1,32}")
+                || parts[1].strip().isEmpty()
+                || parts[1].strip().length() > 48) {
+            return false;
+        }
+
+        try {
+            int upgradeItemCount = Integer.parseInt(parts[9].strip());
+            String upgradeItemId = parts[8].strip();
+            boolean freeUpgrade = upgradeItemId.isEmpty() && upgradeItemCount == 0;
+            boolean itemCost = !upgradeItemId.isEmpty() && upgradeItemCount > 0;
+
+            return within(Integer.parseInt(parts[2].strip()), 2, 1000)
+                    && within(Integer.parseInt(parts[3].strip()), 9, 540)
+                    && within(Integer.parseInt(parts[4].strip()), 1, 64)
+                    && within(Integer.parseInt(parts[5].strip()), 0, 128)
+                    && within(Integer.parseInt(parts[6].strip()), 0, 64)
+                    && within(Integer.parseInt(parts[7].strip()), 0, 1000)
+                    && upgradeItemId.length() <= 128
+                    && within(upgradeItemCount, 0, 100000)
+                    && (freeUpgrade || itemCost);
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
+    private static boolean within(int value, int minimum, int maximum) {
+        return value >= minimum && value <= maximum;
     }
 
     private Config() {

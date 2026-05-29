@@ -283,6 +283,7 @@ public final class DashboardRoot extends UiSurface {
             case MEMBERS -> new MembersPanel(frame, payload);
             case RECRUIT -> new RecruitPanel(frame, payload);
             case INVITATIONS -> new InvitationsPanel(frame, payload);
+            case TIERS -> new OrganizationTiersPanel(frame, payload);
             case ROLES -> new RolesPanel(
                     frame,
                     payload,
@@ -430,6 +431,11 @@ public final class DashboardRoot extends UiSurface {
         if ((tab == DashboardTab.RENAME || tab == DashboardTab.EDIT_MOTTO)
                 && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.CHANGE_SETTINGS)) {
             return DashboardTab.SETTINGS;
+        }
+
+        if (tab == DashboardTab.TIERS
+                && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.UPGRADE_ORGANIZATION)) {
+            return DashboardTab.DASHBOARD;
         }
 
         if ((tab == DashboardTab.CREATE_ROLE || tab == DashboardTab.RENAME_ROLE)

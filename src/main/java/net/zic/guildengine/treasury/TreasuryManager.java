@@ -7,6 +7,7 @@ import net.zic.guildengine.Config;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +27,7 @@ public final class TreasuryManager {
 
     public int capacityFor(Organization organization) {
         return Math.min(
-                Config.TREASURY_BASE_SLOTS.get(),
+                OrganizationTierCatalog.current(organization).treasurySlots(),
                 Config.TREASURY_MAX_SLOTS.get()
         );
     }

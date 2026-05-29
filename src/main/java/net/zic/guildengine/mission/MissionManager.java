@@ -13,6 +13,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRole;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
 
@@ -850,7 +851,10 @@ public final class MissionManager {
 
     private CreateStatus missionCreationLimitStatus(Organization organization, UUID assignedMemberId) {
         expireOrganizationMissions(organization);
-        if (activeMissionsFor(organization) >= Config.MAX_ACTIVE_MISSIONS_PER_ORGANIZATION.get()) {
+        if (activeMissionsFor(organization) >= Math.min(
+                Config.MAX_ACTIVE_MISSIONS_PER_ORGANIZATION.get(),
+                OrganizationTierCatalog.current(organization).maximumActiveMissions()
+        )) {
             return CreateStatus.ORGANIZATION_MISSION_LIMIT;
         }
         if (assignedMemberId != null

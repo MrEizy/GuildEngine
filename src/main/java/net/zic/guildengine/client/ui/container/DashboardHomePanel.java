@@ -83,6 +83,13 @@ public final class DashboardHomePanel extends UiSurface {
                 Component.translatable("gui.guildengine.card.permissions"),
                 DashboardTab.ROLES
         ));
+        if (payload.viewerHasPermission(OrganizationPermission.UPGRADE_ORGANIZATION)) {
+            cards.add(new CardDefinition(
+                    Component.translatable("gui.guildengine.card.tiers"),
+                    Component.translatable("gui.guildengine.card.progression"),
+                    DashboardTab.TIERS
+            ));
+        }
 
         if (payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS)) {
             cards.add(new CardDefinition(

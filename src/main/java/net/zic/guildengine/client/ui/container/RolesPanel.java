@@ -208,10 +208,10 @@ public final class RolesPanel extends UiSurface {
 
         for (int index = 0; index < permissions.length; index++) {
             OrganizationPermission permission = permissions[index];
-            int column = index / 4;
-            int row = index % 4;
+            int column = index / 5;
+            int row = index % 5;
             int x = 12 + column * 134;
-            int y = 57 + row * 29;
+            int y = 47 + row * 26;
             boolean enabled = role.hasPermission(permission);
 
             editor.addChild(new UiText(

@@ -24,6 +24,8 @@ import net.zic.guildengine.organization.OrganizationMember;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.organization.RecruitmentMode;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
+import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
 
@@ -51,6 +53,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload.Territor
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapChunkView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TierView;
 
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.*;
 
@@ -145,6 +148,11 @@ public final class OrganizationDashboardSnapshotFactory {
         int viewerPermissionFlags = 0;
         boolean friendlyFire = Config.DEFAULT_FRIENDLY_FIRE.get();
         String recruitmentModeId = RecruitmentMode.INVITE_ONLY.id();
+        TierView organizationTier = TierView.empty();
+        boolean hasNextOrganizationTier = false;
+        TierView nextOrganizationTier = TierView.empty();
+        int organizationTierCount = OrganizationTierCatalog.tiers().size();
+        int maximumTerritoryFlags = Config.MAX_FLAGS_PER_ORGANIZATION.get();
 
         List<MemberView> members = List.of();
         List<OpenOrganizationView> openOrganizations = List.of();
@@ -184,6 +192,14 @@ public final class OrganizationDashboardSnapshotFactory {
             maximumMembers = manager.maximumMembersFor(organization);
             friendlyFire = organization.settings().friendlyFire();
             recruitmentModeId = organization.settings().recruitmentMode().id();
+            OrganizationTierDefinition currentTier = OrganizationTierCatalog.current(organization);
+            organizationTier = tierView(currentTier);
+            Optional<OrganizationTierDefinition> nextTier = OrganizationTierCatalog.next(organization);
+            hasNextOrganizationTier = nextTier.isPresent();
+            nextOrganizationTier = nextTier
+                    .map(OrganizationDashboardSnapshotFactory::tierView)
+                    .orElse(TierView.empty());
+            maximumTerritoryFlags = territoryManager.maximumStandardsFor(organization);
 
             OrganizationMember viewer = organization.getMember(player.getUUID());
 
@@ -468,6 +484,10 @@ public final class OrganizationDashboardSnapshotFactory {
                 Config.MAX_MEMBERS.get(),
                 friendlyFire,
                 recruitmentModeId,
+                organizationTier,
+                hasNextOrganizationTier,
+                nextOrganizationTier,
+                organizationTierCount,
                 createFeatureFlags(),
                 viewerPermissionFlags,
                 members,
@@ -492,13 +512,29 @@ public final class OrganizationDashboardSnapshotFactory {
                 territoryAnchors,
                 hasCurrentTerritoryInfluence,
                 currentTerritoryInfluence,
-                Config.MAX_FLAGS_PER_ORGANIZATION.get(),
+                maximumTerritoryFlags,
                 includeTerritoryMap,
                 territoryMapDimensionId,
                 territoryMapCenterChunkX,
                 territoryMapCenterChunkZ,
                 territoryMapRadius,
                 territoryMapChunks
+        );
+    }
+
+    private static TierView tierView(OrganizationTierDefinition tier) {
+        return new TierView(
+                tier.id(),
+                tier.displayName(),
+                OrganizationTierCatalog.levelOf(tier),
+                Math.min(tier.maximumMembers(), Config.MAX_MEMBERS.get()),
+                Math.min(tier.treasurySlots(), Config.TREASURY_MAX_SLOTS.get()),
+                Math.min(tier.maximumActiveMissions(), Config.MAX_ACTIVE_MISSIONS_PER_ORGANIZATION.get()),
+                Math.min(tier.maximumStandards(), Config.MAX_FLAGS_PER_ORGANIZATION.get()),
+                Math.min(tier.maximumCustomRoles(), Config.MAX_CUSTOM_ROLES.get()),
+                tier.requiredMembers(),
+                tier.upgradeItemId(),
+                tier.upgradeItemCount()
         );
     }
 

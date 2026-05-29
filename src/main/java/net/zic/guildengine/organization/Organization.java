@@ -67,7 +67,10 @@ public final class Organization {
 
                     OrganizationTreasury.CODEC
                             .optionalFieldOf("treasury", OrganizationTreasury.empty())
-                            .forGetter(Organization::treasuryForSaving)
+                            .forGetter(Organization::treasuryForSaving),
+
+                    Codec.STRING.optionalFieldOf("tier_id", "")
+                            .forGetter(Organization::tierId)
             ).apply(instance, Organization::new));
 
     private final UUID id;
@@ -80,6 +83,7 @@ public final class Organization {
     private final OrganizationSettings settings;
 
     private String name;
+    private String tierId;
     private OrganizationEmblem emblem;
     private final OrganizationTreasury treasury;
 
@@ -94,7 +98,8 @@ public final class Organization {
             OrganizationSettings savedSettings,
             List<OrganizationMission> savedMissions,
             OrganizationEmblem savedEmblem,
-            OrganizationTreasury savedTreasury
+            OrganizationTreasury savedTreasury,
+            String savedTierId
     ) {
         this.id = id;
         this.name = name;
@@ -105,6 +110,7 @@ public final class Organization {
         this.roles = new LinkedHashMap<>();
         this.missions = new LinkedHashMap<>();
         this.settings = savedSettings.copy();
+        this.tierId = savedTierId;
         this.emblem = savedEmblem;
         this.treasury = savedTreasury.copy();
 
@@ -173,7 +179,8 @@ public final class Organization {
                 OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, defaultLeaderTitle, motto),
                 List.of(),
                 OrganizationEmblem.defaultEmblem(),
-                OrganizationTreasury.empty()
+                OrganizationTreasury.empty(),
+                ""
         );
     }
 
@@ -187,6 +194,19 @@ public final class Organization {
 
     public UUID ownerId() {
         return ownerId;
+    }
+
+    public String tierId() {
+        return tierId;
+    }
+
+    public boolean setTierId(String tierId) {
+        if (this.tierId.equals(tierId)) {
+            return false;
+        }
+
+        this.tierId = tierId;
+        return true;
     }
 
     public boolean isOwner(UUID playerId) {

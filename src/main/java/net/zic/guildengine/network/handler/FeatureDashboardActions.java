@@ -4,6 +4,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.zic.guildengine.alliance.AllianceManager;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.organization.tier.OrganizationTierManager;
 import net.zic.guildengine.treasury.TreasuryManager;
 
 import java.util.UUID;
@@ -129,6 +130,22 @@ public final class FeatureDashboardActions {
             case NOT_OWNED -> notice(sender, "message.guildengine.territory.upgrade_own_only", singular());
             case MAXIMUM_TIER -> notice(sender, "message.guildengine.territory.max_tier");
             case OVERLAPS_FOREIGN_TERRITORY -> notice(sender, "message.guildengine.territory.foreign_overlap", singular());
+        }
+    }
+
+    public static void upgradeOrganizationTier(
+            ServerPlayer sender,
+            OrganizationTierManager manager
+    ) {
+        switch (manager.upgrade(sender.getUUID())) {
+            case SUCCESS -> notice(sender, "message.guildengine.tiers.upgraded");
+            case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.tiers.no_permission");
+            case MAXIMUM_TIER -> notice(sender, "message.guildengine.tiers.maximum");
+            case MEMBER_REQUIREMENT_NOT_MET -> notice(sender, "message.guildengine.tiers.members_required");
+            case ITEM_COST_NOT_MET -> notice(sender, "message.guildengine.tiers.items_required");
+            case TREASURY_DISABLED -> notice(sender, "message.guildengine.tiers.treasury_disabled");
+            case INVALID_COST_CONFIGURATION -> notice(sender, "message.guildengine.tiers.invalid_cost_configuration");
         }
     }
 

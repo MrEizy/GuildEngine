@@ -136,7 +136,11 @@ public final class SettingsPanel extends UiSurface {
 
         rules.addChild(new UiText(
                 frame, 12, 144, 155, 10,
-                Component.translatable("gui.guildengine.settings.server_cap", payload.serverMaximumMembers()),
+                Component.translatable(
+                        "gui.guildengine.settings.member_caps",
+                        payload.organizationTier().maximumMembers(),
+                        payload.serverMaximumMembers()
+                ),
                 GuildEngineTheme.TEXT_MUTED, 0.72f
         ));
 
@@ -168,7 +172,10 @@ public final class SettingsPanel extends UiSurface {
         );
         increase.setDisabled(
                 !canChangeSettings
-                        || payload.maximumMembers() >= payload.serverMaximumMembers()
+                        || payload.maximumMembers() >= Math.min(
+                                payload.organizationTier().maximumMembers(),
+                                payload.serverMaximumMembers()
+                        )
         );
         rules.addChild(increase);
         addChild(rules);

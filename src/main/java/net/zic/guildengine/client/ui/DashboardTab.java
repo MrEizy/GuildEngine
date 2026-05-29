@@ -6,6 +6,7 @@ public enum DashboardTab {
     RECRUIT,
     INVITATIONS,
     ROLES,
+    TIERS,
     SETTINGS,
     APPEARANCE,
     CHAT,

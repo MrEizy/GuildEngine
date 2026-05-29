@@ -2,6 +2,7 @@ package net.zic.guildengine.treasury;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -150,6 +151,37 @@ public final class OrganizationTreasury {
             return true;
         }
         return copy().insert(input, capacity).isEmpty();
+    }
+
+    public int countItem(Item item, int capacity) {
+        return occupiedSlots(capacity).stream()
+                .map(TreasurySlot::stack)
+                .filter(stack -> stack.is(item))
+                .mapToInt(ItemStack::getCount)
+                .sum();
+    }
+
+    public boolean extractItem(Item item, int amount, int capacity) {
+        if (amount <= 0 || countItem(item, capacity) < amount) {
+            return false;
+        }
+
+        int remaining = amount;
+        for (int slot = 0; slot < capacity && remaining > 0; slot++) {
+            ItemStack stored = stacks.get(slot);
+            if (stored == null || stored.isEmpty() || !stored.is(item)) {
+                continue;
+            }
+
+            int removed = Math.min(remaining, stored.getCount());
+            stored.shrink(removed);
+            remaining -= removed;
+            if (stored.isEmpty()) {
+                stacks.remove(slot);
+            }
+        }
+
+        return remaining == 0;
     }
 
     private List<TreasurySlot> slotsForSaving() {

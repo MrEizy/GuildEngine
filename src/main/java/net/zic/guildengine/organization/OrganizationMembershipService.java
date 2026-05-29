@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 
 import java.util.List;
 import java.util.Optional;
@@ -336,7 +337,10 @@ public final class OrganizationMembershipService {
     public int maximumMembersFor(Organization organization) {
         return Math.min(
                 organization.settings().memberLimit(),
-                Config.MAX_MEMBERS.get()
+                Math.min(
+                        Config.MAX_MEMBERS.get(),
+                        OrganizationTierCatalog.current(organization).maximumMembers()
+                )
         );
     }
 

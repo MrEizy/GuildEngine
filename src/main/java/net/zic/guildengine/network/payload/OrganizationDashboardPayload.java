@@ -35,6 +35,10 @@ public record OrganizationDashboardPayload(
         int serverMaximumMembers,
         boolean friendlyFire,
         String recruitmentModeId,
+        TierView organizationTier,
+        boolean hasNextOrganizationTier,
+        TierView nextOrganizationTier,
+        int organizationTierCount,
         int featureFlags,
         int viewerPermissionFlags,
         List<MemberView> members,
@@ -149,6 +153,10 @@ public record OrganizationDashboardPayload(
         ByteBufCodecs.VAR_INT.encode(buffer, serverMaximumMembers);
         ByteBufCodecs.BOOL.encode(buffer, friendlyFire);
         ByteBufCodecs.STRING_UTF8.encode(buffer, recruitmentModeId);
+        TierView.STREAM_CODEC.encode(buffer, organizationTier);
+        ByteBufCodecs.BOOL.encode(buffer, hasNextOrganizationTier);
+        TierView.STREAM_CODEC.encode(buffer, nextOrganizationTier);
+        ByteBufCodecs.VAR_INT.encode(buffer, organizationTierCount);
         ByteBufCodecs.VAR_INT.encode(buffer, featureFlags);
         ByteBufCodecs.VAR_INT.encode(buffer, viewerPermissionFlags);
         MEMBER_LIST_CODEC.encode(buffer, members);
@@ -199,6 +207,10 @@ public record OrganizationDashboardPayload(
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.STRING_UTF8.decode(buffer),
+                TierView.STREAM_CODEC.decode(buffer),
+                ByteBufCodecs.BOOL.decode(buffer),
+                TierView.STREAM_CODEC.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 MEMBER_LIST_CODEC.decode(buffer),
@@ -290,6 +302,10 @@ public record OrganizationDashboardPayload(
                 serverMaximumMembers,
                 friendlyFire,
                 recruitmentModeId,
+                organizationTier,
+                hasNextOrganizationTier,
+                nextOrganizationTier,
+                organizationTierCount,
                 featureFlags,
                 viewerPermissionFlags,
                 members,
@@ -428,6 +444,63 @@ public record OrganizationDashboardPayload(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer)
+            );
+        }
+    }
+
+    public record TierView(
+            String id,
+            String displayName,
+            int level,
+            int maximumMembers,
+            int treasurySlots,
+            int maximumActiveMissions,
+            int maximumStandards,
+            int maximumCustomRoles,
+            int requiredMembers,
+            String upgradeItemId,
+            int upgradeItemCount
+    ) {
+        public static final StreamCodec<ByteBuf, TierView> STREAM_CODEC = StreamCodec.ofMember(
+                TierView::encode,
+                TierView::decode
+        );
+
+        public static TierView empty() {
+            return new TierView("", "", 0, 0, 0, 0, 0, 0, 0, "", 0);
+        }
+
+        public boolean hasUpgradeItemCost() {
+            return !upgradeItemId.isBlank() && upgradeItemCount > 0;
+        }
+
+        private void encode(ByteBuf buffer) {
+            ByteBufCodecs.STRING_UTF8.encode(buffer, id);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, displayName);
+            ByteBufCodecs.VAR_INT.encode(buffer, level);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumMembers);
+            ByteBufCodecs.VAR_INT.encode(buffer, treasurySlots);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumActiveMissions);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumStandards);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumCustomRoles);
+            ByteBufCodecs.VAR_INT.encode(buffer, requiredMembers);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, upgradeItemId);
+            ByteBufCodecs.VAR_INT.encode(buffer, upgradeItemCount);
+        }
+
+        private static TierView decode(ByteBuf buffer) {
+            return new TierView(
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer)
             );
         }

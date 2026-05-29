@@ -15,7 +15,8 @@ public enum OrganizationPermission {
     EDIT_EMBLEM("edit_emblem", "Edit Emblem", "permission.guildengine.edit_emblem"),
     VIEW_TREASURY("view_treasury", "View Treasury", "permission.guildengine.view_treasury"),
     DEPOSIT_TREASURY("deposit_treasury", "Deposit Treasury Items", "permission.guildengine.deposit_treasury"),
-    WITHDRAW_TREASURY("withdraw_treasury", "Withdraw Treasury Items", "permission.guildengine.withdraw_treasury");
+    WITHDRAW_TREASURY("withdraw_treasury", "Withdraw Treasury Items", "permission.guildengine.withdraw_treasury"),
+    UPGRADE_ORGANIZATION("upgrade_organization", "Upgrade Organization", "permission.guildengine.upgrade_organization");
 
     private final String id;
     private final String displayName;

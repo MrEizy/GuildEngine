@@ -54,7 +54,11 @@ public final class OrganizationHeroPanel extends UiSurface {
 
         addChild(new UiText(
                 frame, 96, 72, 275, 12,
-                Component.translatable("gui.guildengine.hero.standing", payload.singularName()),
+                Component.translatable(
+                        "gui.guildengine.hero.tier_standing",
+                        payload.singularName(),
+                        payload.organizationTier().displayName()
+                ),
                 GuildEngineTheme.TEXT_MUTED, 0.78f
         ));
 

@@ -3,6 +3,7 @@ package net.zic.guildengine.organization;
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
 import net.zic.guildengine.data.GuildEngineSavedData;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.territory.TerritoryManager;
 
@@ -140,7 +141,10 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.NAME_TAKEN;
         }
 
-        if (organization.customRoleCount() >= Config.MAX_CUSTOM_ROLES.get()) {
+        if (organization.customRoleCount() >= Math.min(
+                Config.MAX_CUSTOM_ROLES.get(),
+                OrganizationTierCatalog.current(organization).maximumCustomRoles()
+        )) {
             return CustomRoleStatus.ROLE_LIMIT_REACHED;
         }
 
@@ -283,7 +287,10 @@ public final class OrganizationGovernanceService {
         }
 
         if (requestedLimit < Math.max(2, organization.memberCount())
-                || requestedLimit > Config.MAX_MEMBERS.get()) {
+                || requestedLimit > Math.min(
+                        Config.MAX_MEMBERS.get(),
+                        OrganizationTierCatalog.current(organization).maximumMembers()
+                )) {
             return SettingsChangeStatus.INVALID_VALUE;
         }
 

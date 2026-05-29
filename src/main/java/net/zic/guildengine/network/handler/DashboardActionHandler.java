@@ -9,6 +9,7 @@ import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationManager;
+import net.zic.guildengine.organization.tier.OrganizationTierManager;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
 
@@ -37,6 +38,7 @@ public final class DashboardActionHandler {
         AllianceManager allianceManager = AllianceManager.get(server);
         TerritoryManager territoryManager = TerritoryManager.get(server);
         TreasuryManager treasuryManager = TreasuryManager.get(server);
+        OrganizationTierManager tierManager = OrganizationTierManager.get(server);
 
         Set<UUID> affectedPlayers = new LinkedHashSet<>();
         collectAffectedPlayers(affectedPlayers, player, manager, payload);
@@ -141,6 +143,9 @@ public final class DashboardActionHandler {
 
             case DashboardActionPayload.WITHDRAW_TREASURY_STACK ->
                     FeatureDashboardActions.withdrawTreasuryStack(player, treasuryManager, payload.targetId(), payload.value());
+
+            case DashboardActionPayload.UPGRADE_ORGANIZATION_TIER ->
+                    FeatureDashboardActions.upgradeOrganizationTier(player, tierManager);
 
             default -> player.sendSystemMessage(
                     Component.translatable("message.guildengine.dashboard.unknown_action")

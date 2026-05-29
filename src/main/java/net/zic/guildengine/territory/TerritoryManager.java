@@ -16,6 +16,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -47,6 +48,13 @@ public final class TerritoryManager {
 
     public static TerritoryManager get(MinecraftServer server) {
         return new TerritoryManager(server, GuildEngineSavedData.get(server));
+    }
+
+    public int maximumStandardsFor(Organization organization) {
+        return Math.min(
+                Config.MAX_FLAGS_PER_ORGANIZATION.get(),
+                OrganizationTierCatalog.current(organization).maximumStandards()
+        );
     }
 
     public List<TerritoryAnchor> anchorsFor(UUID organizationId) {
@@ -196,7 +204,7 @@ public final class TerritoryManager {
             return PlacementStatus.NO_PERMISSION;
         }
 
-        if (anchorsFor(organization.id()).size() >= Config.MAX_FLAGS_PER_ORGANIZATION.get()) {
+        if (anchorsFor(organization.id()).size() >= maximumStandardsFor(organization)) {
             return PlacementStatus.FLAG_LIMIT_REACHED;
         }
 
