@@ -168,7 +168,7 @@ public final class Config {
         TREASURY_BASE_SLOTS = builder
                 .comment(
                         "Legacy baseline retained for compatibility with existing server configuration files.",
-                        "Organization tier definitions now determine usable capacity up to treasuryMaxSlots."
+                        "Organization tier definitions determine usable capacity up to treasuryMaxSlots."
                 )
                 .defineInRange("baseSlots", 54, 9, 540);
 
@@ -177,7 +177,7 @@ public final class Config {
                 .defineInRange("maxSlots", 216, 9, 540);
 
         TREASURY_ALLOW_MEMBER_VIEWING = builder
-                .comment("Allow all organization members to view treasury contents unless role rules are made stricter later.")
+                .comment("Allow all organization members to view treasury contents.")
                 .define("allowMemberViewing", true);
 
         TREASURY_ALLOW_MEMBER_DEPOSITS = builder
@@ -197,15 +197,15 @@ public final class Config {
                 .defineInRange("tierOneRadiusChunks", 0, 0, 32);
 
         FLAG_TIER_TWO_RADIUS_CHUNKS = builder
-                .comment("Influence radius in chunks reserved for future Tier II upgrades.")
+                .comment("Influence radius in chunks reserved for Tier II upgrades.")
                 .defineInRange("tierTwoRadiusChunks", 1, 0, 32);
 
         FLAG_TIER_THREE_RADIUS_CHUNKS = builder
-                .comment("Influence radius in chunks reserved for future Tier III upgrades.")
+                .comment("Influence radius in chunks reserved for Tier III upgrades.")
                 .defineInRange("tierThreeRadiusChunks", 2, 0, 32);
 
         FLAG_TIER_FOUR_RADIUS_CHUNKS = builder
-                .comment("Influence radius in chunks reserved for future Tier IV upgrades.")
+                .comment("Influence radius in chunks reserved for Tier IV upgrades.")
                 .defineInRange("tierFourRadiusChunks", 3, 0, 32);
 
         PROTECT_FLAGS_FROM_OUTSIDERS = builder
@@ -214,8 +214,7 @@ public final class Config {
 
         ALLOW_OVERLAPPING_INFLUENCE = builder
                 .comment(
-                        "Allow the influence ranges of standards belonging to different organizations to overlap.",
-                        "Recommended when standards are used as integration markers rather than land claims."
+                        "Allow the influence ranges of standards belonging to different organizations to overlap."
                 )
                 .define("allowOverlappingInfluence", true);
 
