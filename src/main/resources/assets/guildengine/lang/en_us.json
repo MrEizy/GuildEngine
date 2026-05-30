@@ -867,5 +867,16 @@
   "tooltip.guildengine.organization_token.bound_to": "Bearer: %s",
   "tooltip.guildengine.organization_token.organization": "Organization: %s",
   "tooltip.guildengine.organization_token.rank": "Rank: %s",
-  "tooltip.guildengine.organization_token.unbound": "Unbound organization token"
+  "tooltip.guildengine.organization_token.unbound": "Unbound organization token",
+  "gui.guildengine.mission.create.error.role": "Choose a lower-ranked role for this mission.",
+  "gui.guildengine.mission.create.open_hint_short": "Acceptable by any lower-ranked eligible member.",
+  "gui.guildengine.mission.create.open_to_role": "Open to: %s",
+  "gui.guildengine.mission.create.target_all": "Any Eligible",
+  "gui.guildengine.mission.create.target_role": "Target Role",
+  "gui.guildengine.missions.assignment.any_eligible": "any eligible member",
+  "gui.guildengine.missions.assignment.competitive_role": "Competitive for %s   Entries: %s   By: %s",
+  "gui.guildengine.missions.assignment.open_role": "Open to %s   Posted by: %s",
+  "message.guildengine.mission.lower_rank_role_only": "You may only target missions to lower-ranked roles.",
+  "gui.guildengine.mission.create.scope": "Open Scope",
+  "gui.guildengine.mission.create.member_target": "Member Target"
 }

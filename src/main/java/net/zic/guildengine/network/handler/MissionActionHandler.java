@@ -138,7 +138,8 @@ public final class MissionActionHandler {
                 payload.automaticCompletion(),
                 payload.itemRewardSource(),
                 payload.itemRewardSlot(),
-                payload.itemRewardAmount()
+                payload.itemRewardAmount(),
+                payload.targetRoleId()
         );
 
         handleMissionCreationStatus(sender, status, "message.guildengine.mission.posted");
@@ -161,7 +162,8 @@ public final class MissionActionHandler {
                 payload.automaticCompletion(),
                 payload.itemRewardSource(),
                 payload.itemRewardSlot(),
-                payload.itemRewardAmount()
+                payload.itemRewardAmount(),
+                payload.targetRoleId()
         );
 
         handleMissionCreationStatus(sender, status, "message.guildengine.mission.competitive_posted");
@@ -199,6 +201,7 @@ public final class MissionActionHandler {
             case NO_PERMISSION -> notice(sender, "message.guildengine.mission.no_create_permission");
             case TARGET_NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.member.not_found");
             case CANNOT_ASSIGN_TO_TARGET -> notice(sender, "message.guildengine.mission.lower_rank_only");
+            case CANNOT_ASSIGN_TO_ROLE -> notice(sender, "message.guildengine.mission.lower_rank_role_only");
             case INVALID_TITLE -> notice(sender, "message.guildengine.mission.invalid_title");
             case INVALID_DESCRIPTION -> notice(sender, "message.guildengine.mission.invalid_description");
             case INVALID_REWARD -> notice(sender, "message.guildengine.mission.invalid_reward");

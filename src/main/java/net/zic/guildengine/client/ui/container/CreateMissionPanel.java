@@ -17,6 +17,8 @@ import net.zic.guildengine.mission.MissionManager;
 import net.zic.guildengine.mission.MissionObjectiveType;
 import net.zic.guildengine.network.payload.MissionActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.Organization;
+import net.zic.guildengine.organization.OrganizationRoleText;
 import net.zic.guildengine.organization.OrganizationPermission;
 import org.lwjgl.glfw.GLFW;
 
@@ -48,6 +50,7 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
     private final UiText validationText;
     private final RenderableElement setupHost;
     private final List<OrganizationDashboardPayload.MemberView> assignableMembers;
+    private final List<OrganizationDashboardPayload.RoleView> assignableRoles;
     private final List<OrganizationDashboardPayload.TreasuryStackView> rewardTreasuryStacks;
     private final List<OrganizationDashboardPayload.TreasuryStackView> rewardInventoryStacks;
     private final boolean mayFundFromTreasury;
@@ -57,8 +60,11 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
     private Page page = Page.ASSIGNMENT;
     private boolean openToMembers = true;
     private boolean allowMultipleAcceptances;
+    private boolean targetRoleOnly;
     private String selectedAssigneeId = "";
     private String selectedAssigneeName = "";
+    private String selectedTargetRoleId = "";
+    private String selectedTargetRoleName = "";
     private MissionObjectiveType objectiveType = MissionObjectiveType.FREEFORM;
     private String objectiveTargetId = "minecraft:zombie";
     private int objectiveAmount = 1;
@@ -68,6 +74,7 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
     private String itemRewardSource = MissionManager.REWARD_SOURCE_NONE;
     private int itemRewardSlot = -1;
     private int itemRewardAmount = 1;
+    private int memberOffset;
     private int rewardStackOffset;
 
     public CreateMissionPanel(UIFrame frame, OrganizationDashboardPayload payload, Runnable cancelAction) {
@@ -87,6 +94,7 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
             validationText = null;
             setupHost = null;
             assignableMembers = List.of();
+            assignableRoles = List.of();
             rewardTreasuryStacks = List.of();
             rewardInventoryStacks = List.of();
             mayFundFromTreasury = false;
@@ -98,6 +106,11 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         assignableMembers = payload.members().stream()
                 .filter(OrganizationDashboardPayload.MemberView::missionAssignable)
                 .toList();
+        assignableRoles = createAssignableRoles(payload);
+        if (!assignableRoles.isEmpty()) {
+            selectedTargetRoleId = assignableRoles.getFirst().roleId();
+            selectedTargetRoleName = assignableRoles.getFirst().displayName();
+        }
         rewardTreasuryStacks = List.copyOf(payload.treasuryStacks());
         rewardInventoryStacks = List.copyOf(payload.inventoryStacks());
         mayFundFromTreasury = payload.viewerCanWithdrawTreasury() && payload.viewerCanViewTreasury();
@@ -165,34 +178,99 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         setupHost.addChild(new UiText(frame, 10, 55, 180, 10, Component.translatable("gui.guildengine.mission.create.assignment_type"), GuildEngineTheme.TEXT_MUTED, 0.70f));
         setupHost.addChild(new UiButton(frame, 10, 69, 103, 20, Component.translatable("gui.guildengine.mission.create.open_board"), () -> setOpenToMembers(true)));
         setupHost.addChild(new UiButton(frame, 121, 69, 103, 20, Component.translatable("gui.guildengine.mission.create.direct"), () -> setOpenToMembers(false)));
-        setupHost.addChild(new UiText(frame, 10, 95, 212, 11,
-                openToMembers ? Component.translatable("gui.guildengine.mission.create.open_to_members") : selectedAssigneeId.isBlank() ? Component.translatable("gui.guildengine.mission.create.select_member") : Component.translatable("gui.guildengine.mission.create.assigned_to", selectedAssigneeName),
-                openToMembers || !selectedAssigneeId.isBlank() ? GuildEngineTheme.JADE : GuildEngineTheme.GOLD_MUTED, 0.74f));
 
         if (openToMembers) {
-            setupHost.addChild(new UiButton(frame, 10, 113, 214, 19,
+            setupHost.addChild(new UiText(frame, 10, 97, 180, 10, Component.translatable("gui.guildengine.mission.create.scope"), GuildEngineTheme.TEXT_MUTED, 0.68f));
+            setupHost.addChild(new UiButton(frame, 10, 111, 103, 19,
+                    Component.translatable("gui.guildengine.mission.create.target_all"), () -> setTargetRoleOnly(false)));
+            UiButton roleTarget = new UiButton(frame, 121, 111, 103, 19,
+                    Component.translatable("gui.guildengine.mission.create.target_role"), () -> setTargetRoleOnly(true));
+            roleTarget.setDisabled(assignableRoles.isEmpty());
+            setupHost.addChild(roleTarget);
+
+            if (targetRoleOnly) {
+                setupHost.addChild(new UiButton(frame, 10, 137, 24, 18,
+                        Component.translatable("gui.guildengine.control.left"), () -> cycleTargetRole(-1)));
+                setupHost.addChild(new UiText(frame, 39, 142, 146, 9,
+                        Component.literal(shorten(localizedRoleName(selectedTargetRoleName), 23)), GuildEngineTheme.TEXT_PRIMARY, 0.65f));
+                setupHost.addChild(new UiButton(frame, 200, 137, 24, 18,
+                        Component.translatable("gui.guildengine.control.right"), () -> cycleTargetRole(1)));
+            } else {
+                setupHost.addChild(new UiText(frame, 10, 138, 214, 16,
+                        Component.translatable("gui.guildengine.mission.create.open_hint_short"), GuildEngineTheme.TEXT_MUTED, 0.60f));
+            }
+
+            setupHost.addChild(new UiButton(frame, 10, 162, 214, 18,
                     Component.translatable(allowMultipleAcceptances
                             ? "gui.guildengine.mission.create.multiple_enabled"
                             : "gui.guildengine.mission.create.multiple_disabled"),
                     this::toggleMultipleAcceptances));
-            setupHost.addChild(new UiText(frame, 10, 138, 212, 31,
-                    Component.translatable(allowMultipleAcceptances
-                            ? "gui.guildengine.mission.create.competitive_hint"
-                            : "gui.guildengine.mission.create.open_hint"), GuildEngineTheme.TEXT_MUTED, 0.68f));
             return;
         }
-        int shown = Math.min(assignableMembers.size(), 2);
-        int y = 113;
-        if (shown == 0) {
+
+        setupHost.addChild(new UiText(frame, 10, 98, 180, 10, Component.translatable("gui.guildengine.mission.create.member_target"), GuildEngineTheme.TEXT_MUTED, 0.68f));
+        int shown = Math.max(0, Math.min(assignableMembers.size() - memberOffset, 2));
+        int y = 112;
+        if (shown <= 0) {
             setupHost.addChild(new UiText(frame, 10, y, 212, 22,
                     Component.translatable("gui.guildengine.mission.create.no_members"), GuildEngineTheme.TEXT_MUTED, 0.68f));
             return;
         }
         for (int i = 0; i < shown; i++) {
-            OrganizationDashboardPayload.MemberView member = assignableMembers.get(i);
-            setupHost.addChild(new UiButton(frame, 10, y, 214, 20, member.name(), () -> selectAssignee(member)));
+            OrganizationDashboardPayload.MemberView member = assignableMembers.get(memberOffset + i);
+            setupHost.addChild(new UiButton(frame, 10, y, 175, 20, member.name(), () -> selectAssignee(member)));
             y += 23;
         }
+        if (assignableMembers.size() > 2) {
+            setupHost.addChild(new UiButton(frame, 191, 112, 33, 18,
+                    Component.translatable("gui.guildengine.control.up"), () -> scrollMembers(-1)));
+            setupHost.addChild(new UiButton(frame, 191, 135, 33, 18,
+                    Component.translatable("gui.guildengine.control.down"), () -> scrollMembers(1)));
+        }
+    }
+
+    private boolean assignmentReady() {
+        return (openToMembers && (!targetRoleOnly || !selectedTargetRoleId.isBlank())) || (!openToMembers && !selectedAssigneeId.isBlank());
+    }
+
+    private void setTargetRoleOnly(boolean roleOnly) {
+        targetRoleOnly = roleOnly && !assignableRoles.isEmpty();
+        if (targetRoleOnly && selectedTargetRoleId.isBlank() && !assignableRoles.isEmpty()) {
+            selectTargetRole(assignableRoles.getFirst());
+            return;
+        }
+        rebuildSetupPage(false);
+    }
+
+    private void selectTargetRole(OrganizationDashboardPayload.RoleView role) {
+        selectedTargetRoleId = role.roleId();
+        selectedTargetRoleName = role.displayName();
+        rebuildSetupPage(false);
+    }
+
+    private void cycleTargetRole(int direction) {
+        if (assignableRoles.isEmpty()) {
+            selectedTargetRoleId = "";
+            selectedTargetRoleName = "";
+            targetRoleOnly = false;
+            rebuildSetupPage(false);
+            return;
+        }
+        int current = 0;
+        for (int index = 0; index < assignableRoles.size(); index++) {
+            if (assignableRoles.get(index).roleId().equals(selectedTargetRoleId)) {
+                current = index;
+                break;
+            }
+        }
+        int next = (current + direction + assignableRoles.size()) % assignableRoles.size();
+        selectTargetRole(assignableRoles.get(next));
+    }
+
+    private void scrollMembers(int direction) {
+        int maximum = Math.max(0, assignableMembers.size() - 2);
+        memberOffset = Math.max(0, Math.min(maximum, memberOffset + direction));
+        rebuildSetupPage(false);
     }
 
     private void buildObjectivePage() {
@@ -404,6 +482,10 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         return value.length() <= maximumLength ? value : value.substring(0, maximumLength - 2) + "..";
     }
 
+    private static String localizedRoleName(String roleName) {
+        return OrganizationRoleText.component(roleName, "gui.guildengine.role.member").getString();
+    }
+
     private List<String> targetSuggestions() {
         String query = objectiveTargetId.strip().toLowerCase(Locale.ROOT);
         return (objectiveType == MissionObjectiveType.KILL_ENTITY
@@ -421,6 +503,8 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         if (open) {
             selectedAssigneeId = "";
             selectedAssigneeName = "";
+        } else {
+            targetRoleOnly = false;
         }
         rebuildSetupPage(false);
     }
@@ -536,6 +620,10 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
             showError("gui.guildengine.mission.create.error.assignee");
             return;
         }
+        if (openToMembers && targetRoleOnly && selectedTargetRoleId.isBlank()) {
+            showError("gui.guildengine.mission.create.error.role");
+            return;
+        }
         if (objectiveType.requiresRegistryTarget() && objectiveTargetId.isBlank()) {
             showError("gui.guildengine.mission.create.error.target");
             return;
@@ -548,12 +636,13 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
         validationText.setText(Component.translatable(openToMembers ? "gui.guildengine.mission.create.posting" : "gui.guildengine.mission.create.assigning"));
         validationText.setTextColor(GuildEngineTheme.JADE);
         int deadlineMinutes = DEADLINE_MINUTES[deadlineIndex];
+        String targetRoleId = openToMembers && targetRoleOnly ? selectedTargetRoleId : "";
         MissionActionPayload payload = openToMembers
                 ? allowMultipleAcceptances
                         ? MissionActionPayload.createCompetitive(title, description, reward, objectiveType, objectiveTargetId,
-                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount)
+                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount, targetRoleId)
                         : MissionActionPayload.createOpen(title, description, reward, objectiveType, objectiveTargetId,
-                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount)
+                                objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount, targetRoleId)
                 : MissionActionPayload.createDirect(selectedAssigneeId, title, description, reward, objectiveType,
                         objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount);
         ClientPacketDistributor.sendToServer(payload);
@@ -588,6 +677,18 @@ public final class CreateMissionPanel extends UiSurface implements DashboardInpu
             closeTargetSuggestions();
         }
         return handled;
+    }
+
+    private static List<OrganizationDashboardPayload.RoleView> createAssignableRoles(OrganizationDashboardPayload payload) {
+        int viewerAuthority = payload.roles().stream()
+                .filter(role -> role.roleId().equals(payload.viewerRoleId()))
+                .mapToInt(OrganizationDashboardPayload.RoleView::authorityScore)
+                .findFirst()
+                .orElse(-1);
+        return payload.roles().stream()
+                .filter(role -> !Organization.OWNER_ROLE_ID.equals(role.roleId()))
+                .filter(role -> role.authorityScore() < viewerAuthority)
+                .toList();
     }
 
     private enum Page { ASSIGNMENT, OBJECTIVE, REWARD }

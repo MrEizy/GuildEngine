@@ -13,6 +13,7 @@ public record MissionActionPayload(
         String action,
         String missionId,
         String targetMemberId,
+        String targetRoleId,
         String title,
         String description,
         String rewardText,
@@ -50,6 +51,7 @@ public record MissionActionPayload(
         ByteBufCodecs.STRING_UTF8.encode(buffer, action);
         ByteBufCodecs.STRING_UTF8.encode(buffer, missionId);
         ByteBufCodecs.STRING_UTF8.encode(buffer, targetMemberId);
+        ByteBufCodecs.STRING_UTF8.encode(buffer, targetRoleId);
         ByteBufCodecs.STRING_UTF8.encode(buffer, title);
         ByteBufCodecs.STRING_UTF8.encode(buffer, description);
         ByteBufCodecs.STRING_UTF8.encode(buffer, rewardText);
@@ -65,6 +67,7 @@ public record MissionActionPayload(
 
     private static MissionActionPayload decode(ByteBuf buffer) {
         return new MissionActionPayload(
+                ByteBufCodecs.STRING_UTF8.decode(buffer),
                 ByteBufCodecs.STRING_UTF8.decode(buffer),
                 ByteBufCodecs.STRING_UTF8.decode(buffer),
                 ByteBufCodecs.STRING_UTF8.decode(buffer),
@@ -97,7 +100,7 @@ public record MissionActionPayload(
             int itemRewardAmount
     ) {
         return new MissionActionPayload(
-                CREATE, "", targetMemberId, title, description, rewardText,
+                CREATE, "", targetMemberId, "", title, description, rewardText,
                 objectiveType.id(), objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion,
                 itemRewardSource, itemRewardSlot, itemRewardAmount
         );
@@ -116,8 +119,26 @@ public record MissionActionPayload(
             int itemRewardSlot,
             int itemRewardAmount
     ) {
+        return createOpen(title, description, rewardText, objectiveType, objectiveTargetId, objectiveAmount,
+                deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount, "");
+    }
+
+    public static MissionActionPayload createOpen(
+            String title,
+            String description,
+            String rewardText,
+            MissionObjectiveType objectiveType,
+            String objectiveTargetId,
+            int objectiveAmount,
+            int deadlineMinutes,
+            boolean automaticCompletion,
+            String itemRewardSource,
+            int itemRewardSlot,
+            int itemRewardAmount,
+            String targetRoleId
+    ) {
         return new MissionActionPayload(
-                CREATE_OPEN, "", "", title, description, rewardText,
+                CREATE_OPEN, "", "", targetRoleId, title, description, rewardText,
                 objectiveType.id(), objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion,
                 itemRewardSource, itemRewardSlot, itemRewardAmount
         );
@@ -136,8 +157,26 @@ public record MissionActionPayload(
             int itemRewardSlot,
             int itemRewardAmount
     ) {
+        return createCompetitive(title, description, rewardText, objectiveType, objectiveTargetId, objectiveAmount,
+                deadlineMinutes, automaticCompletion, itemRewardSource, itemRewardSlot, itemRewardAmount, "");
+    }
+
+    public static MissionActionPayload createCompetitive(
+            String title,
+            String description,
+            String rewardText,
+            MissionObjectiveType objectiveType,
+            String objectiveTargetId,
+            int objectiveAmount,
+            int deadlineMinutes,
+            boolean automaticCompletion,
+            String itemRewardSource,
+            int itemRewardSlot,
+            int itemRewardAmount,
+            String targetRoleId
+    ) {
         return new MissionActionPayload(
-                CREATE_COMPETITIVE, "", "", title, description, rewardText,
+                CREATE_COMPETITIVE, "", "", targetRoleId, title, description, rewardText,
                 objectiveType.id(), objectiveTargetId, objectiveAmount, deadlineMinutes, automaticCompletion,
                 itemRewardSource, itemRewardSlot, itemRewardAmount
         );
@@ -224,7 +263,7 @@ public record MissionActionPayload(
 
     private static MissionActionPayload action(String action, String missionId) {
         return new MissionActionPayload(
-                action, missionId, "", "", "", "",
+                action, missionId, "", "", "", "", "",
                 MissionObjectiveType.FREEFORM.id(), "", 0, 0, false,
                 MissionManager.REWARD_SOURCE_NONE, -1, 0
         );

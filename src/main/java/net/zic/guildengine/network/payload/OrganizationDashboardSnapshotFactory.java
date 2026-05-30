@@ -306,6 +306,8 @@ public final class OrganizationDashboardSnapshotFactory {
                                     mission.itemRewardCount(),
                                     mission.unclaimedItemRewardCount(),
                                     mission.assignmentMode().id(),
+                                    mission.targetRoleId(),
+                                    resolveMissionRoleName(organization, mission.targetRoleId()),
                                     mission.participantCount(),
                                     mission.assignedMemberId() == null
                                             ? ""
@@ -612,6 +614,15 @@ public final class OrganizationDashboardSnapshotFactory {
         }
 
         return "";
+    }
+
+
+    private static String resolveMissionRoleName(Organization organization, String roleId) {
+        if (roleId == null || roleId.isBlank()) {
+            return "";
+        }
+        OrganizationRole role = organization.getRole(roleId);
+        return role == null ? roleId : role.displayName();
     }
 
     private static String resolveMissionMemberName(

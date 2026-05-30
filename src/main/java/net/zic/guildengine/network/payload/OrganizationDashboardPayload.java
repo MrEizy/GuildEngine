@@ -601,6 +601,8 @@ public record OrganizationDashboardPayload(
             int itemRewardCount,
             int unclaimedItemRewardCount,
             String assignmentModeId,
+            String targetRoleId,
+            String targetRoleName,
             int participantCount,
             String assignedMemberName,
             String assignedByName,
@@ -634,6 +636,8 @@ public record OrganizationDashboardPayload(
             ByteBufCodecs.VAR_INT.encode(buffer, itemRewardCount);
             ByteBufCodecs.VAR_INT.encode(buffer, unclaimedItemRewardCount);
             ByteBufCodecs.STRING_UTF8.encode(buffer, assignmentModeId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, targetRoleId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, targetRoleName);
             ByteBufCodecs.VAR_INT.encode(buffer, participantCount);
             ByteBufCodecs.STRING_UTF8.encode(buffer, assignedMemberName);
             ByteBufCodecs.STRING_UTF8.encode(buffer, assignedByName);
@@ -666,6 +670,8 @@ public record OrganizationDashboardPayload(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
@@ -695,6 +701,7 @@ public record OrganizationDashboardPayload(
         public boolean isReadyForReview() { return MissionStatus.READY_FOR_REVIEW.id().equals(statusId); }
         public boolean isOpenAssignment() { return MissionAssignmentMode.OPEN.id().equals(assignmentModeId); }
         public boolean isCompetitiveAssignment() { return MissionAssignmentMode.COMPETITIVE.id().equals(assignmentModeId); }
+        public boolean hasTargetRole() { return !targetRoleId.isBlank(); }
         public boolean isExpired() { return MissionStatus.EXPIRED.id().equals(statusId); }
         public boolean hasDeadline() { return expiresAt > 0L || deadlineDurationSeconds > 0L; }
         public boolean timerAwaitingAcceptance() { return expiresAt <= 0L && deadlineDurationSeconds > 0L && !isTerminal(); }

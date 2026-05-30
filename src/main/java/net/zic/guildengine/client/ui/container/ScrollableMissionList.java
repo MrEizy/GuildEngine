@@ -120,7 +120,7 @@ public final class ScrollableMissionList extends AbstractScrollableSurface {
     }
 
     private static String shortTitle(String title) {
-        return title.length() <= 16 ? title : title.substring(0, 14) + "..";
+        return title.length() <= 22 ? title : title.substring(0, 20) + "..";
     }
 
     private static String shortStatusKey(String statusId) {

@@ -47,6 +47,7 @@ public final class OrganizationMission {
     private final String description;
     private final String rewardText;
     private final MissionAssignmentMode assignmentMode;
+    private final String targetRoleId;
     private final UUID assignedById;
     private final long createdAt;
     private final MissionObjective objective;
@@ -84,6 +85,7 @@ public final class OrganizationMission {
         this.description = description;
         this.rewardText = rewardText;
         this.assignmentMode = assignmentMode;
+        this.targetRoleId = runtime.targetRoleId();
         this.assignedMemberId = assignedMemberId.orElse(null);
         this.assignedById = assignedById;
         this.status = status;
@@ -232,7 +234,22 @@ public final class OrganizationMission {
             ItemStack itemReward
     ) {
         return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
-                automaticCompletion, itemReward, MissionAssignmentMode.OPEN);
+                automaticCompletion, itemReward, "");
+    }
+
+    public static OrganizationMission createOpen(
+            String title,
+            String description,
+            String rewardText,
+            UUID assignedById,
+            MissionObjective objective,
+            long deadlineDurationMillis,
+            boolean automaticCompletion,
+            ItemStack itemReward,
+            String targetRoleId
+    ) {
+        return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
+                automaticCompletion, itemReward, MissionAssignmentMode.OPEN, targetRoleId);
     }
 
     public static OrganizationMission createCompetitive(
@@ -245,8 +262,23 @@ public final class OrganizationMission {
             boolean automaticCompletion,
             ItemStack itemReward
     ) {
+        return createCompetitive(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
+                automaticCompletion, itemReward, "");
+    }
+
+    public static OrganizationMission createCompetitive(
+            String title,
+            String description,
+            String rewardText,
+            UUID assignedById,
+            MissionObjective objective,
+            long deadlineDurationMillis,
+            boolean automaticCompletion,
+            ItemStack itemReward,
+            String targetRoleId
+    ) {
         return createOpen(title, description, rewardText, assignedById, objective, deadlineDurationMillis,
-                automaticCompletion, itemReward, MissionAssignmentMode.COMPETITIVE);
+                automaticCompletion, itemReward, MissionAssignmentMode.COMPETITIVE, targetRoleId);
     }
 
     private static OrganizationMission createOpen(
@@ -258,14 +290,15 @@ public final class OrganizationMission {
             long deadlineDurationMillis,
             boolean automaticCompletion,
             ItemStack itemReward,
-            MissionAssignmentMode assignmentMode
+            MissionAssignmentMode assignmentMode,
+            String targetRoleId
     ) {
         return new OrganizationMission(
                 UUID.randomUUID(), title, description, rewardText,
                 assignmentMode, Optional.empty(), assignedById,
                 MissionStatus.OPEN, System.currentTimeMillis(), 0L, objective, 0L,
                 automaticCompletion, itemReward, itemReward.getCount(),
-                new MissionRuntimeState(deadlineDurationMillis, List.of())
+                new MissionRuntimeState(deadlineDurationMillis, List.of(), targetRoleId)
         );
     }
 
@@ -274,6 +307,8 @@ public final class OrganizationMission {
     public String description() { return description; }
     public String rewardText() { return rewardText; }
     public MissionAssignmentMode assignmentMode() { return assignmentMode; }
+    public String targetRoleId() { return targetRoleId; }
+    public boolean hasTargetRole() { return !targetRoleId.isBlank(); }
     public UUID assignedMemberId() { return assignedMemberId; }
     public UUID assignedById() { return assignedById; }
     public MissionStatus status() { return status; }
@@ -341,7 +376,7 @@ public final class OrganizationMission {
     private ItemStack itemRewardForSaving() { return itemReward.copy(); }
     private int unclaimedRewardForSaving() { return unclaimedItemRewardCount; }
     private MissionRuntimeState runtimeForSaving() {
-        return new MissionRuntimeState(deadlineDurationMillis, List.copyOf(participants.values()));
+        return new MissionRuntimeState(deadlineDurationMillis, List.copyOf(participants.values()), targetRoleId);
     }
 
     public boolean hasDeadline() {
