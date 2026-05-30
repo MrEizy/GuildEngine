@@ -50,7 +50,7 @@ public final class ClientConfig {
     }
 
     public static float textScaleMultiplier() {
-        return LARGE_TEXT.get() ? 1.10F : 1.0F;
+        return LARGE_TEXT.get() ? 1.18F : 1.0F;
     }
 
 

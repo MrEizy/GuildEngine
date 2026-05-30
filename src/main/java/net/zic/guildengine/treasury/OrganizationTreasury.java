@@ -63,9 +63,13 @@ public final class OrganizationTreasury {
 
 
     public ItemStack insert(ItemStack input, int capacity) {
+        return insert(input, capacity, input.getMaxStackSize());
+    }
+
+    public ItemStack insert(ItemStack input, int capacity, int stackLimit) {
         ItemStack remaining = input.copy();
 
-        if (remaining.isEmpty() || capacity <= 0) {
+        if (remaining.isEmpty() || capacity <= 0 || stackLimit <= 0) {
             return remaining;
         }
 
@@ -74,13 +78,13 @@ public final class OrganizationTreasury {
 
             if (stored == null || stored.isEmpty()
                     || !ItemStack.isSameItemSameComponents(stored, remaining)
-                    || stored.getCount() >= stored.getMaxStackSize()) {
+                    || stored.getCount() >= slotLimit(stored, stackLimit)) {
                 continue;
             }
 
             int moved = Math.min(
                     remaining.getCount(),
-                    stored.getMaxStackSize() - stored.getCount()
+                    slotLimit(stored, stackLimit) - stored.getCount()
             );
 
             stored.grow(moved);
@@ -94,7 +98,7 @@ public final class OrganizationTreasury {
                 continue;
             }
 
-            int moved = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+            int moved = Math.min(remaining.getCount(), slotLimit(remaining, stackLimit));
             ItemStack deposited = remaining.copy();
             deposited.setCount(moved);
             stacks.put(slot, deposited);
@@ -147,10 +151,14 @@ public final class OrganizationTreasury {
     }
 
     public boolean canInsertFully(ItemStack input, int capacity) {
+        return canInsertFully(input, capacity, input.getMaxStackSize());
+    }
+
+    public boolean canInsertFully(ItemStack input, int capacity, int stackLimit) {
         if (input.isEmpty()) {
             return true;
         }
-        return copy().insert(input, capacity).isEmpty();
+        return copy().insert(input, capacity, stackLimit).isEmpty();
     }
 
     public int countItem(Item item, int capacity) {
@@ -182,6 +190,10 @@ public final class OrganizationTreasury {
         }
 
         return remaining == 0;
+    }
+
+    private static int slotLimit(ItemStack stack, int stackLimit) {
+        return stack.getMaxStackSize() <= 1 ? 1 : Math.max(stack.getMaxStackSize(), stackLimit);
     }
 
     private List<TreasurySlot> slotsForSaving() {

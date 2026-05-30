@@ -5,6 +5,7 @@ public record OrganizationTierDefinition(
         String displayName,
         int maximumMembers,
         int treasurySlots,
+        int treasuryStackLimit,
         int maximumActiveMissions,
         int maximumStandards,
         int maximumCustomRoles,

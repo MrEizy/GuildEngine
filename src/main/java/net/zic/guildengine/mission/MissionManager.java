@@ -17,6 +17,7 @@ import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -660,7 +661,7 @@ public final class MissionManager {
         }
 
         if (REWARD_SOURCE_INVENTORY.equals(source)) {
-            if (sourceSlot < 0 || sourceSlot >= provider.getInventory().getContainerSize()) {
+            if (!PlayerInventorySlots.isMainInventorySlot(sourceSlot)) {
                 return RewardReservation.invalid(CreateStatus.REWARD_STACK_UNAVAILABLE);
             }
             ItemStack carried = provider.getInventory().getItem(sourceSlot);
@@ -691,10 +692,11 @@ public final class MissionManager {
             return true;
         }
         int capacity = treasuryManager.capacityFor(organization);
-        if (!organization.treasury().canInsertFully(reward, capacity)) {
+        int stackLimit = treasuryManager.stackLimitFor(organization);
+        if (!organization.treasury().canInsertFully(reward, capacity, stackLimit)) {
             return false;
         }
-        organization.treasury().insert(reward, capacity);
+        organization.treasury().insert(reward, capacity, stackLimit);
         return mission.clearUnclaimedItemReward();
     }
 

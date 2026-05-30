@@ -394,6 +394,7 @@ public record OrganizationDashboardPayload(
             int level,
             int maximumMembers,
             int treasurySlots,
+            int treasuryStackLimit,
             int maximumActiveMissions,
             int maximumStandards,
             int maximumCustomRoles,
@@ -407,7 +408,7 @@ public record OrganizationDashboardPayload(
         );
 
         public static TierView empty() {
-            return new TierView("", "", 0, 0, 0, 0, 0, 0, 0, "", 0);
+            return new TierView("", "", 0, 0, 0, 0, 0, 0, 0, 0, "", 0);
         }
 
         public boolean hasUpgradeItemCost() {
@@ -420,6 +421,7 @@ public record OrganizationDashboardPayload(
             ByteBufCodecs.VAR_INT.encode(buffer, level);
             ByteBufCodecs.VAR_INT.encode(buffer, maximumMembers);
             ByteBufCodecs.VAR_INT.encode(buffer, treasurySlots);
+            ByteBufCodecs.VAR_INT.encode(buffer, treasuryStackLimit);
             ByteBufCodecs.VAR_INT.encode(buffer, maximumActiveMissions);
             ByteBufCodecs.VAR_INT.encode(buffer, maximumStandards);
             ByteBufCodecs.VAR_INT.encode(buffer, maximumCustomRoles);
@@ -432,6 +434,7 @@ public record OrganizationDashboardPayload(
             return new TierView(
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),

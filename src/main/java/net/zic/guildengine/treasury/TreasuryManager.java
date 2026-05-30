@@ -8,6 +8,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
+import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,16 @@ public final class TreasuryManager {
         return Math.min(
                 OrganizationTierCatalog.current(organization).treasurySlots(),
                 Config.TREASURY_MAX_SLOTS.get()
+        );
+    }
+
+    public int stackLimitFor(Organization organization) {
+        return Math.max(
+                1,
+                Math.min(
+                        OrganizationTierCatalog.current(organization).treasuryStackLimit(),
+                        Config.TREASURY_MAX_STACK_LIMIT.get()
+                )
         );
     }
 
@@ -68,7 +79,7 @@ public final class TreasuryManager {
             return ActionStatus.NO_PERMISSION;
         }
 
-        if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) {
+        if (!PlayerInventorySlots.isMainInventorySlot(inventorySlot)) {
             return ActionStatus.INVALID_SLOT;
         }
         if (requestedAmount <= 0) {
@@ -81,7 +92,11 @@ public final class TreasuryManager {
         }
 
         ItemStack requested = carried.copyWithCount(Math.min(requestedAmount, carried.getCount()));
-        ItemStack remainder = organization.treasury().insert(requested, capacityFor(organization));
+        ItemStack remainder = organization.treasury().insert(
+                requested,
+                capacityFor(organization),
+                stackLimitFor(organization)
+        );
         int moved = requested.getCount() - remainder.getCount();
         if (moved <= 0) {
             return ActionStatus.TREASURY_FULL;
@@ -130,7 +145,7 @@ public final class TreasuryManager {
         int moved = originalCount - remainder.getCount();
 
         if (!remainder.isEmpty()) {
-            organization.treasury().insert(remainder, capacity);
+            organization.treasury().insert(remainder, capacity, stackLimitFor(organization));
         }
         if (moved <= 0) {
             return ActionStatus.PLAYER_INVENTORY_FULL;

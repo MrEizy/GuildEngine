@@ -29,6 +29,7 @@ import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -166,7 +167,7 @@ public final class OrganizationDashboardSnapshotFactory {
         boolean viewerCanDepositTreasury = false;
         boolean viewerCanWithdrawTreasury = false;
         List<TreasuryStackView> treasuryStacks = List.of();
-        int inventoryCapacity = player.getInventory().getContainerSize();
+        int inventoryCapacity = PlayerInventorySlots.MAIN_INVENTORY_SIZE;
         List<TreasuryStackView> inventoryStacks = List.of();
         List<MissionView> missions = List.of();
         List<AllianceView> alliances = List.of();
@@ -539,6 +540,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 OrganizationTierCatalog.levelOf(tier),
                 Math.min(tier.maximumMembers(), Config.MAX_MEMBERS.get()),
                 Math.min(tier.treasurySlots(), Config.TREASURY_MAX_SLOTS.get()),
+                Math.min(tier.treasuryStackLimit(), Config.TREASURY_MAX_STACK_LIMIT.get()),
                 Math.min(tier.maximumActiveMissions(), Config.MAX_ACTIVE_MISSIONS_PER_ORGANIZATION.get()),
                 Math.min(tier.maximumStandards(), Config.MAX_FLAGS_PER_ORGANIZATION.get()),
                 Math.min(tier.maximumCustomRoles(), Config.MAX_CUSTOM_ROLES.get()),
@@ -631,7 +633,7 @@ public final class OrganizationDashboardSnapshotFactory {
     private static List<TreasuryStackView> createInventoryStackViews(ServerPlayer player) {
         List<TreasuryStackView> items = new ArrayList<>();
 
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+        for (int slot = 0; slot < PlayerInventorySlots.MAIN_INVENTORY_SIZE; slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
 
             if (!stack.isEmpty()) {

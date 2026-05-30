@@ -74,11 +74,12 @@ public final class OrganizationTiersPanel extends UiSurface {
                 GuildEngineTheme.JADE, 0.72f
         ).rightAligned());
 
-        addBenefit(card, frame, 58, "gui.guildengine.tiers.members", tier.maximumMembers());
-        addBenefit(card, frame, 78, "gui.guildengine.tiers.treasury", tier.treasurySlots());
-        addBenefit(card, frame, 98, "gui.guildengine.tiers.missions", tier.maximumActiveMissions());
-        addBenefit(card, frame, 118, "gui.guildengine.tiers.standards", tier.maximumStandards());
-        addBenefit(card, frame, 138, "gui.guildengine.tiers.roles", tier.maximumCustomRoles());
+        addBenefit(card, frame, 54, "gui.guildengine.tiers.members", tier.maximumMembers());
+        addBenefit(card, frame, 74, "gui.guildengine.tiers.treasury", tier.treasurySlots());
+        addBenefit(card, frame, 94, "gui.guildengine.tiers.treasury_stack", tier.treasuryStackLimit());
+        addBenefit(card, frame, 114, "gui.guildengine.tiers.missions", tier.maximumActiveMissions());
+        addBenefit(card, frame, 134, "gui.guildengine.tiers.standards", tier.maximumStandards());
+        addBenefit(card, frame, 154, "gui.guildengine.tiers.roles", tier.maximumCustomRoles());
         addChild(card);
     }
 
@@ -142,7 +143,7 @@ public final class OrganizationTiersPanel extends UiSurface {
                         "gui.guildengine.tiers.benefits.primary",
                         tier.maximumMembers(),
                         tier.treasurySlots(),
-                        tier.maximumActiveMissions()
+                        tier.treasuryStackLimit()
                 ),
                 GuildEngineTheme.TEXT_MUTED, 0.7f
         ));
@@ -150,6 +151,7 @@ public final class OrganizationTiersPanel extends UiSurface {
                 frame, 12, 113, 264, 11,
                 Component.translatable(
                         "gui.guildengine.tiers.benefits.secondary",
+                        tier.maximumActiveMissions(),
                         tier.maximumStandards(),
                         tier.maximumCustomRoles()
                 ),

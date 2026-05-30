@@ -22,7 +22,20 @@ public final class Config {
     public static final ModConfigSpec.IntValue MAX_MEMBERS;
     public static final ModConfigSpec.IntValue MAX_CUSTOM_ROLES;
     public static final ModConfigSpec.BooleanValue DEFAULT_FRIENDLY_FIRE;
+
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_IDS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_DISPLAY_NAMES;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_MAXIMUM_MEMBERS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_TREASURY_SLOTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_TREASURY_STACK_LIMITS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_MAXIMUM_ACTIVE_MISSIONS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_MAXIMUM_STANDARDS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_MAXIMUM_CUSTOM_ROLES;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_REQUIRED_MEMBERS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_UPGRADE_ITEM_IDS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> ORGANIZATION_TIER_UPGRADE_ITEM_COUNTS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_DEFINITIONS;
+
     public static final ModConfigSpec.IntValue MAX_MISSION_OBJECTIVE_AMOUNT;
     public static final ModConfigSpec.IntValue MAX_MISSION_DEADLINE_MINUTES;
     public static final ModConfigSpec.IntValue MISSION_VISIT_RADIUS;
@@ -33,6 +46,7 @@ public final class Config {
 
     public static final ModConfigSpec.IntValue TREASURY_BASE_SLOTS;
     public static final ModConfigSpec.IntValue TREASURY_MAX_SLOTS;
+    public static final ModConfigSpec.IntValue TREASURY_MAX_STACK_LIMIT;
     public static final ModConfigSpec.BooleanValue TREASURY_ALLOW_MEMBER_VIEWING;
     public static final ModConfigSpec.BooleanValue TREASURY_ALLOW_MEMBER_DEPOSITS;
 
@@ -53,14 +67,17 @@ public final class Config {
 
         ORGANIZATION_SINGULAR = builder
                 .comment("Singular displayed name for an organization, such as Guild, Sect or Party.")
+                .translation("config.guildengine.server.organizationSingular")
                 .define("organizationSingular", "Guild");
 
         ORGANIZATION_PLURAL = builder
                 .comment("Plural displayed name for organizations, such as Guilds, Sects or Parties.")
+                .translation("config.guildengine.server.organizationPlural")
                 .define("organizationPlural", "Guilds");
 
         LEADER_TITLE = builder
                 .comment("Displayed title for the owner or leader of an organization.")
+                .translation("config.guildengine.server.leaderTitle")
                 .define("leaderTitle", "Guild Master");
 
         builder.pop();
@@ -69,26 +86,32 @@ public final class Config {
 
         ENABLE_CHAT = builder
                 .comment("Enable private organization chat.")
+                .translation("config.guildengine.server.chat")
                 .define("chat", true);
 
         ENABLE_TREASURY = builder
                 .comment("Enable the organization treasury system.")
+                .translation("config.guildengine.server.treasury")
                 .define("treasury", true);
 
         ENABLE_MISSIONS = builder
                 .comment("Enable missions assigned within organizations.")
+                .translation("config.guildengine.server.missions")
                 .define("missions", true);
 
         ENABLE_TERRITORY = builder
                 .comment("Enable organization influence projected through placed standards.")
+                .translation("config.guildengine.server.territory")
                 .define("territory", true);
 
         ENABLE_ALLIANCES = builder
                 .comment("Enable relations and alliances between organizations.")
+                .translation("config.guildengine.server.alliances")
                 .define("alliances", true);
 
         ENABLE_EMBLEMS = builder
                 .comment("Enable organization emblem customization.")
+                .translation("config.guildengine.server.emblems")
                 .define("emblems", true);
 
         builder.pop();
@@ -97,34 +120,99 @@ public final class Config {
 
         MAX_MEMBERS = builder
                 .comment("Hard server upper limit for members in one organization. Set this at or above all organization tier allowances.")
+                .translation("config.guildengine.server.maxMembers")
                 .defineInRange("maxMembers", 64, 2, 1000);
 
         MAX_CUSTOM_ROLES = builder
                 .comment("Hard server upper limit for custom roles. Active organization tiers can grant allowances below this limit.")
+                .translation("config.guildengine.server.maxCustomRoles")
                 .defineInRange("maxCustomRoles", 6, 0, 64);
 
         DEFAULT_FRIENDLY_FIRE = builder
                 .comment("Default friendly fire setting for newly created organizations.")
+                .translation("config.guildengine.server.defaultFriendlyFire")
                 .define("defaultFriendlyFire", false);
 
         builder.pop();
 
         builder.push("organizationTiers");
 
+        ORGANIZATION_TIER_IDS = builder
+                .comment(
+                        "Ordered tier ids. Add or remove entries here, then keep each other organizationTiers list in the same order.",
+                        "Each id should be unique; duplicate ids after the first are ignored. The first tier is assigned to organizations without saved tier data."
+                )
+                .translation("config.guildengine.server.organizationTierIds")
+                .defineList("ids", List.of(
+                        "founding",
+                        "established",
+                        "renowned",
+                        "legendary"
+                ), Config::isValidTierId);
+
+        ORGANIZATION_TIER_DISPLAY_NAMES = builder
+                .comment("Display name for each tier id, in the same order as organizationTiers.ids.")
+                .translation("config.guildengine.server.organizationTierDisplayNames")
+                .defineList("displayNames", List.of(
+                        "Founding Guild",
+                        "Established Guild",
+                        "Renowned Guild",
+                        "Legendary Guild"
+                ), Config::isValidTierDisplayName);
+
+        ORGANIZATION_TIER_MAXIMUM_MEMBERS = builder
+                .comment("Member allowance granted by each tier, capped by rules.maxMembers.")
+                .translation("config.guildengine.server.organizationTierMaximumMembers")
+                .defineList("maximumMembers", List.of(20, 32, 48, 64), value -> isIntegerWithin(value, 2, 1000));
+
+        ORGANIZATION_TIER_TREASURY_SLOTS = builder
+                .comment("Treasury slot allowance granted by each tier, capped by treasury.maxSlots.")
+                .translation("config.guildengine.server.organizationTierTreasurySlots")
+                .defineList("treasurySlots", List.of(54, 81, 108, 144), value -> isIntegerWithin(value, 9, 540));
+
+        ORGANIZATION_TIER_TREASURY_STACK_LIMITS = builder
+                .comment("Maximum item count allowed in one treasury stack for each tier, capped by treasury.maxStackLimit.")
+                .translation("config.guildengine.server.organizationTierTreasuryStackLimits")
+                .defineList("treasuryStackLimits", List.of(64, 80, 96, 99), value -> isIntegerWithin(value, 1, 99));
+
+        ORGANIZATION_TIER_MAXIMUM_ACTIVE_MISSIONS = builder
+                .comment("Active mission allowance granted by each tier, capped by missions.maximumActiveMissionsPerOrganization.")
+                .translation("config.guildengine.server.organizationTierMaximumActiveMissions")
+                .defineList("maximumActiveMissions", List.of(32, 40, 52, 64), value -> isIntegerWithin(value, 1, 64));
+
+        ORGANIZATION_TIER_MAXIMUM_STANDARDS = builder
+                .comment("Standard allowance granted by each tier, capped by territory.maximumFlagsPerOrganization.")
+                .translation("config.guildengine.server.organizationTierMaximumStandards")
+                .defineList("maximumStandards", List.of(3, 4, 6, 8), value -> isIntegerWithin(value, 0, 128));
+
+        ORGANIZATION_TIER_MAXIMUM_CUSTOM_ROLES = builder
+                .comment("Intermediate custom role allowance granted by each tier, capped by rules.maxCustomRoles.")
+                .translation("config.guildengine.server.organizationTierMaximumCustomRoles")
+                .defineList("maximumCustomRoles", List.of(3, 4, 5, 6), value -> isIntegerWithin(value, 0, 64));
+
+        ORGANIZATION_TIER_REQUIRED_MEMBERS = builder
+                .comment("Member count required to advance into each tier. The first entry is usually 0.")
+                .translation("config.guildengine.server.organizationTierRequiredMembers")
+                .defineList("requiredMembers", List.of(0, 5, 12, 24), value -> isIntegerWithin(value, 0, 1000));
+
+        ORGANIZATION_TIER_UPGRADE_ITEM_IDS = builder
+                .comment("Optional item id required to advance into each tier. Leave an entry blank for a free upgrade.")
+                .translation("config.guildengine.server.organizationTierUpgradeItemIds")
+                .defineList("upgradeItemIds", List.of("", "", "", ""), Config::isValidUpgradeItemId);
+
+        ORGANIZATION_TIER_UPGRADE_ITEM_COUNTS = builder
+                .comment("Item count required to advance into each tier. Use 0 when the matching upgradeItemIds entry is blank.")
+                .translation("config.guildengine.server.organizationTierUpgradeItemCounts")
+                .defineList("upgradeItemCounts", List.of(0, 0, 0, 0), value -> isIntegerWithin(value, 0, 100000));
+
         ORGANIZATION_TIER_DEFINITIONS = builder
                 .comment(
-                        "Ordered organization tiers. Add or remove entries to define the tier ladder; at least one tier must remain configured.",
-                        "Format: id|displayName|maxMembers|treasurySlots|maxActiveMissions|maxStandards|maxCustomRoles|requiredMembers|upgradeItemId|upgradeItemCount",
-                        "Each tier id should be unique; duplicate ids after the first are ignored.",
-                        "The first tier is assigned to existing organizations without saved tier data.",
-                        "upgradeItemId may be blank and upgradeItemCount may be 0 for a free upgrade. Item costs are consumed from treasury storage."
+                        "Deprecated fallback for old Guild Engine configs. Leave empty unless you need to temporarily recover an older pipe-delimited tier ladder.",
+                        "New servers should edit the separate organizationTiers lists above instead.",
+                        "Legacy format: id|displayName|maxMembers|treasurySlots|maxActiveMissions|maxStandards|maxCustomRoles|requiredMembers|upgradeItemId|upgradeItemCount"
                 )
-                .defineList("definitions", List.of(
-                        "founding|Founding Guild|20|54|32|3|3|0||0",
-                        "established|Established Guild|32|81|40|4|4|5||0",
-                        "renowned|Renowned Guild|48|108|52|6|5|12||0",
-                        "legendary|Legendary Guild|64|144|64|8|6|24||0"
-                ), Config::isValidOrganizationTierDefinition);
+                .translation("config.guildengine.server.organizationTierLegacyDefinitions")
+                .defineList("definitions", List.of(), Config::isValidOrganizationTierDefinition);
 
         builder.pop();
 
@@ -132,26 +220,32 @@ public final class Config {
 
         MAX_MISSION_OBJECTIVE_AMOUNT = builder
                 .comment("Maximum target count for automatically tracked kill or gather objectives.")
+                .translation("config.guildengine.server.maximumObjectiveAmount")
                 .defineInRange("maximumObjectiveAmount", 999, 1, 100000);
 
         MAX_MISSION_DEADLINE_MINUTES = builder
                 .comment("Maximum optional mission deadline in real-world minutes. 0 on a mission means no deadline.")
+                .translation("config.guildengine.server.maximumDeadlineMinutes")
                 .defineInRange("maximumDeadlineMinutes", 10080, 1, 525600);
 
         MISSION_VISIT_RADIUS = builder
                 .comment("Radius in blocks used by newly created Visit Location missions.")
+                .translation("config.guildengine.server.visitLocationRadius")
                 .defineInRange("visitLocationRadius", 8, 1, 128);
 
         MAX_ACTIVE_MISSIONS_PER_ORGANIZATION = builder
                 .comment("Hard server upper limit for non-terminal missions in one organization. Active tiers can grant allowances below this limit.")
+                .translation("config.guildengine.server.maximumActiveMissionsPerOrganization")
                 .defineInRange("maximumActiveMissionsPerOrganization", 64, 1, 64);
 
         MAX_ACTIVE_MISSIONS_PER_MEMBER = builder
                 .comment("Maximum number of non-terminal assigned missions one member may hold at once.")
+                .translation("config.guildengine.server.maximumActiveMissionsPerMember")
                 .defineInRange("maximumActiveMissionsPerMember", 8, 1, 64);
 
         ALLOW_AUTOMATIC_MISSION_COMPLETION = builder
                 .comment("Allow creators to mark verified tracked objectives as completed automatically.")
+                .translation("config.guildengine.server.allowAutomaticCompletion")
                 .define("allowAutomaticCompletion", true);
 
         ALLOW_ITEM_MISSION_REWARDS = builder
@@ -159,6 +253,7 @@ public final class Config {
                         "Allow missions to reserve a real item reward from the treasury or creator inventory.",
                         "Reserved items remain in protected mission escrow until claimed or returned."
                 )
+                .translation("config.guildengine.server.allowItemRewards")
                 .define("allowItemRewards", true);
 
         builder.pop();
@@ -168,20 +263,29 @@ public final class Config {
         TREASURY_BASE_SLOTS = builder
                 .comment(
                         "Legacy baseline retained for compatibility with existing server configuration files.",
-                        "Organization tier definitions determine usable capacity up to treasuryMaxSlots."
+                        "Organization tier definitions determine usable capacity up to treasury.maxSlots."
                 )
+                .translation("config.guildengine.server.treasuryBaseSlots")
                 .defineInRange("baseSlots", 54, 9, 540);
 
         TREASURY_MAX_SLOTS = builder
                 .comment("Hard server upper limit for organization treasury capacity.")
+                .translation("config.guildengine.server.treasuryMaxSlots")
                 .defineInRange("maxSlots", 216, 9, 540);
+
+        TREASURY_MAX_STACK_LIMIT = builder
+                .comment("Hard server upper limit for item count in one treasury slot. Non-stackable items remain limited to one per slot.")
+                .translation("config.guildengine.server.treasuryMaxStackLimit")
+                .defineInRange("maxStackLimit", 99, 1, 99);
 
         TREASURY_ALLOW_MEMBER_VIEWING = builder
                 .comment("Allow all organization members to view treasury contents.")
+                .translation("config.guildengine.server.treasuryAllowMemberViewing")
                 .define("allowMemberViewing", true);
 
         TREASURY_ALLOW_MEMBER_DEPOSITS = builder
                 .comment("Allow all organization members to contribute items. Withdrawals still require an explicit role permission.")
+                .translation("config.guildengine.server.treasuryAllowMemberDeposits")
                 .define("allowMemberDeposits", true);
 
         builder.pop();
@@ -190,32 +294,37 @@ public final class Config {
 
         MAX_FLAGS_PER_ORGANIZATION = builder
                 .comment("Hard server upper limit for standards. Active organization tiers can grant allowances below this limit.")
+                .translation("config.guildengine.server.maximumFlagsPerOrganization")
                 .defineInRange("maximumFlagsPerOrganization", 8, 0, 128);
 
         FLAG_TIER_ONE_RADIUS_CHUNKS = builder
                 .comment("Influence radius in chunks for a Tier I standard. 0 means only the standard's chunk.")
+                .translation("config.guildengine.server.tierOneRadiusChunks")
                 .defineInRange("tierOneRadiusChunks", 0, 0, 32);
 
         FLAG_TIER_TWO_RADIUS_CHUNKS = builder
                 .comment("Influence radius in chunks reserved for Tier II upgrades.")
+                .translation("config.guildengine.server.tierTwoRadiusChunks")
                 .defineInRange("tierTwoRadiusChunks", 1, 0, 32);
 
         FLAG_TIER_THREE_RADIUS_CHUNKS = builder
                 .comment("Influence radius in chunks reserved for Tier III upgrades.")
+                .translation("config.guildengine.server.tierThreeRadiusChunks")
                 .defineInRange("tierThreeRadiusChunks", 2, 0, 32);
 
         FLAG_TIER_FOUR_RADIUS_CHUNKS = builder
                 .comment("Influence radius in chunks reserved for Tier IV upgrades.")
+                .translation("config.guildengine.server.tierFourRadiusChunks")
                 .defineInRange("tierFourRadiusChunks", 3, 0, 32);
 
         PROTECT_FLAGS_FROM_OUTSIDERS = builder
                 .comment("Prevent players without standard-management permission in the owning organization from breaking standard blocks.")
+                .translation("config.guildengine.server.protectFlagsFromOutsiders")
                 .define("protectFlagsFromOutsiders", true);
 
         ALLOW_OVERLAPPING_INFLUENCE = builder
-                .comment(
-                        "Allow the influence ranges of standards belonging to different organizations to overlap."
-                )
+                .comment("Allow the influence ranges of standards belonging to different organizations to overlap.")
+                .translation("config.guildengine.server.allowOverlappingInfluence")
                 .define("allowOverlappingInfluence", true);
 
         ALLOW_TAGGED_STANDARD_BLOCKS = builder
@@ -223,15 +332,33 @@ public final class Config {
                         "Allow blocks in the guildengine:organization_standards block tag to establish standards.",
                         "The built-in Guild Engine standard remains the only one that renders an emblem."
                 )
+                .translation("config.guildengine.server.allowTaggedStandardBlocks")
                 .define("allowTaggedStandardBlocks", true);
 
         SHOW_TERRITORY_ENTRY_MESSAGES = builder
                 .comment("Show an action-bar notice when players cross into allied or foreign projected influence.")
+                .translation("config.guildengine.server.showTerritoryEntryMessages")
                 .define("showTerritoryEntryMessages", true);
 
         builder.pop();
 
         SPEC = builder.build();
+    }
+
+    private static boolean isValidTierId(Object value) {
+        return value instanceof String entry && entry.strip().matches("[a-z0-9_-]{1,32}");
+    }
+
+    private static boolean isValidTierDisplayName(Object value) {
+        return value instanceof String entry && !entry.strip().isEmpty() && entry.strip().length() <= 48;
+    }
+
+    private static boolean isValidUpgradeItemId(Object value) {
+        return value instanceof String entry && entry.strip().length() <= 128;
+    }
+
+    private static boolean isIntegerWithin(Object value, int minimum, int maximum) {
+        return value instanceof Integer integer && within(integer, minimum, maximum);
     }
 
     private static boolean isValidOrganizationTierDefinition(Object value) {
