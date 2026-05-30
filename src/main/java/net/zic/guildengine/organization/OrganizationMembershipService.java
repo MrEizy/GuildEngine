@@ -2,6 +2,8 @@ package net.zic.guildengine.organization;
 
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.emblem.OrganizationEmblem;
@@ -101,19 +103,27 @@ public final class OrganizationMembershipService {
             return CreationStatus.PRESET_ROLE_LIMIT;
         }
 
-        data.addOrganization(
-                Organization.create(
-                        name,
-                        ownerId,
-                        ownerName,
-                        Config.DEFAULT_FRIENDLY_FIRE.get(),
-                        Config.MAX_MEMBERS.get(),
-                        Config.LEADER_TITLE.get(),
-                        motto,
-                        preset,
-                        emblem == null ? OrganizationEmblem.defaultEmblem() : emblem
-                )
+        Organization organization = Organization.create(
+                name,
+                ownerId,
+                ownerName,
+                Config.DEFAULT_FRIENDLY_FIRE.get(),
+                Config.MAX_MEMBERS.get(),
+                Config.LEADER_TITLE.get(),
+                motto,
+                preset,
+                emblem == null ? OrganizationEmblem.defaultEmblem() : emblem
         );
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SYSTEM,
+                "organization_created",
+                ownerId,
+                ownerName,
+                name,
+                preset.id()
+        );
+        data.addOrganization(organization);
 
         return CreationStatus.SUCCESS;
     }
@@ -159,6 +169,15 @@ public final class OrganizationMembershipService {
             return InviteStatus.ALREADY_INVITED;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "member_invited",
+                senderId,
+                "",
+                targetName,
+                ""
+        );
         data.markChanged();
 
         return InviteStatus.SUCCESS;
@@ -183,10 +202,25 @@ public final class OrganizationMembershipService {
             return CancelInviteStatus.NO_PERMISSION;
         }
 
+        String targetName = organization.invitations().stream()
+                .filter(invitation -> invitation.playerId().equals(targetId))
+                .map(invitation -> invitation.lastKnownName())
+                .findFirst()
+                .orElse("");
+
         if (!organization.removeInvitation(targetId)) {
             return CancelInviteStatus.INVITATION_NOT_FOUND;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "invitation_cancelled",
+                senderId,
+                "",
+                targetName,
+                ""
+        );
         data.markChanged();
 
         return CancelInviteStatus.SUCCESS;
@@ -232,6 +266,15 @@ public final class OrganizationMembershipService {
 
         organization.addMember(playerId, playerName);
         clearInvitationsFor(playerId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "member_joined_invitation",
+                playerId,
+                playerName,
+                playerName,
+                ""
+        );
 
         data.markChanged();
 
@@ -316,6 +359,15 @@ public final class OrganizationMembershipService {
 
         organization.addMember(playerId, playerName);
         clearInvitationsFor(playerId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "member_joined_open",
+                playerId,
+                playerName,
+                playerName,
+                ""
+        );
         data.markChanged();
 
         return JoinStatus.SUCCESS;
@@ -334,7 +386,17 @@ public final class OrganizationMembershipService {
             return LeaveStatus.OWNER_MUST_DISBAND;
         }
 
+        String playerName = OrganizationActivityLogger.memberName(organization, playerId, "");
         organization.removeMember(playerId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "member_left",
+                playerId,
+                playerName,
+                playerName,
+                ""
+        );
         data.markChanged();
 
         return LeaveStatus.SUCCESS;
@@ -368,7 +430,17 @@ public final class OrganizationMembershipService {
             return KickStatus.NO_PERMISSION;
         }
 
+        String targetName = OrganizationActivityLogger.memberName(organization, targetId, "");
         organization.removeMember(targetId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MEMBERS,
+                "member_removed",
+                senderId,
+                "",
+                targetName,
+                ""
+        );
         data.markChanged();
 
         return KickStatus.SUCCESS;

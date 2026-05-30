@@ -2,6 +2,8 @@ package net.zic.guildengine.alliance;
 
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
@@ -109,7 +111,27 @@ public final class AllianceManager {
             return ActionStatus.REQUEST_ALREADY_EXISTS;
         }
 
+        Organization target = targetResult.get();
         data.addAllianceRequest(AllianceRequest.create(source.id(), targetOrganizationId));
+        OrganizationActivityLogger.record(
+                source,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_proposed",
+                senderId,
+                "",
+                target.name(),
+                ""
+        );
+        OrganizationActivityLogger.record(
+                target,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_received",
+                senderId,
+                OrganizationActivityLogger.actorName(source, senderId, ""),
+                source.name(),
+                ""
+        );
+        data.markChanged();
         return ActionStatus.SUCCESS;
     }
 
@@ -146,11 +168,31 @@ public final class AllianceManager {
             return ActionStatus.ALREADY_ALLIED;
         }
 
+        Optional<Organization> sourceOrganization = data.findById(request.senderOrganizationId());
         data.removeAllianceRequest(request.id());
         data.addAlliance(OrganizationAlliance.create(
                 request.senderOrganizationId(),
                 request.targetOrganizationId()
         ));
+        sourceOrganization.ifPresent(source -> OrganizationActivityLogger.record(
+                source,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_formed",
+                senderId,
+                OrganizationActivityLogger.actorName(organization, senderId, ""),
+                organization.name(),
+                ""
+        ));
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_formed",
+                senderId,
+                "",
+                sourceOrganization.map(Organization::name).orElse(""),
+                ""
+        );
+        data.markChanged();
 
         return ActionStatus.SUCCESS;
     }
@@ -172,7 +214,29 @@ public final class AllianceManager {
             return ActionStatus.NO_PERMISSION;
         }
 
+        AllianceRequest request = requestResult.get();
+        Optional<Organization> sourceOrganization = data.findById(request.senderOrganizationId());
         data.removeAllianceRequest(requestId);
+        Organization organization = organizationResult.get();
+        sourceOrganization.ifPresent(source -> OrganizationActivityLogger.record(
+                source,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_declined",
+                senderId,
+                OrganizationActivityLogger.actorName(organization, senderId, ""),
+                organization.name(),
+                ""
+        ));
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_declined",
+                senderId,
+                "",
+                sourceOrganization.map(Organization::name).orElse(""),
+                ""
+        );
+        data.markChanged();
         return ActionStatus.SUCCESS;
     }
 
@@ -193,7 +257,29 @@ public final class AllianceManager {
             return ActionStatus.NO_PERMISSION;
         }
 
+        AllianceRequest request = requestResult.get();
+        Optional<Organization> targetOrganization = data.findById(request.targetOrganizationId());
+        Organization organization = organizationResult.get();
         data.removeAllianceRequest(requestId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_cancelled",
+                senderId,
+                "",
+                targetOrganization.map(Organization::name).orElse(""),
+                ""
+        );
+        targetOrganization.ifPresent(target -> OrganizationActivityLogger.record(
+                target,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_cancelled",
+                senderId,
+                OrganizationActivityLogger.actorName(organization, senderId, ""),
+                organization.name(),
+                ""
+        ));
+        data.markChanged();
         return ActionStatus.SUCCESS;
     }
 
@@ -214,7 +300,30 @@ public final class AllianceManager {
             return ActionStatus.NO_PERMISSION;
         }
 
+        Organization organization = organizationResult.get();
+        OrganizationAlliance alliance = allianceResult.get();
+        UUID otherId = alliance.otherOrganizationId(organization.id());
+        Optional<Organization> otherOrganization = otherId == null ? Optional.empty() : data.findById(otherId);
         data.removeAlliance(allianceId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_ended",
+                senderId,
+                "",
+                otherOrganization.map(Organization::name).orElse(""),
+                ""
+        );
+        otherOrganization.ifPresent(other -> OrganizationActivityLogger.record(
+                other,
+                OrganizationActivityCategory.ALLIANCES,
+                "alliance_ended",
+                senderId,
+                OrganizationActivityLogger.actorName(organization, senderId, ""),
+                organization.name(),
+                ""
+        ));
+        data.markChanged();
         return ActionStatus.SUCCESS;
     }
 

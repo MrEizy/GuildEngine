@@ -29,7 +29,7 @@ public enum OrganizationPreset {
             List.of(
                     role("inner_disciple", "gui.guildengine.preset.sect.role.inner_disciple", OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY),
                     role("elder", "gui.guildengine.preset.sect.role.elder", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY),
-                    role("grand_elder", "gui.guildengine.preset.sect.role.grand_elder", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION)
+                    role("grand_elder", "gui.guildengine.preset.sect.role.grand_elder", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION, OrganizationPermission.VIEW_ACTIVITY_LOG)
             )
     ),
     COURT(
@@ -41,7 +41,7 @@ public enum OrganizationPreset {
             List.of(
                     role("retainer", "gui.guildengine.preset.court.role.retainer", OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.VIEW_TREASURY),
                     role("minister", "gui.guildengine.preset.court.role.minister", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY),
-                    role("chancellor", "gui.guildengine.preset.court.role.chancellor", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION)
+                    role("chancellor", "gui.guildengine.preset.court.role.chancellor", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION, OrganizationPermission.VIEW_ACTIVITY_LOG)
             )
     ),
     CONSORTIUM(
@@ -53,7 +53,7 @@ public enum OrganizationPreset {
             List.of(
                     role("factor", "gui.guildengine.preset.consortium.role.factor", OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY),
                     role("steward", "gui.guildengine.preset.consortium.role.steward", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY),
-                    role("director", "gui.guildengine.preset.consortium.role.director", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION)
+                    role("director", "gui.guildengine.preset.consortium.role.director", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION, OrganizationPermission.VIEW_ACTIVITY_LOG)
             )
     ),
     ORDER(
@@ -65,7 +65,7 @@ public enum OrganizationPreset {
             List.of(
                     role("sergeant", "gui.guildengine.preset.order.role.sergeant", OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.VIEW_TREASURY),
                     role("captain", "gui.guildengine.preset.order.role.captain", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY),
-                    role("marshal", "gui.guildengine.preset.order.role.marshal", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION)
+                    role("marshal", "gui.guildengine.preset.order.role.marshal", OrganizationPermission.INVITE_MEMBERS, OrganizationPermission.REMOVE_MEMBERS, OrganizationPermission.MANAGE_ROLES, OrganizationPermission.ASSIGN_MISSIONS, OrganizationPermission.MANAGE_TREASURY, OrganizationPermission.CLAIM_TERRITORY, OrganizationPermission.MANAGE_ALLIANCES, OrganizationPermission.CHANGE_SETTINGS, OrganizationPermission.EDIT_EMBLEM, OrganizationPermission.VIEW_TREASURY, OrganizationPermission.DEPOSIT_TREASURY, OrganizationPermission.WITHDRAW_TREASURY, OrganizationPermission.UPGRADE_ORGANIZATION, OrganizationPermission.VIEW_ACTIVITY_LOG)
             )
     );
 

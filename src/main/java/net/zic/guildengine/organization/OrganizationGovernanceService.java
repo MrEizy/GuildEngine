@@ -2,6 +2,8 @@ package net.zic.guildengine.organization;
 
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.emblem.OrganizationEmblem;
@@ -72,10 +74,23 @@ public final class OrganizationGovernanceService {
             }
         }
 
+        String targetName = OrganizationActivityLogger.memberName(organization, targetId, "");
+        String oldRoleName = targetRole == null ? "" : OrganizationRoleText.editableValue(targetRole.displayName());
+        String newRoleName = OrganizationRoleText.editableValue(assignedRole.displayName());
+
         if (!organization.setMemberRole(targetId, roleId)) {
             return RoleChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                "member_role_changed",
+                senderId,
+                "",
+                targetName,
+                oldRoleName + " → " + newRoleName
+        );
         data.markChanged();
 
         return RoleChangeStatus.SUCCESS;
@@ -124,10 +139,21 @@ public final class OrganizationGovernanceService {
             }
         }
 
+        String roleName = OrganizationRoleText.editableValue(editedRole.displayName());
+
         if (!organization.setRolePermission(roleId, permission, enabled)) {
             return PermissionChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                enabled ? "role_permission_enabled" : "role_permission_disabled",
+                senderId,
+                "",
+                roleName,
+                permission.id()
+        );
         data.markChanged();
 
         return PermissionChangeStatus.SUCCESS;
@@ -167,6 +193,15 @@ public final class OrganizationGovernanceService {
         }
 
         organization.createCustomRole(roleName);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                "role_created",
+                senderId,
+                "",
+                roleName,
+                ""
+        );
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;
@@ -213,7 +248,17 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.NAME_TAKEN;
         }
 
+        String oldRoleName = OrganizationRoleText.editableValue(editedRole.displayName());
         organization.renameRole(roleId, roleName);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                "role_renamed",
+                senderId,
+                "",
+                roleName,
+                oldRoleName
+        );
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;
@@ -240,7 +285,17 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
+        String roleName = OrganizationRoleText.editableValue(editedRole.displayName());
         organization.deleteCustomRole(roleId);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                "role_deleted",
+                senderId,
+                "",
+                roleName,
+                ""
+        );
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;
@@ -293,6 +348,15 @@ public final class OrganizationGovernanceService {
             return SettingsChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                enabled ? "friendly_fire_enabled" : "friendly_fire_disabled",
+                senderId,
+                "",
+                "",
+                ""
+        );
         data.markChanged();
         return SettingsChangeStatus.SUCCESS;
     }
@@ -317,6 +381,15 @@ public final class OrganizationGovernanceService {
             return SettingsChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "recruitment_changed",
+                senderId,
+                "",
+                mode.id(),
+                ""
+        );
         data.markChanged();
         return SettingsChangeStatus.SUCCESS;
     }
@@ -345,10 +418,20 @@ public final class OrganizationGovernanceService {
             return SettingsChangeStatus.INVALID_VALUE;
         }
 
+        int previousLimit = organization.settings().memberLimit();
         if (!organization.settings().setMemberLimit(requestedLimit)) {
             return SettingsChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "member_limit_changed",
+                senderId,
+                "",
+                Integer.toString(requestedLimit),
+                Integer.toString(previousLimit)
+        );
         data.markChanged();
         return SettingsChangeStatus.SUCCESS;
     }
@@ -383,7 +466,17 @@ public final class OrganizationGovernanceService {
             return RenameStatus.NAME_TAKEN;
         }
 
+        String oldName = organization.name();
         organization.rename(name);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "organization_renamed",
+                senderId,
+                "",
+                name,
+                oldName
+        );
         data.markChanged();
 
         return RenameStatus.SUCCESS;
@@ -411,10 +504,20 @@ public final class OrganizationGovernanceService {
             return LeaderTitleStatus.INVALID_TITLE;
         }
 
+        String previousTitle = organization.settings().leaderTitle();
         if (!organization.settings().setLeaderTitle(title)) {
             return LeaderTitleStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.ROLES,
+                "leader_title_changed",
+                senderId,
+                "",
+                title,
+                previousTitle
+        );
         data.markChanged();
         return LeaderTitleStatus.SUCCESS;
     }
@@ -445,6 +548,15 @@ public final class OrganizationGovernanceService {
             return MottoStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "motto_updated",
+                senderId,
+                "",
+                "",
+                ""
+        );
         data.markChanged();
         return MottoStatus.SUCCESS;
     }
@@ -473,6 +585,15 @@ public final class OrganizationGovernanceService {
             return EmblemChangeStatus.NO_CHANGE;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "emblem_updated",
+                senderId,
+                "",
+                "",
+                ""
+        );
         data.markChanged();
         TerritoryManager.get(server).syncOrganizationEmblem(organization);
         return EmblemChangeStatus.SUCCESS;

@@ -8,6 +8,7 @@ import net.zic.guildengine.Config;
 import net.zic.guildengine.alliance.AllianceManager;
 import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.api.territory.TerritoryInfluenceContext;
+import net.zic.guildengine.activity.OrganizationActivityLogEntry;
 import net.zic.guildengine.chat.OrganizationChatMessage;
 import net.zic.guildengine.chat.OrganizationChatService;
 import net.zic.guildengine.emblem.OrganizationEmblem;
@@ -44,6 +45,7 @@ import java.util.UUID;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceCandidateView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceRequestView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.ActivityLogView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.ChatMessageView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.EmblemView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.MemberView;
@@ -90,7 +92,7 @@ public final class OrganizationDashboardSnapshotFactory {
         return createFor(
                 player,
                 false,
-                "dashboard",
+                "",
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
                 DEFAULT_TERRITORY_MAP_RADIUS,
@@ -120,10 +122,11 @@ public final class OrganizationDashboardSnapshotFactory {
         return createFor(
                 player,
                 false,
-                "dashboard",
+                "territory",
                 centerChunkX,
                 centerChunkZ,
                 clampTerritoryMapRadius(radius),
+                true,
                 true
         );
     }
@@ -200,6 +203,7 @@ public final class OrganizationDashboardSnapshotFactory {
         List<RecruitablePlayerView> recruitablePlayers = List.of();
         List<RoleView> roles = List.of();
         List<ChatMessageView> chatMessages = List.of();
+        List<ActivityLogView> activityLog = List.of();
         int treasuryCapacity = 0;
         boolean viewerCanViewTreasury = false;
         boolean viewerCanDepositTreasury = false;
@@ -228,6 +232,7 @@ public final class OrganizationDashboardSnapshotFactory {
         boolean includeRecruitment = !panelSpecific || panelId.equals("recruit");
         boolean includeRoles = !panelSpecific || panelId.equals("roles") || panelId.equals("create_mission");
         boolean includeChat = !panelSpecific || panelId.equals("chat");
+        boolean includeActivity = !panelSpecific || panelId.equals("activity");
         boolean includeTreasury = !panelSpecific || panelId.equals("treasury") || panelId.equals("create_mission");
         boolean includeMissions = !panelSpecific || panelId.equals("missions");
         boolean includeAlliances = !panelSpecific || panelId.equals("alliances");
@@ -314,6 +319,10 @@ public final class OrganizationDashboardSnapshotFactory {
                                 message.pinned()
                         ))
                         .toList();
+            }
+
+            if (includeActivity && organization.hasPermission(player.getUUID(), OrganizationPermission.VIEW_ACTIVITY_LOG)) {
+                activityLog = recentActivityLog(organization);
             }
 
             if (includeTreasury && Config.ENABLE_TREASURY.get()) {
@@ -575,6 +584,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 recruitablePlayers,
                 roles,
                 chatMessages,
+                activityLog,
                 treasuryCapacity,
                 viewerCanViewTreasury,
                 viewerCanDepositTreasury,
@@ -599,6 +609,24 @@ public final class OrganizationDashboardSnapshotFactory {
                 territoryMapRadius,
                 territoryMapChunks
         );
+    }
+
+    private static List<ActivityLogView> recentActivityLog(Organization organization) {
+        List<OrganizationActivityLogEntry> entries = organization.activityLog();
+        int start = Math.max(0, entries.size() - 200);
+
+        return entries.subList(start, entries.size()).stream()
+                .map(entry -> new ActivityLogView(
+                        entry.id().toString(),
+                        entry.categoryId(),
+                        entry.actionId(),
+                        entry.actorId().toString(),
+                        entry.actorName(),
+                        entry.subject(),
+                        entry.detail(),
+                        entry.createdAtMillis()
+                ))
+                .toList();
     }
 
     private static TierView tierView(OrganizationTierDefinition tier) {

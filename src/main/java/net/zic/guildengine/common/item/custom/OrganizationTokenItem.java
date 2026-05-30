@@ -6,6 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
@@ -57,6 +58,29 @@ public final class OrganizationTokenItem extends Item {
     public static boolean isBoundTo(ItemStack stack, UUID memberId) {
         CompoundTag token = data(stack);
         return token != null && token.getStringOr(MEMBER_ID, "").equals(memberId.toString());
+    }
+
+    public static boolean isBoundToOrganization(ItemStack stack, UUID organizationId) {
+        CompoundTag token = data(stack);
+        return token != null && token.getStringOr(ORGANIZATION_ID, "").equals(organizationId.toString());
+    }
+
+    public static int refreshExistingTokens(ServerPlayer player, Organization organization) {
+        int refreshed = 0;
+        ItemStack replacement = createFor(organization, player.getUUID(), player.getName().getString());
+
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack carried = player.getInventory().getItem(slot);
+
+            if (carried.getItem() instanceof OrganizationTokenItem
+                    && isBoundTo(carried, player.getUUID())
+                    && isBoundToOrganization(carried, organization.id())) {
+                player.getInventory().setItem(slot, replacement.copy());
+                refreshed++;
+            }
+        }
+
+        return refreshed;
     }
 
     public static OrganizationEmblem emblem(ItemStack stack) {

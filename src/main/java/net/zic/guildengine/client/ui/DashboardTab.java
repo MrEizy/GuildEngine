@@ -9,6 +9,7 @@ public enum DashboardTab {
     TIERS,
     SETTINGS,
     APPEARANCE,
+    ACTIVITY_LOG,
     CHAT,
     TREASURY,
     MISSIONS,

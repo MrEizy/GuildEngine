@@ -2,6 +2,8 @@ package net.zic.guildengine.chat;
 
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationMember;
@@ -96,10 +98,20 @@ public final class OrganizationChatService {
             }
         }
 
+        OrganizationChatMessage message = organization.chatMessage(messageId);
         if (!organization.setChatMessagePinned(messageId, pinned)) {
             return PinStatus.MESSAGE_NOT_FOUND;
         }
 
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.CHAT,
+                pinned ? "chat_message_pinned" : "chat_message_unpinned",
+                senderId,
+                "",
+                message == null ? "" : message.senderName(),
+                message == null ? "" : message.message()
+        );
         data.markChanged();
         return PinStatus.SUCCESS;
     }

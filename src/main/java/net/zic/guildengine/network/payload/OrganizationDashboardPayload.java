@@ -49,6 +49,7 @@ public record OrganizationDashboardPayload(
         List<RecruitablePlayerView> recruitablePlayers,
         List<RoleView> roles,
         List<ChatMessageView> chatMessages,
+        List<ActivityLogView> activityLog,
         int treasuryCapacity,
         boolean viewerCanViewTreasury,
         boolean viewerCanDepositTreasury,
@@ -112,6 +113,9 @@ public record OrganizationDashboardPayload(
     private static final StreamCodec<ByteBuf, List<ChatMessageView>> CHAT_MESSAGE_LIST_CODEC =
             ChatMessageView.STREAM_CODEC.apply(ByteBufCodecs.list(200));
 
+    private static final StreamCodec<ByteBuf, List<ActivityLogView>> ACTIVITY_LOG_LIST_CODEC =
+            ActivityLogView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
+
     private static final StreamCodec<ByteBuf, List<TreasuryCategoryView>> TREASURY_CATEGORY_LIST_CODEC =
             TreasuryCategoryView.STREAM_CODEC.apply(ByteBufCodecs.list(64));
 
@@ -171,6 +175,7 @@ public record OrganizationDashboardPayload(
         RECRUITABLE_PLAYER_LIST_CODEC.encode(buffer, recruitablePlayers);
         ROLE_LIST_CODEC.encode(buffer, roles);
         CHAT_MESSAGE_LIST_CODEC.encode(buffer, chatMessages);
+        ACTIVITY_LOG_LIST_CODEC.encode(buffer, activityLog);
         ByteBufCodecs.VAR_INT.encode(buffer, treasuryCapacity);
         ByteBufCodecs.BOOL.encode(buffer, viewerCanViewTreasury);
         ByteBufCodecs.BOOL.encode(buffer, viewerCanDepositTreasury);
@@ -226,6 +231,7 @@ public record OrganizationDashboardPayload(
                 RECRUITABLE_PLAYER_LIST_CODEC.decode(buffer),
                 ROLE_LIST_CODEC.decode(buffer),
                 CHAT_MESSAGE_LIST_CODEC.decode(buffer),
+                ACTIVITY_LOG_LIST_CODEC.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
@@ -326,6 +332,7 @@ public record OrganizationDashboardPayload(
                 recruitablePlayers,
                 roles,
                 chatMessages,
+                activityLog,
                 treasuryCapacity,
                 viewerCanViewTreasury,
                 viewerCanDepositTreasury,
@@ -353,7 +360,7 @@ public record OrganizationDashboardPayload(
     }
 
     public OrganizationDashboardPayload mergedWithPreviousPanelData(OrganizationDashboardPayload previous) {
-        if (previous == null || openScreen || initialPanelId == null || initialPanelId.isBlank() || initialPanelId.equals("dashboard")) {
+        if (previous == null || openScreen || initialPanelId == null || initialPanelId.isBlank()) {
             return retainingTerritoryMapFrom(previous);
         }
 
@@ -362,6 +369,7 @@ public record OrganizationDashboardPayload(
         boolean updateRecruitment = initialPanelId.equals("recruit");
         boolean updateRoles = initialPanelId.equals("roles") || initialPanelId.equals("create_mission");
         boolean updateChat = initialPanelId.equals("chat");
+        boolean updateActivity = initialPanelId.equals("activity");
         boolean updateTreasury = initialPanelId.equals("treasury") || initialPanelId.equals("create_mission");
         boolean updateMissions = initialPanelId.equals("missions");
         boolean updateAlliances = initialPanelId.equals("alliances");
@@ -396,6 +404,7 @@ public record OrganizationDashboardPayload(
                 updateRecruitment ? recruitablePlayers : previous.recruitablePlayers(),
                 updateRoles ? roles : previous.roles(),
                 updateChat ? chatMessages : previous.chatMessages(),
+                updateActivity ? activityLog : previous.activityLog(),
                 updateTreasury ? treasuryCapacity : previous.treasuryCapacity(),
                 updateTreasury ? viewerCanViewTreasury : previous.viewerCanViewTreasury(),
                 updateTreasury ? viewerCanDepositTreasury : previous.viewerCanDepositTreasury(),
@@ -649,6 +658,44 @@ public record OrganizationDashboardPayload(
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.VAR_LONG.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer)
+            );
+        }
+    }
+
+    public record ActivityLogView(
+            String id,
+            String categoryId,
+            String actionId,
+            String actorId,
+            String actorName,
+            String subject,
+            String detail,
+            long createdAtMillis
+    ) {
+        public static final StreamCodec<ByteBuf, ActivityLogView> STREAM_CODEC =
+                StreamCodec.ofMember(ActivityLogView::encode, ActivityLogView::decode);
+
+        private void encode(ByteBuf buffer) {
+            ByteBufCodecs.STRING_UTF8.encode(buffer, id);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, categoryId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, actionId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, actorId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, actorName);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, subject);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, detail);
+            ByteBufCodecs.VAR_LONG.encode(buffer, createdAtMillis);
+        }
+
+        private static ActivityLogView decode(ByteBuf buffer) {
+            return new ActivityLogView(
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_LONG.decode(buffer)
             );
         }
     }

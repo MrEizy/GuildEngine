@@ -45,7 +45,7 @@ public final class DashboardRequestHandler {
 
         return switch (requestedPanelId) {
             case "dashboard", "members", "recruit", "invitations", "roles",
-                    "emblem", "chat", "treasury", "missions", "alliances",
+                    "emblem", "chat", "activity", "treasury", "missions", "create_mission", "alliances",
                     "territory", "settings" -> requestedPanelId;
             default -> "dashboard";
         };

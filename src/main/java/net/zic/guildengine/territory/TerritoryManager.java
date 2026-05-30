@@ -7,6 +7,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.alliance.AllianceManager;
 import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.api.territory.TerritoryInfluenceContext;
@@ -242,6 +244,15 @@ public final class TerritoryManager {
 
         data.addTerritoryAnchor(anchor);
         blockEntity.bind(anchor, organization.emblem());
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TERRITORY,
+                "standard_placed",
+                player.getUUID(),
+                player.getName().getString(),
+                anchor.displayName(),
+                anchor.dimensionId() + " " + anchor.x() + ", " + anchor.y() + ", " + anchor.z()
+        );
 
         TerritoryApi.publishAnchorEstablished(anchor);
         refreshOrganization(organization);
@@ -269,6 +280,15 @@ public final class TerritoryManager {
         );
 
         data.addTerritoryAnchor(anchor);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TERRITORY,
+                "standard_placed",
+                player.getUUID(),
+                player.getName().getString(),
+                anchor.displayName(),
+                anchor.dimensionId() + " " + anchor.x() + ", " + anchor.y() + ", " + anchor.z()
+        );
         TerritoryApi.publishAnchorEstablished(anchor);
         refreshOrganization(organization);
         return PlacementStatus.SUCCESS;
@@ -316,6 +336,15 @@ public final class TerritoryManager {
 
         TerritoryAnchor upgraded = anchor.withTier(nextTier);
         data.updateTerritoryAnchor(upgraded);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TERRITORY,
+                "standard_upgraded",
+                player.getUUID(),
+                player.getName().getString(),
+                upgraded.displayName(),
+                anchor.tier().displayName() + " → " + nextTier.displayName()
+        );
 
         if (dimensionId(player.level()).equals(upgraded.dimensionId())
                 && player.level().getBlockEntity(upgraded.position()) instanceof OrganizationFlagBlockEntity blockEntity) {
@@ -364,6 +393,15 @@ public final class TerritoryManager {
 
         TerritoryAnchor renamed = anchor.withDisplayName(name);
         data.updateTerritoryAnchor(renamed);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TERRITORY,
+                "standard_renamed",
+                player.getUUID(),
+                player.getName().getString(),
+                name,
+                anchor.displayName()
+        );
 
         if (dimensionId(player.level()).equals(renamed.dimensionId())
                 && player.level().getBlockEntity(renamed.position()) instanceof OrganizationFlagBlockEntity blockEntity) {

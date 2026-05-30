@@ -37,12 +37,30 @@ public final class OrganizationDashboardActions {
         }
 
         switch (manager.setEmblem(sender.getUUID(), parsed.get())) {
-            case SUCCESS -> notice(sender, "message.guildengine.emblem.updated");
+            case SUCCESS -> {
+                refreshOnlineMemberTokens(sender, manager);
+                notice(sender, "message.guildengine.emblem.updated");
+            }
             case FEATURE_DISABLED -> notice(sender, "message.guildengine.emblem.disabled");
             case NOT_IN_ORGANIZATION -> notice(sender, "message.guildengine.not_in_organization", singular());
             case NO_PERMISSION -> notice(sender, "message.guildengine.emblem.no_permission");
             case NO_CHANGE -> notice(sender, "message.guildengine.emblem.no_change");
         }
+    }
+
+    private static void refreshOnlineMemberTokens(
+            ServerPlayer sender,
+            OrganizationManager manager
+    ) {
+        manager.findOrganizationForPlayer(sender.getUUID()).ifPresent(organization -> {
+            for (net.zic.guildengine.organization.OrganizationMember member : organization.members()) {
+                ServerPlayer online = sender.level().getServer().getPlayerList().getPlayer(member.playerId());
+
+                if (online != null) {
+                    OrganizationTokenItem.refreshExistingTokens(online, organization);
+                }
+            }
+        });
     }
 
 

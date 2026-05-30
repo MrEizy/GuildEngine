@@ -82,13 +82,12 @@ public final class SettingsPanel extends UiSurface {
         motto.setDisabled(!canChangeSettings);
         addChild(motto);
 
-        if (payload.viewerIsOwner()) {
-            UiButton title = new UiButton(
+        if (payload.viewerHasPermission(OrganizationPermission.VIEW_ACTIVITY_LOG)) {
+            addChild(new UiButton(
                     frame, 404, 15, 112, 25,
-                    Component.translatable("gui.guildengine.settings.leader_title"),
-                    () -> openTab.accept(DashboardTab.RENAME_LEADER_TITLE)
-            );
-            addChild(title);
+                    Component.translatable("gui.guildengine.settings.activity"),
+                    () -> openTab.accept(DashboardTab.ACTIVITY_LOG)
+            ));
         }
 
         UiSurface rules = new UiSurface(

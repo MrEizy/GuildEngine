@@ -4,6 +4,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
@@ -107,6 +109,15 @@ public final class TreasuryManager {
             player.getInventory().setItem(inventorySlot, ItemStack.EMPTY);
         }
         player.inventoryMenu.broadcastChanges();
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TREASURY,
+                "treasury_deposited",
+                player.getUUID(),
+                player.getName().getString(),
+                requested.getHoverName().getString(),
+                Integer.toString(moved)
+        );
         data.markChanged();
         return ActionStatus.SUCCESS;
     }
@@ -152,6 +163,15 @@ public final class TreasuryManager {
         }
 
         player.inventoryMenu.broadcastChanges();
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.TREASURY,
+                "treasury_withdrawn",
+                player.getUUID(),
+                player.getName().getString(),
+                extracted.getHoverName().getString(),
+                Integer.toString(moved)
+        );
         data.markChanged();
         return ActionStatus.SUCCESS;
     }

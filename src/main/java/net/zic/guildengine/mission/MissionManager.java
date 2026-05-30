@@ -4,6 +4,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
@@ -156,10 +158,20 @@ public final class MissionManager {
             return reservation.status();
         }
 
-        organization.addMission(OrganizationMission.createDirect(
+        OrganizationMission mission = OrganizationMission.createDirect(
                 text.title(), text.description(), text.rewardText(), assignedMemberId, senderId, objective,
                 deadlineDurationMillis, automaticCompletion, reservation.stack()
-        ));
+        );
+        organization.addMission(mission);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MISSIONS,
+                "mission_created_direct",
+                senderId,
+                "",
+                text.title(),
+                OrganizationActivityLogger.memberName(organization, assignedMemberId, "")
+        );
         data.markChanged();
         return CreateStatus.SUCCESS;
     }
@@ -333,10 +345,20 @@ public final class MissionManager {
             return reservation.status();
         }
 
-        organization.addMission(OrganizationMission.createOpen(
+        OrganizationMission mission = OrganizationMission.createOpen(
                 text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
                 automaticCompletion, reservation.stack(), roleTarget
-        ));
+        );
+        organization.addMission(mission);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MISSIONS,
+                "mission_posted_open",
+                senderId,
+                "",
+                text.title(),
+                roleTarget.isBlank() ? "" : OrganizationActivityLogger.roleName(organization, roleTarget)
+        );
         data.markChanged();
         return CreateStatus.SUCCESS;
     }
@@ -378,10 +400,20 @@ public final class MissionManager {
             return reservation.status();
         }
 
-        organization.addMission(OrganizationMission.createCompetitive(
+        OrganizationMission mission = OrganizationMission.createCompetitive(
                 text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
                 automaticCompletion, reservation.stack(), roleTarget
-        ));
+        );
+        organization.addMission(mission);
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.MISSIONS,
+                "mission_posted_competitive",
+                senderId,
+                "",
+                text.title(),
+                roleTarget.isBlank() ? "" : OrganizationActivityLogger.roleName(organization, roleTarget)
+        );
         data.markChanged();
         return CreateStatus.SUCCESS;
     }
@@ -425,6 +457,15 @@ public final class MissionManager {
         if (!value.mission().claim(senderId, System.currentTimeMillis())) {
             return TransitionStatus.INVALID_STATE;
         }
+        OrganizationActivityLogger.record(
+                value.organization(),
+                OrganizationActivityCategory.MISSIONS,
+                "mission_claimed",
+                senderId,
+                "",
+                value.mission().title(),
+                ""
+        );
         data.markChanged();
         return TransitionStatus.SUCCESS;
     }
@@ -457,6 +498,15 @@ public final class MissionManager {
             return TransitionStatus.OBJECTIVE_INCOMPLETE;
         }
         if (!mission.markReadyForReview(senderId)) return TransitionStatus.INVALID_STATE;
+        OrganizationActivityLogger.record(
+                context.get().organization(),
+                OrganizationActivityCategory.MISSIONS,
+                "mission_submitted",
+                senderId,
+                "",
+                mission.title(),
+                ""
+        );
         data.markChanged();
         return TransitionStatus.SUCCESS;
     }
@@ -491,6 +541,15 @@ public final class MissionManager {
         if (!value.organization().removeMission(missionId)) {
             return CancellationResult.withStatus(TransitionStatus.MISSION_NOT_FOUND);
         }
+        OrganizationActivityLogger.record(
+                value.organization(),
+                OrganizationActivityCategory.MISSIONS,
+                "mission_cancelled",
+                senderId,
+                "",
+                missionTitle,
+                ""
+        );
         data.markChanged();
         return new CancellationResult(TransitionStatus.SUCCESS, assigneeId, missionTitle);
     }
@@ -540,6 +599,16 @@ public final class MissionManager {
             case RETURN -> value.mission().returnToAssigned();
         };
         if (!changed) return TransitionStatus.INVALID_STATE;
+
+        OrganizationActivityLogger.record(
+                value.organization(),
+                OrganizationActivityCategory.MISSIONS,
+                action == ReviewAction.APPROVE ? "mission_approved" : "mission_returned",
+                senderId,
+                "",
+                value.mission().title(),
+                ""
+        );
 
         if (action == ReviewAction.APPROVE && value.mission().hasUnclaimedItemReward()) {
             ServerPlayer assignee = server.getPlayerList().getPlayer(value.mission().assignedMemberId());

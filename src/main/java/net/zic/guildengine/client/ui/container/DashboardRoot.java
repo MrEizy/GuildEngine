@@ -220,17 +220,18 @@ public final class DashboardRoot extends UiSurface {
         }
 
         if (activeTab == DashboardTab.RENAME
-                || activeTab == DashboardTab.RENAME_LEADER_TITLE
                 || activeTab == DashboardTab.EDIT_MOTTO) {
             return DashboardTab.SETTINGS;
         }
 
-        if (activeTab == DashboardTab.CREATE_ROLE || activeTab == DashboardTab.RENAME_ROLE) {
+        if (activeTab == DashboardTab.CREATE_ROLE || activeTab == DashboardTab.RENAME_ROLE || activeTab == DashboardTab.RENAME_LEADER_TITLE) {
             return DashboardTab.ROLES;
         }
 
         if (activeTab == DashboardTab.CREATE_MISSION) {
-            return DashboardTab.MISSIONS;
+            return "create_mission".equals(updatedPayload.initialPanelId())
+                    ? DashboardTab.CREATE_MISSION
+                    : DashboardTab.MISSIONS;
         }
 
         if (activeTab == DashboardTab.CREATE_EMBLEM) {
@@ -292,6 +293,7 @@ public final class DashboardRoot extends UiSurface {
             case INVITATIONS -> "invitations";
             case ROLES, CREATE_ROLE, RENAME_ROLE -> "roles";
             case CHAT -> "chat";
+            case ACTIVITY_LOG -> "activity";
             case TREASURY -> "treasury";
             case MISSIONS -> "missions";
             case CREATE_MISSION -> "create_mission";
@@ -319,7 +321,7 @@ public final class DashboardRoot extends UiSurface {
 
     private RenderableElement createPanel(DashboardTab tab) {
         return switch (tab) {
-            case DASHBOARD -> new DashboardHomePanel(frame, payload, this::openTab);
+            case DASHBOARD -> new DashboardHomePanel(frame, payload, this::openUserTab);
             case MEMBERS -> new MembersPanel(frame, payload);
             case RECRUIT -> new RecruitPanel(frame, payload);
             case INVITATIONS -> new InvitationsPanel(frame, payload);
@@ -329,6 +331,7 @@ public final class DashboardRoot extends UiSurface {
                     payload,
                     () -> openTab(DashboardTab.CREATE_ROLE),
                     this::openRenameRole,
+                    () -> openTab(DashboardTab.RENAME_LEADER_TITLE),
                     selectedRoleId,
                     this::rememberSelectedRole
             );
@@ -336,7 +339,7 @@ public final class DashboardRoot extends UiSurface {
                     frame,
                     payload,
                     this::openConfirmation,
-                    this::openTab
+                    this::openUserTab
             );
             case APPEARANCE -> new AppearancePanel(
                     frame,
@@ -344,11 +347,16 @@ public final class DashboardRoot extends UiSurface {
                     () -> openTab(DashboardTab.SETTINGS)
             );
             case CHAT -> new ChatPanel(frame, payload);
+            case ACTIVITY_LOG -> new ActivityLogPanel(
+                    frame,
+                    payload,
+                    () -> openTab(DashboardTab.SETTINGS)
+            );
             case TREASURY -> new TreasuryPanel(frame, payload);
             case MISSIONS -> new MissionsPanel(
                     frame,
                     payload,
-                    () -> openTab(DashboardTab.CREATE_MISSION),
+                    () -> openUserTab(DashboardTab.CREATE_MISSION),
                     selectedMissionId,
                     this::rememberSelectedMission
             );
@@ -407,7 +415,7 @@ public final class DashboardRoot extends UiSurface {
             case RENAME_LEADER_TITLE -> new RenameLeaderTitlePanel(
                     frame,
                     payload,
-                    () -> openTab(DashboardTab.SETTINGS)
+                    () -> openTab(DashboardTab.ROLES)
             );
             case EDIT_MOTTO -> new EditMottoPanel(
                     frame,
@@ -504,6 +512,11 @@ public final class DashboardRoot extends UiSurface {
         if ((tab == DashboardTab.CREATE_ROLE || tab == DashboardTab.RENAME_ROLE)
                 && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.MANAGE_ROLES)) {
             return DashboardTab.ROLES;
+        }
+
+        if (tab == DashboardTab.ACTIVITY_LOG
+                && !payload.viewerHasPermission(net.zic.guildengine.organization.OrganizationPermission.VIEW_ACTIVITY_LOG)) {
+            return DashboardTab.SETTINGS;
         }
 
         if (tab == DashboardTab.CREATE_MISSION

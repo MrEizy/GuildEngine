@@ -2,6 +2,7 @@ package net.zic.guildengine.organization;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.zic.guildengine.activity.OrganizationActivityLogEntry;
 import net.zic.guildengine.chat.OrganizationChatMessage;
 import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
@@ -66,6 +67,10 @@ public final class Organization {
                             .optionalFieldOf("chat_messages", List.of())
                             .forGetter(Organization::chatMessagesForSaving),
 
+                    OrganizationActivityLogEntry.CODEC.listOf()
+                            .optionalFieldOf("activity_log", List.of())
+                            .forGetter(Organization::activityLogForSaving),
+
                     OrganizationEmblem.CODEC
                             .optionalFieldOf("emblem", OrganizationEmblem.defaultEmblem())
                             .forGetter(Organization::emblemForSaving),
@@ -86,6 +91,7 @@ public final class Organization {
     private final Map<String, OrganizationRole> roles;
     private final Map<UUID, OrganizationMission> missions;
     private final Map<UUID, OrganizationChatMessage> chatMessages;
+    private final Map<UUID, OrganizationActivityLogEntry> activityLog;
     private final OrganizationSettings settings;
 
     private String name;
@@ -104,6 +110,7 @@ public final class Organization {
             OrganizationSettings savedSettings,
             List<OrganizationMission> savedMissions,
             List<OrganizationChatMessage> savedChatMessages,
+            List<OrganizationActivityLogEntry> savedActivityLog,
             OrganizationEmblem savedEmblem,
             OrganizationTreasury savedTreasury,
             String savedTierId
@@ -117,6 +124,7 @@ public final class Organization {
         this.roles = new LinkedHashMap<>();
         this.missions = new LinkedHashMap<>();
         this.chatMessages = new LinkedHashMap<>();
+        this.activityLog = new LinkedHashMap<>();
         this.settings = savedSettings.copy();
         this.tierId = savedTierId;
         this.emblem = savedEmblem;
@@ -135,6 +143,10 @@ public final class Organization {
 
         for (OrganizationChatMessage chatMessage : savedChatMessages) {
             chatMessages.put(chatMessage.id(), chatMessage);
+        }
+
+        for (OrganizationActivityLogEntry entry : savedActivityLog) {
+            activityLog.put(entry.id(), entry);
         }
 
         ensureDefaultRoles();
@@ -212,6 +224,7 @@ public final class Organization {
                 OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, preset.leaderTitle(defaultLeaderTitle), motto),
                 List.of(),
                 List.of(),
+                List.of(),
                 emblem == null ? OrganizationEmblem.defaultEmblem() : emblem,
                 OrganizationTreasury.empty(),
                 ""
@@ -271,6 +284,14 @@ public final class Organization {
         return chatMessages.values().stream()
                 .filter(OrganizationChatMessage::pinned)
                 .toList();
+    }
+
+    public List<OrganizationActivityLogEntry> activityLog() {
+        return List.copyOf(activityLog.values());
+    }
+
+    public void addActivityLogEntry(OrganizationActivityLogEntry entry) {
+        activityLog.put(entry.id(), entry);
     }
 
     public OrganizationChatMessage chatMessage(UUID messageId) {
@@ -615,6 +636,10 @@ public final class Organization {
 
     private List<OrganizationChatMessage> chatMessagesForSaving() {
         return List.copyOf(chatMessages.values());
+    }
+
+    private List<OrganizationActivityLogEntry> activityLogForSaving() {
+        return List.copyOf(activityLog.values());
     }
 
     private OrganizationSettings settingsForSaving() {

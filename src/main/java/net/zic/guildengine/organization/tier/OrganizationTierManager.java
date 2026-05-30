@@ -5,6 +5,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.zic.guildengine.Config;
+import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
@@ -43,6 +45,7 @@ public final class OrganizationTierManager {
             return UpgradeStatus.MAXIMUM_TIER;
         }
 
+        OrganizationTierDefinition currentTier = OrganizationTierCatalog.current(organization);
         OrganizationTierDefinition nextTier = nextResult.get();
         if (organization.memberCount() < nextTier.requiredMembers()) {
             return UpgradeStatus.MEMBER_REQUIREMENT_NOT_MET;
@@ -66,6 +69,15 @@ public final class OrganizationTierManager {
         }
 
         organization.setTierId(nextTier.id());
+        OrganizationActivityLogger.record(
+                organization,
+                OrganizationActivityCategory.SETTINGS,
+                "tier_upgraded",
+                senderId,
+                "",
+                nextTier.displayName(),
+                currentTier.displayName()
+        );
         data.markChanged();
         return UpgradeStatus.SUCCESS;
     }

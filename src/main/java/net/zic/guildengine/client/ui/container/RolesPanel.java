@@ -22,6 +22,7 @@ public final class RolesPanel extends UiSurface {
     private final UIFrame frame;
     private final OrganizationDashboardPayload payload;
     private final Consumer<OrganizationDashboardPayload.RoleView> renameRoleAction;
+    private final Runnable renameLeaderTitleAction;
     private final Consumer<String> selectedRoleChanged;
 
     private final RenderableElement editorHost;
@@ -34,6 +35,7 @@ public final class RolesPanel extends UiSurface {
             OrganizationDashboardPayload payload,
             Runnable createRoleAction,
             Consumer<OrganizationDashboardPayload.RoleView> renameRoleAction,
+            Runnable renameLeaderTitleAction,
             String initialRoleId,
             Consumer<String> selectedRoleChanged
     ) {
@@ -50,6 +52,7 @@ public final class RolesPanel extends UiSurface {
         this.frame = frame;
         this.payload = payload;
         this.renameRoleAction = renameRoleAction;
+        this.renameLeaderTitleAction = renameLeaderTitleAction;
         this.selectedRoleChanged = selectedRoleChanged;
 
         addChild(new UiText(
@@ -152,6 +155,7 @@ public final class RolesPanel extends UiSurface {
                 GuildEngineTheme.BORDER
         );
 
+        boolean ownerRole = Organization.OWNER_ROLE_ID.equals(role.roleId());
         boolean intermediate = isIntermediateRole(role.roleId());
         boolean editable = canManageRole(role);
         boolean renamable = canRenameRole(role);
@@ -178,7 +182,17 @@ public final class RolesPanel extends UiSurface {
                 0.73f
         ));
 
-        if (renamable) {
+        if (ownerRole && payload.viewerIsOwner()) {
+            editor.addChild(new UiButton(
+                    frame,
+                    282,
+                    8,
+                    125,
+                    21,
+                    Component.translatable("gui.guildengine.settings.leader_title"),
+                    renameLeaderTitleAction
+            ));
+        } else if (renamable) {
             editor.addChild(new UiButton(
                     frame,
                     intermediate ? 253 : 333,
