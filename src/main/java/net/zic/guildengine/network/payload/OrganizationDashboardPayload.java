@@ -53,6 +53,7 @@ public record OrganizationDashboardPayload(
         boolean viewerCanViewTreasury,
         boolean viewerCanDepositTreasury,
         boolean viewerCanWithdrawTreasury,
+        List<TreasuryCategoryView> treasuryCategories,
         List<TreasuryStackView> treasuryStacks,
         int inventoryCapacity,
         List<TreasuryStackView> inventoryStacks,
@@ -110,6 +111,9 @@ public record OrganizationDashboardPayload(
 
     private static final StreamCodec<ByteBuf, List<ChatMessageView>> CHAT_MESSAGE_LIST_CODEC =
             ChatMessageView.STREAM_CODEC.apply(ByteBufCodecs.list(64));
+
+    private static final StreamCodec<ByteBuf, List<TreasuryCategoryView>> TREASURY_CATEGORY_LIST_CODEC =
+            TreasuryCategoryView.STREAM_CODEC.apply(ByteBufCodecs.list(64));
 
     private static final StreamCodec<ByteBuf, List<TreasuryStackView>> TREASURY_STACK_LIST_CODEC =
             TreasuryStackView.STREAM_CODEC.apply(ByteBufCodecs.list(540));
@@ -171,6 +175,7 @@ public record OrganizationDashboardPayload(
         ByteBufCodecs.BOOL.encode(buffer, viewerCanViewTreasury);
         ByteBufCodecs.BOOL.encode(buffer, viewerCanDepositTreasury);
         ByteBufCodecs.BOOL.encode(buffer, viewerCanWithdrawTreasury);
+        TREASURY_CATEGORY_LIST_CODEC.encode(buffer, treasuryCategories);
         TREASURY_STACK_LIST_CODEC.encode(buffer, treasuryStacks);
         ByteBufCodecs.VAR_INT.encode(buffer, inventoryCapacity);
         TREASURY_STACK_LIST_CODEC.encode(buffer, inventoryStacks);
@@ -225,6 +230,7 @@ public record OrganizationDashboardPayload(
                 ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
                 ByteBufCodecs.BOOL.decode(buffer),
+                TREASURY_CATEGORY_LIST_CODEC.decode(buffer),
                 TREASURY_STACK_LIST_CODEC.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 TREASURY_STACK_LIST_CODEC.decode(buffer),
@@ -320,6 +326,7 @@ public record OrganizationDashboardPayload(
                 viewerCanViewTreasury,
                 viewerCanDepositTreasury,
                 viewerCanWithdrawTreasury,
+                treasuryCategories,
                 treasuryStacks,
                 inventoryCapacity,
                 inventoryStacks,
@@ -545,11 +552,24 @@ public record OrganizationDashboardPayload(
                 );
     }
 
+    public record TreasuryCategoryView(
+            String id,
+            String displayName
+    ) {
+        public static final StreamCodec<ByteBuf, TreasuryCategoryView> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.STRING_UTF8, TreasuryCategoryView::id,
+                        ByteBufCodecs.STRING_UTF8, TreasuryCategoryView::displayName,
+                        TreasuryCategoryView::new
+                );
+    }
+
     public record TreasuryStackView(
             int slot,
             String itemId,
             String displayName,
-            int count
+            int count,
+            String categoryId
     ) {
         public static final StreamCodec<ByteBuf, TreasuryStackView> STREAM_CODEC =
                 StreamCodec.composite(
@@ -557,15 +577,17 @@ public record OrganizationDashboardPayload(
                         ByteBufCodecs.STRING_UTF8, TreasuryStackView::itemId,
                         ByteBufCodecs.STRING_UTF8, TreasuryStackView::displayName,
                         ByteBufCodecs.VAR_INT, TreasuryStackView::count,
+                        ByteBufCodecs.STRING_UTF8, TreasuryStackView::categoryId,
                         TreasuryStackView::new
                 );
 
-        public static TreasuryStackView from(int slot, ItemStack stack) {
+        public static TreasuryStackView from(int slot, ItemStack stack, String categoryId) {
             return new TreasuryStackView(
                     slot,
                     BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),
                     stack.getHoverName().getString(),
-                    stack.getCount()
+                    stack.getCount(),
+                    categoryId
             );
         }
     }

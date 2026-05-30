@@ -28,6 +28,8 @@ import net.zic.guildengine.organization.RecruitmentMode;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
+import net.zic.guildengine.treasury.TreasuryCategoryDefinition;
 import net.zic.guildengine.treasury.TreasuryManager;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
@@ -54,6 +56,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload.RoleView
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryAnchorView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapChunkView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryCategoryView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TierView;
 
@@ -166,6 +169,7 @@ public final class OrganizationDashboardSnapshotFactory {
         boolean viewerCanViewTreasury = false;
         boolean viewerCanDepositTreasury = false;
         boolean viewerCanWithdrawTreasury = false;
+        List<TreasuryCategoryView> treasuryCategories = createTreasuryCategoryViews();
         List<TreasuryStackView> treasuryStacks = List.of();
         int inventoryCapacity = PlayerInventorySlots.MAIN_INVENTORY_SIZE;
         List<TreasuryStackView> inventoryStacks = List.of();
@@ -264,7 +268,11 @@ public final class OrganizationDashboardSnapshotFactory {
                 viewerCanWithdrawTreasury = treasuryManager.canWithdraw(organization, player.getUUID());
                 if (viewerCanViewTreasury) {
                     treasuryStacks = organization.treasury().occupiedSlots(treasuryCapacity).stream()
-                            .map(slot -> TreasuryStackView.from(slot.slot(), slot.stack()))
+                            .map(slot -> TreasuryStackView.from(
+                                    slot.slot(),
+                                    slot.stack(),
+                                    TreasuryCategoryCatalog.categoryIdFor(slot.stack())
+                            ))
                             .toList();
                 }
                 if (viewerCanDepositTreasury
@@ -512,6 +520,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 viewerCanViewTreasury,
                 viewerCanDepositTreasury,
                 viewerCanWithdrawTreasury,
+                treasuryCategories,
                 treasuryStacks,
                 inventoryCapacity,
                 inventoryStacks,
@@ -630,6 +639,16 @@ public final class OrganizationDashboardSnapshotFactory {
         };
     }
 
+    private static List<TreasuryCategoryView> createTreasuryCategoryViews() {
+        return TreasuryCategoryCatalog.categories().stream()
+                .map(OrganizationDashboardSnapshotFactory::toTreasuryCategoryView)
+                .toList();
+    }
+
+    private static TreasuryCategoryView toTreasuryCategoryView(TreasuryCategoryDefinition definition) {
+        return new TreasuryCategoryView(definition.id(), definition.displayName());
+    }
+
     private static List<TreasuryStackView> createInventoryStackViews(ServerPlayer player) {
         List<TreasuryStackView> items = new ArrayList<>();
 
@@ -637,7 +656,11 @@ public final class OrganizationDashboardSnapshotFactory {
             ItemStack stack = player.getInventory().getItem(slot);
 
             if (!stack.isEmpty()) {
-                items.add(TreasuryStackView.from(slot, stack));
+                items.add(TreasuryStackView.from(
+                        slot,
+                        stack,
+                        TreasuryCategoryCatalog.categoryIdFor(stack)
+                ));
             }
         }
 

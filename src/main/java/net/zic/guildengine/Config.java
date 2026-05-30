@@ -1,5 +1,6 @@
 package net.zic.guildengine;
 
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
@@ -47,6 +48,9 @@ public final class Config {
     public static final ModConfigSpec.IntValue TREASURY_BASE_SLOTS;
     public static final ModConfigSpec.IntValue TREASURY_MAX_SLOTS;
     public static final ModConfigSpec.IntValue TREASURY_MAX_STACK_LIMIT;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TREASURY_CATEGORY_IDS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TREASURY_CATEGORY_DISPLAY_NAMES;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TREASURY_CATEGORY_TAGS;
     public static final ModConfigSpec.BooleanValue TREASURY_ALLOW_MEMBER_VIEWING;
     public static final ModConfigSpec.BooleanValue TREASURY_ALLOW_MEMBER_DEPOSITS;
 
@@ -278,6 +282,47 @@ public final class Config {
                 .translation("config.guildengine.server.treasuryMaxStackLimit")
                 .defineInRange("maxStackLimit", 99, 1, 99);
 
+        TREASURY_CATEGORY_IDS = builder
+                .comment(
+                        "Ordered treasury category ids used by the dashboard filter.",
+                        "Add or remove entries here, then keep treasury.categoryDisplayNames and treasury.categoryTags in the same order.",
+                        "The ids all and other are reserved by the dashboard."
+                )
+                .translation("config.guildengine.server.treasuryCategoryIds")
+                .defineList("categoryIds", List.of(
+                        "herbs_plants",
+                        "currency",
+                        "weapons_tools",
+                        "materials",
+                        "food"
+                ), Config::isValidTreasuryCategoryId);
+
+        TREASURY_CATEGORY_DISPLAY_NAMES = builder
+                .comment("Display name for each treasury category id, in the same order as treasury.categoryIds.")
+                .translation("config.guildengine.server.treasuryCategoryDisplayNames")
+                .defineList("categoryDisplayNames", List.of(
+                        "Herbs/Plants",
+                        "Currency",
+                        "Weapons/Tools",
+                        "Materials",
+                        "Food"
+                ), Config::isValidTreasuryCategoryDisplayName);
+
+        TREASURY_CATEGORY_TAGS = builder
+                .comment(
+                        "Comma-separated item tag ids used to match each treasury category.",
+                        "Use item tags without a leading #, such as minecraft:flowers or c:ingots.",
+                        "Empty or unknown tags are ignored, so modpacks can add tags from optional dependencies."
+                )
+                .translation("config.guildengine.server.treasuryCategoryTags")
+                .defineList("categoryTags", List.of(
+                        "minecraft:flowers,minecraft:saplings,minecraft:leaves,minecraft:crops",
+                        "c:coins,c:gems,forge:coins,forge:gems",
+                        "minecraft:swords,minecraft:axes,minecraft:pickaxes,minecraft:shovels,minecraft:hoes,minecraft:tools",
+                        "c:ingots,c:nuggets,c:dusts,c:gems,c:raw_materials,forge:ingots,forge:nuggets,forge:dusts,forge:gems,forge:raw_materials",
+                        "minecraft:meat,minecraft:fishes"
+                ), Config::isValidTreasuryCategoryTags);
+
         TREASURY_ALLOW_MEMBER_VIEWING = builder
                 .comment("Allow all organization members to view treasury contents.")
                 .translation("config.guildengine.server.treasuryAllowMemberViewing")
@@ -355,6 +400,44 @@ public final class Config {
 
     private static boolean isValidUpgradeItemId(Object value) {
         return value instanceof String entry && entry.strip().length() <= 128;
+    }
+
+    private static boolean isValidTreasuryCategoryId(Object value) {
+        return value instanceof String entry
+                && entry.strip().matches("[a-z0-9_-]{1,32}")
+                && !"all".equals(entry.strip())
+                && !"other".equals(entry.strip());
+    }
+
+    private static boolean isValidTreasuryCategoryDisplayName(Object value) {
+        return value instanceof String entry && !entry.strip().isEmpty() && entry.strip().length() <= 32;
+    }
+
+    private static boolean isValidTreasuryCategoryTags(Object value) {
+        if (!(value instanceof String entry) || entry.length() > 512) {
+            return false;
+        }
+
+        if (entry.isBlank()) {
+            return true;
+        }
+
+        for (String rawTag : entry.split(",")) {
+            String tag = rawTag.strip();
+            if (tag.startsWith("#")) {
+                tag = tag.substring(1).strip();
+            }
+            if (tag.isEmpty()) {
+                continue;
+            }
+            try {
+                Identifier.parse(tag);
+            } catch (RuntimeException exception) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static boolean isIntegerWithin(Object value, int minimum, int maximum) {

@@ -22,6 +22,8 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
 
     private final UIFrame frame;
     private final int capacity;
+    private final boolean compactView;
+    private final List<OrganizationDashboardPayload.TreasuryStackView> compactStacks;
     private final TreasuryTransferSource source;
     private final boolean canTransfer;
     private final TreasuryTransferPanel transferPanel;
@@ -40,11 +42,14 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
             List<OrganizationDashboardPayload.TreasuryStackView> stacks,
             TreasuryTransferSource source,
             boolean canTransfer,
-            TreasuryTransferPanel transferPanel
+            TreasuryTransferPanel transferPanel,
+            boolean compactView
     ) {
         super(frame, x, y, width, height, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
         this.frame = frame;
-        this.capacity = Math.max(0, capacity);
+        this.compactView = compactView;
+        this.compactStacks = List.copyOf(stacks);
+        this.capacity = compactView ? this.compactStacks.size() : Math.max(0, capacity);
         this.source = source;
         this.canTransfer = canTransfer;
         this.transferPanel = transferPanel;
@@ -84,20 +89,28 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
             int visibleIndex = slot - firstSlot;
             int slotX = 10 + (visibleIndex % COLUMNS) * SLOT_PITCH;
             int slotY = 25 + (visibleIndex / COLUMNS) * SLOT_PITCH;
-            OrganizationDashboardPayload.TreasuryStackView stack = stacksBySlot.get(slot);
+            OrganizationDashboardPayload.TreasuryStackView stack = stackAt(slot);
             TreasuryItemSlotButton button = new TreasuryItemSlotButton(
                     frame,
                     slotX,
                     slotY,
                     SLOT_SIZE,
                     stack,
-                    stack == null ? null : () -> selectStack(stack)
+                    stack == null ? null : () -> selectStack(stack),
+                    stack == null ? null : () -> quickTransferStack(stack)
             );
             slotHost.addChild(button);
         }
 
         if (capacity == 0) {
-            rangeText.setText(Component.empty());
+            rangeText.setText(Component.translatable("gui.guildengine.treasury.category.empty"));
+        } else if (compactView) {
+            rangeText.setText(Component.translatable(
+                    "gui.guildengine.treasury.item_range",
+                    firstSlot + 1,
+                    lastSlotExclusive,
+                    capacity
+            ));
         } else {
             rangeText.setText(Component.translatable(
                     "gui.guildengine.treasury.slot_range",
@@ -108,8 +121,16 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
         }
     }
 
+    private OrganizationDashboardPayload.TreasuryStackView stackAt(int slot) {
+        return compactView ? compactStacks.get(slot) : stacksBySlot.get(slot);
+    }
+
     private void selectStack(OrganizationDashboardPayload.TreasuryStackView stack) {
         transferPanel.select(stack, source, canTransfer);
+    }
+
+    private void quickTransferStack(OrganizationDashboardPayload.TreasuryStackView stack) {
+        transferPanel.quickTransfer(stack, source, canTransfer);
     }
 
     private int totalRows() {

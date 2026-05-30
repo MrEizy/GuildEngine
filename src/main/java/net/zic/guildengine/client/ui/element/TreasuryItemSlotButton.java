@@ -1,5 +1,6 @@
 package net.zic.guildengine.client.ui.element;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,6 +15,7 @@ public final class TreasuryItemSlotButton extends HoverAwareButton {
     private final OrganizationDashboardPayload.TreasuryStackView stackView;
     private final ItemStack displayStack;
     private final Runnable action;
+    private final Runnable shiftAction;
     private boolean selected;
 
     public TreasuryItemSlotButton(
@@ -24,17 +26,39 @@ public final class TreasuryItemSlotButton extends HoverAwareButton {
             OrganizationDashboardPayload.TreasuryStackView stackView,
             Runnable action
     ) {
+        this(frame, x, y, size, stackView, action, null);
+    }
+
+    public TreasuryItemSlotButton(
+            UIFrame frame,
+            int x,
+            int y,
+            int size,
+            OrganizationDashboardPayload.TreasuryStackView stackView,
+            Runnable action,
+            Runnable shiftAction
+    ) {
         super(frame, x, y);
         this.stackView = stackView;
         this.displayStack = displayStackFor(stackView);
         this.action = action;
+        this.shiftAction = shiftAction;
         setWidth(size);
         setHeight(size);
     }
 
     @Override
     public void onClick() {
-        if (stackView != null && action != null) {
+        if (stackView == null) {
+            return;
+        }
+
+        if (isShiftDown() && shiftAction != null) {
+            shiftAction.run();
+            return;
+        }
+
+        if (action != null) {
             action.run();
         }
     }
@@ -75,6 +99,11 @@ public final class TreasuryItemSlotButton extends HoverAwareButton {
 
     public void setSelected(boolean selected) {
         this.selected = selected;
+    }
+
+    private static boolean isShiftDown() {
+        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_RSHIFT);
     }
 
     private static ItemStack displayStackFor(OrganizationDashboardPayload.TreasuryStackView stackView) {

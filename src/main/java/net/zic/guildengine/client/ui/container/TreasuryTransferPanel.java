@@ -84,13 +84,30 @@ public final class TreasuryTransferPanel extends UiSurface {
         ));
     }
 
-    private void clearSelection() {
+    public void clearSelection() {
         contentHost.removeChildren();
         contentHost.addChild(new UiText(
-                frame, 12, 16, getWidth() - 24, 12,
+                frame, 12, 11, getWidth() - 24, 12,
                 Component.translatable("gui.guildengine.treasury.select_stack"),
                 GuildEngineTheme.TEXT_MUTED, 0.72f
         ));
+        contentHost.addChild(new UiText(
+                frame, 12, 26, getWidth() - 24, 10,
+                Component.translatable("gui.guildengine.treasury.shift_hint"),
+                GuildEngineTheme.TEXT_DARK, 0.62f
+        ));
+    }
+
+    public void quickTransfer(
+            OrganizationDashboardPayload.TreasuryStackView stack,
+            TreasuryTransferSource source,
+            boolean canTransfer
+    ) {
+        if (canTransfer) {
+            sendTransfer(stack, source, stack.count());
+        } else {
+            select(stack, source, false);
+        }
     }
 
     private UiButton transferButton(

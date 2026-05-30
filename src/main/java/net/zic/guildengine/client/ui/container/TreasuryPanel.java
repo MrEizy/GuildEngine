@@ -1,13 +1,23 @@
 package net.zic.guildengine.client.ui.container;
 
+import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
+
+import java.util.List;
 
 public final class TreasuryPanel extends UiSurface {
+
+    private final UIFrame frame;
+    private final OrganizationDashboardPayload payload;
+    private final TreasuryTransferPanel transferPanel;
+    private final RenderableElement gridHost;
+    private String selectedCategoryId = TreasuryCategoryCatalog.ALL_CATEGORY_ID;
 
     public TreasuryPanel(UIFrame frame, OrganizationDashboardPayload payload) {
         super(
@@ -19,6 +29,10 @@ public final class TreasuryPanel extends UiSurface {
                 GuildEngineTheme.PANEL,
                 GuildEngineTheme.BORDER
         );
+        this.frame = frame;
+        this.payload = payload;
+        this.transferPanel = new TreasuryTransferPanel(frame, 18, 199, 598, 44);
+        this.gridHost = new RenderableElement(frame, 0, 0);
 
         addChild(new UiText(
                 frame, 18, 15, 245, 18,
@@ -44,12 +58,28 @@ public final class TreasuryPanel extends UiSurface {
             return;
         }
 
-        TreasuryTransferPanel transferPanel = new TreasuryTransferPanel(frame, 18, 199, 598, 44);
+        addChild(gridHost);
         addChild(transferPanel);
+        addChild(new TreasuryCategoryFilterBar(
+                frame,
+                230,
+                36,
+                386,
+                20,
+                payload.treasuryCategories(),
+                selectedCategoryId,
+                this::selectCategory
+        ));
+        rebuildGrids();
+    }
+
+    private void rebuildGrids() {
+        gridHost.removeChildren();
+        boolean compactView = !TreasuryCategoryCatalog.ALL_CATEGORY_ID.equals(selectedCategoryId);
 
         if (payload.viewerCanViewTreasury()) {
-            addChild(new UiText(
-                    frame, 19, 39, 350, 11,
+            gridHost.addChild(new UiText(
+                    frame, 19, 39, 205, 11,
                     Component.translatable(
                             "gui.guildengine.treasury.capacity",
                             payload.treasuryStacks().size(),
@@ -58,7 +88,7 @@ public final class TreasuryPanel extends UiSurface {
                     GuildEngineTheme.TEXT_MUTED, 0.76f
             ));
 
-            addChild(new TreasurySlotGrid(
+            gridHost.addChild(new TreasurySlotGrid(
                     frame,
                     18,
                     59,
@@ -66,13 +96,15 @@ public final class TreasuryPanel extends UiSurface {
                     132,
                     Component.translatable("gui.guildengine.treasury.storage"),
                     payload.treasuryCapacity(),
-                    payload.treasuryStacks(),
+                    filtered(payload.treasuryStacks()),
                     TreasuryTransferSource.STORAGE,
                     payload.viewerCanWithdrawTreasury(),
-                    transferPanel
+                    transferPanel,
+                    compactView
             ));
         } else {
             addLockedPanel(
+                    gridHost,
                     frame,
                     18,
                     294,
@@ -82,7 +114,7 @@ public final class TreasuryPanel extends UiSurface {
         }
 
         if (payload.viewerCanDepositTreasury()) {
-            addChild(new TreasurySlotGrid(
+            gridHost.addChild(new TreasurySlotGrid(
                     frame,
                     322,
                     59,
@@ -90,13 +122,15 @@ public final class TreasuryPanel extends UiSurface {
                     132,
                     Component.translatable("gui.guildengine.treasury.inventory"),
                     payload.inventoryCapacity(),
-                    payload.inventoryStacks(),
+                    filtered(payload.inventoryStacks()),
                     TreasuryTransferSource.INVENTORY,
                     true,
-                    transferPanel
+                    transferPanel,
+                    compactView
             ));
         } else {
             addLockedPanel(
+                    gridHost,
                     frame,
                     322,
                     294,
@@ -106,7 +140,24 @@ public final class TreasuryPanel extends UiSurface {
         }
     }
 
+    private void selectCategory(String categoryId) {
+        selectedCategoryId = categoryId;
+        transferPanel.clearSelection();
+        rebuildGrids();
+    }
+
+    private List<OrganizationDashboardPayload.TreasuryStackView> filtered(List<OrganizationDashboardPayload.TreasuryStackView> stacks) {
+        if (TreasuryCategoryCatalog.ALL_CATEGORY_ID.equals(selectedCategoryId)) {
+            return stacks;
+        }
+
+        return stacks.stream()
+                .filter(stack -> selectedCategoryId.equals(stack.categoryId()))
+                .toList();
+    }
+
     private void addLockedPanel(
+            RenderableElement host,
             UIFrame frame,
             int x,
             int width,
@@ -126,6 +177,6 @@ public final class TreasuryPanel extends UiSurface {
                 message,
                 GuildEngineTheme.TEXT_MUTED, 0.72f
         ));
-        addChild(locked);
+        host.addChild(locked);
     }
 }
