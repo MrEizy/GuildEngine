@@ -146,7 +146,15 @@ public record DashboardActionPayload(
     }
 
     public static DashboardActionPayload createOrganization(String name, String motto, String presetId) {
-        return new DashboardActionPayload(CREATE_ORGANIZATION, motto, name, presetId, false);
+        return createOrganization(name, motto, presetId, "");
+    }
+
+    public static DashboardActionPayload createOrganization(String name, String motto, String presetId, String emblemWire) {
+        String extra = presetId == null ? "blank" : presetId;
+        if (emblemWire != null && !emblemWire.isBlank()) {
+            extra = extra + "\n" + emblemWire;
+        }
+        return new DashboardActionPayload(CREATE_ORGANIZATION, motto, name, extra, false);
     }
 
     public static DashboardActionPayload createOrganization(String name, String motto) {

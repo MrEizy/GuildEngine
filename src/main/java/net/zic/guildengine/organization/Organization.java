@@ -165,6 +165,30 @@ public final class Organization {
             String motto,
             OrganizationPreset preset
     ) {
+        return create(
+                name,
+                ownerId,
+                ownerName,
+                defaultFriendlyFire,
+                defaultMemberLimit,
+                defaultLeaderTitle,
+                motto,
+                preset,
+                OrganizationEmblem.defaultEmblem()
+        );
+    }
+
+    public static Organization create(
+            String name,
+            UUID ownerId,
+            String ownerName,
+            boolean defaultFriendlyFire,
+            int defaultMemberLimit,
+            String defaultLeaderTitle,
+            String motto,
+            OrganizationPreset preset,
+            OrganizationEmblem emblem
+    ) {
         return new Organization(
                 UUID.randomUUID(),
                 name,
@@ -175,7 +199,7 @@ public final class Organization {
                 preset.createRoles(),
                 OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, preset.leaderTitle(defaultLeaderTitle), motto),
                 List.of(),
-                OrganizationEmblem.defaultEmblem(),
+                emblem == null ? OrganizationEmblem.defaultEmblem() : emblem,
                 OrganizationTreasury.empty(),
                 ""
         );

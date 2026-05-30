@@ -98,6 +98,19 @@ public final class OrganizationDashboardSnapshotFactory {
         );
     }
 
+    public static OrganizationDashboardPayload syncForPanel(ServerPlayer player, String panelId) {
+        return createFor(
+                player,
+                false,
+                panelId == null || panelId.isBlank() ? "dashboard" : panelId,
+                player.blockPosition().getX() >> 4,
+                player.blockPosition().getZ() >> 4,
+                DEFAULT_TERRITORY_MAP_RADIUS,
+                false,
+                true
+        );
+    }
+
     public static OrganizationDashboardPayload syncForTerritoryMap(
             ServerPlayer player,
             int centerChunkX,
@@ -127,6 +140,28 @@ public final class OrganizationDashboardSnapshotFactory {
             int requestedMapCenterChunkZ,
             int requestedMapRadius,
             boolean includeTerritoryMap
+    ) {
+        return createFor(
+                player,
+                openScreen,
+                initialPanelId,
+                requestedMapCenterChunkX,
+                requestedMapCenterChunkZ,
+                requestedMapRadius,
+                includeTerritoryMap,
+                false
+        );
+    }
+
+    private static OrganizationDashboardPayload createFor(
+            ServerPlayer player,
+            boolean openScreen,
+            String initialPanelId,
+            int requestedMapCenterChunkX,
+            int requestedMapCenterChunkZ,
+            int requestedMapRadius,
+            boolean includeTerritoryMap,
+            boolean panelSpecific
     ) {
         MinecraftServer server = player.level().getServer();
         OrganizationManager manager = OrganizationManager.get(server);
@@ -187,6 +222,18 @@ public final class OrganizationDashboardSnapshotFactory {
         int territoryMapRadius = clampTerritoryMapRadius(requestedMapRadius);
         List<TerritoryMapChunkView> territoryMapChunks = List.of();
 
+        String panelId = initialPanelId == null ? "dashboard" : initialPanelId;
+        boolean includeMembers = !panelSpecific || panelId.equals("members");
+        boolean includeInvitations = !panelSpecific || panelId.equals("dashboard") || panelId.equals("invitations");
+        boolean includeRecruitment = !panelSpecific || panelId.equals("recruit");
+        boolean includeRoles = !panelSpecific || panelId.equals("roles") || panelId.equals("create_mission");
+        boolean includeChat = !panelSpecific || panelId.equals("chat");
+        boolean includeTreasury = !panelSpecific || panelId.equals("treasury") || panelId.equals("create_mission");
+        boolean includeMissions = !panelSpecific || panelId.equals("missions");
+        boolean includeAlliances = !panelSpecific || panelId.equals("alliances");
+        boolean includeTerritory = !panelSpecific || panelId.equals("territory");
+        boolean includeInfluence = result.isPresent() && (!panelSpecific || panelId.equals("territory"));
+
         if (result.isPresent()) {
             Organization organization = result.get();
 
@@ -215,7 +262,8 @@ public final class OrganizationDashboardSnapshotFactory {
 
             viewerPermissionFlags = permissionsForMember(organization, player);
 
-            members = organization.members().stream()
+            if (includeMembers) {
+                members = organization.members().stream()
                     .sorted(Comparator
                             .<OrganizationMember>comparingInt(member ->
                                     OrganizationRoleHierarchy.authority(
@@ -237,8 +285,10 @@ public final class OrganizationDashboardSnapshotFactory {
                             )
                     ))
                     .toList();
+            }
 
-            roles = organization.roles().stream()
+            if (includeRoles) {
+                roles = organization.roles().stream()
                     .sorted(OrganizationRoleHierarchy.displayOrder())
                     .map(role -> new RoleView(
                             role.id(),
@@ -247,8 +297,9 @@ public final class OrganizationDashboardSnapshotFactory {
                             permissionsForRole(role)
                     ))
                     .toList();
+            }
 
-            if (Config.ENABLE_CHAT.get()) {
+            if (includeChat && Config.ENABLE_CHAT.get()) {
                 chatMessages = OrganizationChatService.get(server)
                         .history(organization.id())
                         .stream()
@@ -261,7 +312,7 @@ public final class OrganizationDashboardSnapshotFactory {
                         .toList();
             }
 
-            if (Config.ENABLE_TREASURY.get()) {
+            if (includeTreasury && Config.ENABLE_TREASURY.get()) {
                 treasuryCapacity = treasuryManager.capacityFor(organization);
                 viewerCanViewTreasury = treasuryManager.canView(organization, player.getUUID());
                 viewerCanDepositTreasury = treasuryManager.canDeposit(organization, player.getUUID());
@@ -281,7 +332,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 }
             }
 
-            if (Config.ENABLE_MISSIONS.get()) {
+            if (includeMissions && Config.ENABLE_MISSIONS.get()) {
                 missionManager.expireOrganizationMissionsOncePerSweep(organization);
                 long now = System.currentTimeMillis();
                 missions = organization.missions().stream()
@@ -342,7 +393,7 @@ public final class OrganizationDashboardSnapshotFactory {
                         .toList();
             }
 
-            if (Config.ENABLE_ALLIANCES.get()) {
+            if (includeAlliances && Config.ENABLE_ALLIANCES.get()) {
                 alliances = allianceManager.findAlliancesFor(organization.id()).stream()
                         .flatMap(alliance -> {
                             java.util.UUID otherId = alliance.otherOrganizationId(organization.id());
@@ -393,7 +444,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 }
             }
 
-            if (Config.ENABLE_TERRITORY.get()) {
+            if (includeTerritory && Config.ENABLE_TERRITORY.get()) {
                 territoryAnchors = territoryManager.anchorsFor(organization.id()).stream()
                         .map(anchor -> new TerritoryAnchorView(
                                 anchor.id().toString(),
@@ -409,7 +460,7 @@ public final class OrganizationDashboardSnapshotFactory {
                         .toList();
             }
 
-            if (organization.hasPermission(
+            if (includeRecruitment && organization.hasPermission(
                     player.getUUID(),
                     OrganizationPermission.INVITE_MEMBERS
             )) {
@@ -436,9 +487,10 @@ public final class OrganizationDashboardSnapshotFactory {
             }
         }
 
-        if (Config.ENABLE_TERRITORY.get()) {
-            Optional<TerritoryInfluenceContext> influence =
-                    TerritoryApi.findInfluenceFor(player);
+        if (Config.ENABLE_TERRITORY.get() && (includeInfluence || includeTerritoryMap)) {
+            Optional<TerritoryInfluenceContext> influence = includeInfluence
+                    ? TerritoryApi.findInfluenceFor(player)
+                    : Optional.empty();
 
             if (influence.isPresent()) {
                 TerritoryInfluenceContext context = influence.get();
@@ -470,15 +522,16 @@ public final class OrganizationDashboardSnapshotFactory {
             }
         }
 
-        List<ReceivedInvitationView> receivedInvitations =
-                manager.findPendingInvitations(player.getUUID()).stream()
+        List<ReceivedInvitationView> receivedInvitations = includeInvitations
+                ? manager.findPendingInvitations(player.getUUID()).stream()
                         .map(organization -> new ReceivedInvitationView(
                                 organization.id().toString(),
                                 organization.name()
                         ))
-                        .toList();
+                        .toList()
+                : List.of();
 
-        if (result.isEmpty()) {
+        if (includeRecruitment && result.isEmpty()) {
             openOrganizations = manager.findOpenOrganizations(player.getUUID()).stream()
                     .map(organization -> new OpenOrganizationView(
                             organization.id().toString(),

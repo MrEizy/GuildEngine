@@ -67,8 +67,6 @@ public final class DashboardNavigationBar extends UiSurface {
         ));
 
         if (!payload.hasOrganization()) {
-            addFeatureTab(tabs, payload, OrganizationDashboardPayload.FEATURE_TERRITORY,
-                    DashboardTab.TERRITORY, "gui.guildengine.nav.territory");
             tabs.add(new TabDefinition(
                     DashboardTab.SETTINGS,
                     Component.translatable("gui.guildengine.nav.settings")

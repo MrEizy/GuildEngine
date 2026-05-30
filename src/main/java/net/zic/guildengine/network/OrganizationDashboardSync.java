@@ -35,6 +35,13 @@ public final class OrganizationDashboardSync {
         );
     }
 
+    public static void silentlyRefreshPanel(ServerPlayer player, String panelId) {
+        PacketDistributor.sendToPlayer(
+                player,
+                OrganizationDashboardPayload.syncForPanel(player, panelId)
+        );
+    }
+
     public static void silentlyRefreshTerritoryMap(
             ServerPlayer player,
             int centerChunkX,

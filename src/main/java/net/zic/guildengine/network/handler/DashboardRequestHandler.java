@@ -27,6 +27,14 @@ public final class DashboardRequestHandler {
             return;
         }
 
+        if (payload.requestsPanelRefresh()) {
+            OrganizationDashboardSync.silentlyRefreshPanel(
+                    player,
+                    normalizeInitialPanelId(payload.requestedRefreshPanelId())
+            );
+            return;
+        }
+
         OrganizationDashboardSync.silentlyRefresh(player);
     }
 

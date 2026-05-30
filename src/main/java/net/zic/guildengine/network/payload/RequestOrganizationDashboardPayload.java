@@ -34,8 +34,25 @@ public record RequestOrganizationDashboardPayload(
         );
     }
 
+    public static RequestOrganizationDashboardPayload refreshPanel(String panelId) {
+        return new RequestOrganizationDashboardPayload(
+                "refresh:" + (panelId == null || panelId.isBlank() ? "dashboard" : panelId)
+        );
+    }
+
     public boolean requestsScreenOpen() {
-        return initialPanelId != null && !initialPanelId.isBlank();
+        return initialPanelId != null && !initialPanelId.isBlank() && !initialPanelId.startsWith("refresh:");
+    }
+
+    public boolean requestsPanelRefresh() {
+        return initialPanelId != null && initialPanelId.startsWith("refresh:");
+    }
+
+    public String requestedRefreshPanelId() {
+        if (!requestsPanelRefresh()) {
+            return "dashboard";
+        }
+        return initialPanelId.substring("refresh:".length());
     }
 
     @Override

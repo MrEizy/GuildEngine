@@ -478,12 +478,31 @@ public final class OrganizationDashboardActions {
             String requestedMotto,
             String requestedPresetId
     ) {
+        String presetId = requestedPresetId == null ? "" : requestedPresetId;
+        String emblemWire = "";
+        int separator = presetId.indexOf('\n');
+        if (separator >= 0) {
+            emblemWire = presetId.substring(separator + 1);
+            presetId = presetId.substring(0, separator);
+        }
+
+        OrganizationEmblem emblem = OrganizationEmblem.defaultEmblem();
+        if (!emblemWire.isBlank()) {
+            Optional<OrganizationEmblem> parsed = OrganizationEmblem.fromWire(emblemWire);
+            if (parsed.isEmpty()) {
+                notice(sender, "message.guildengine.emblem.invalid");
+                return;
+            }
+            emblem = parsed.get();
+        }
+
         OrganizationManager.CreationStatus status = manager.createOrganization(
                 sender.getUUID(),
                 sender.getName().getString(),
                 requestedName,
                 requestedMotto,
-                requestedPresetId
+                presetId,
+                emblem
         );
 
         switch (status) {

@@ -8,12 +8,16 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.DashboardInputHandler;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiButton;
+import net.zic.guildengine.client.ui.element.EmblemDisplay;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
+import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
+
+import java.util.function.Consumer;
 
 public final class CreateOrganizationPanel extends UiSurface implements DashboardInputHandler {
 
@@ -23,11 +27,19 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
     private final UiText selectedPresetDescription;
     private UiTextInput activeInput;
     private final UiText validationText;
+    private final OrganizationEmblem selectedEmblem;
     private OrganizationPreset selectedPreset;
+    private final Consumer<Draft> draftChanged;
 
     public CreateOrganizationPanel(
             UIFrame frame,
             OrganizationDashboardPayload payload,
+            OrganizationEmblem selectedEmblem,
+            String initialName,
+            String initialMotto,
+            String initialPresetId,
+            Runnable editEmblemAction,
+            Consumer<Draft> draftChanged,
             Runnable cancelAction
     ) {
         super(
@@ -36,7 +48,9 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
                 GuildEngineTheme.PANEL, GuildEngineTheme.BORDER
         );
 
-        selectedPreset = OrganizationPreset.BLANK;
+        selectedPreset = OrganizationPreset.fromId(initialPresetId);
+        this.selectedEmblem = selectedEmblem == null ? OrganizationEmblem.defaultEmblem() : selectedEmblem;
+        this.draftChanged = draftChanged;
 
         addChild(new UiText(
                 frame, 22, 15, 400, 18,
@@ -60,9 +74,9 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
                 GuildEngineTheme.GOLD_MUTED, 0.76f
         ));
         nameInput = new UiTextInput(
-                frame, 16, 27, 264, 25,
+                frame, 16, 27, 224, 25,
                 Component.translatable("gui.guildengine.create.name_placeholder"),
-                "", 32, ignored -> submit(), () -> focus(Field.NAME)
+                initialName == null ? "" : initialName, 32, ignored -> submit(), () -> focus(Field.NAME)
         );
         form.addChild(nameInput);
 
@@ -72,14 +86,28 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
                 GuildEngineTheme.GOLD_MUTED, 0.76f
         ));
         mottoInput = new UiTextInput(
-                frame, 16, 74, 264, 25,
+                frame, 16, 74, 224, 25,
                 Component.translatable("gui.guildengine.create.motto_placeholder"),
-                "", 64, ignored -> submit(), () -> focus(Field.MOTTO)
+                initialMotto == null ? "" : initialMotto, 64, ignored -> submit(), () -> focus(Field.MOTTO)
         );
         form.addChild(mottoInput);
 
+        UiSurface emblemCard = new UiSurface(
+                frame, 247, 27, 34, 72,
+                GuildEngineTheme.PANEL, GuildEngineTheme.BORDER
+        );
+        emblemCard.addChild(new EmblemDisplay(frame, 4, 5, 26, this.selectedEmblem));
+        form.addChild(emblemCard);
+        form.addChild(new UiButton(
+                frame, 247, 105, 34, 20,
+                Component.translatable("gui.guildengine.create.emblem_button"), () -> {
+                    rememberDraft();
+                    editEmblemAction.run();
+                }
+        ));
+
         validationText = new UiText(
-                frame, 16, 108, 264, 24,
+                frame, 16, 108, 224, 24,
                 Component.translatable("gui.guildengine.create.hint"),
                 GuildEngineTheme.TEXT_MUTED, 0.68f
         );
@@ -154,6 +182,7 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
     }
 
     private void submit() {
+        rememberDraft();
         String name = nameInput.value().strip();
         String motto = mottoInput.value().strip();
 
@@ -172,8 +201,14 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
         validationText.setText(Component.translatable("gui.guildengine.create.saving"));
         validationText.setTextColor(GuildEngineTheme.JADE);
         ClientPacketDistributor.sendToServer(
-                DashboardActionPayload.createOrganization(name, motto, selectedPreset.id())
+                DashboardActionPayload.createOrganization(name, motto, selectedPreset.id(), selectedEmblem.toWire())
         );
+    }
+
+    private void rememberDraft() {
+        if (draftChanged != null) {
+            draftChanged.accept(new Draft(nameInput.value(), mottoInput.value(), selectedPreset.id()));
+        }
     }
 
     @Override
@@ -184,6 +219,9 @@ public final class CreateOrganizationPanel extends UiSurface implements Dashboar
     @Override
     public boolean keyPressed(KeyEvent event) {
         return activeInput != null && activeInput.keyPressed(event);
+    }
+
+    public record Draft(String name, String motto, String presetId) {
     }
 
     private enum Field {

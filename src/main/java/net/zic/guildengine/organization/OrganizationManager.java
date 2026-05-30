@@ -65,6 +65,17 @@ public final class OrganizationManager {
         return membership.createOrganization(ownerId, ownerName, requestedName, requestedMotto, requestedPresetId);
     }
 
+    public CreationStatus createOrganization(
+            UUID ownerId,
+            String ownerName,
+            String requestedName,
+            String requestedMotto,
+            String requestedPresetId,
+            OrganizationEmblem emblem
+    ) {
+        return membership.createOrganization(ownerId, ownerName, requestedName, requestedMotto, requestedPresetId, emblem);
+    }
+
     public InviteStatus inviteMember(UUID senderId, UUID targetId) {
         return membership.inviteMember(senderId, targetId);
     }

@@ -15,13 +15,14 @@ import java.util.Map;
 
 public final class TreasurySlotGrid extends AbstractScrollableSurface {
 
-    private static final int COLUMNS = 9;
-    private static final int VISIBLE_ROWS = 3;
+    private static final int MIN_COLUMNS  = 9;
+    private static final int VISIBLE_ROWS = 4;
     private static final int SLOT_SIZE = 22;
     private static final int SLOT_PITCH = 24;
 
     private final UIFrame frame;
     private final int capacity;
+    private final int columns;
     private final boolean compactView;
     private final List<OrganizationDashboardPayload.TreasuryStackView> compactStacks;
     private final TreasuryTransferSource source;
@@ -50,6 +51,7 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
         this.compactView = compactView;
         this.compactStacks = List.copyOf(stacks);
         this.capacity = compactView ? this.compactStacks.size() : Math.max(0, capacity);
+        this.columns = Math.max(MIN_COLUMNS, (width - 20) / SLOT_PITCH);
         this.source = source;
         this.canTransfer = canTransfer;
         this.transferPanel = transferPanel;
@@ -65,8 +67,10 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
         addChild(new UiText(frame, 10, 8, width - 20, 11, title, GuildEngineTheme.GOLD_MUTED, 0.74f));
         addChild(slotHost);
         addChild(rangeText);
-        addChild(new UiButton(frame, width - 62, height - 25, 24, 17, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
-        addChild(new UiButton(frame, width - 32, height - 25, 24, 17, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
+        if (totalRows() > VISIBLE_ROWS) {
+            addChild(new UiButton(frame, width - 62, height - 21, 24, 17, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
+            addChild(new UiButton(frame, width - 32, height - 21, 24, 17, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
+        }
         rebuildSlots();
     }
 
@@ -82,13 +86,13 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
 
     private void rebuildSlots() {
         slotHost.removeChildren();
-        int firstSlot = scrollOffset * COLUMNS;
-        int lastSlotExclusive = Math.min(capacity, firstSlot + COLUMNS * VISIBLE_ROWS);
+        int firstSlot = scrollOffset * columns;
+        int lastSlotExclusive = Math.min(capacity, firstSlot + columns * VISIBLE_ROWS);
 
         for (int slot = firstSlot; slot < lastSlotExclusive; slot++) {
             int visibleIndex = slot - firstSlot;
-            int slotX = 10 + (visibleIndex % COLUMNS) * SLOT_PITCH;
-            int slotY = 25 + (visibleIndex / COLUMNS) * SLOT_PITCH;
+            int slotX = 10 + (visibleIndex % columns) * SLOT_PITCH;
+            int slotY = 25 + (visibleIndex / columns) * SLOT_PITCH;
             OrganizationDashboardPayload.TreasuryStackView stack = stackAt(slot);
             TreasuryItemSlotButton button = new TreasuryItemSlotButton(
                     frame,
@@ -134,6 +138,6 @@ public final class TreasurySlotGrid extends AbstractScrollableSurface {
     }
 
     private int totalRows() {
-        return (capacity + COLUMNS - 1) / COLUMNS;
+        return (capacity + columns - 1) / columns;
     }
 }

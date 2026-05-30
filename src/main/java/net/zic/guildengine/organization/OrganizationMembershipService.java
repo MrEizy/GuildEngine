@@ -4,6 +4,7 @@ import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.Config;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
 
@@ -55,6 +56,24 @@ public final class OrganizationMembershipService {
             String requestedMotto,
             String requestedPresetId
     ) {
+        return createOrganization(
+                ownerId,
+                ownerName,
+                requestedName,
+                requestedMotto,
+                requestedPresetId,
+                OrganizationEmblem.defaultEmblem()
+        );
+    }
+
+    public CreationStatus createOrganization(
+            UUID ownerId,
+            String ownerName,
+            String requestedName,
+            String requestedMotto,
+            String requestedPresetId,
+            OrganizationEmblem emblem
+    ) {
         String name = requestedName.strip();
         String motto = requestedMotto == null ? "" : requestedMotto.strip();
         OrganizationPreset preset = OrganizationPreset.fromId(requestedPresetId);
@@ -91,7 +110,8 @@ public final class OrganizationMembershipService {
                         Config.MAX_MEMBERS.get(),
                         Config.LEADER_TITLE.get(),
                         motto,
-                        preset
+                        preset,
+                        emblem == null ? OrganizationEmblem.defaultEmblem() : emblem
                 )
         );
 

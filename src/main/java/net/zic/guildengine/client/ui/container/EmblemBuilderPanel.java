@@ -16,6 +16,8 @@ import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 
+import java.util.function.Consumer;
+
 public final class EmblemBuilderPanel extends UiSurface {
 
     private final UIFrame frame;
@@ -32,13 +34,52 @@ public final class EmblemBuilderPanel extends UiSurface {
             OrganizationDashboardPayload payload,
             Runnable closeAction
     ) {
+        this(
+                frame,
+                payload,
+                payload.emblem().toEmblem(),
+                payload.organizationName(),
+                payload.hasOrganization()
+                        && payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS)
+                        && payload.viewerHasPermission(OrganizationPermission.EDIT_EMBLEM),
+                closeAction,
+                emblem -> ClientPacketDistributor.sendToServer(DashboardActionPayload.setEmblem(emblem.toWire()))
+        );
+    }
+
+    public EmblemBuilderPanel(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            OrganizationEmblem initialEmblem,
+            String previewName,
+            Runnable closeAction,
+            Consumer<OrganizationEmblem> saveAction
+    ) {
+        this(
+                frame,
+                payload,
+                initialEmblem,
+                previewName,
+                payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS),
+                closeAction,
+                saveAction
+        );
+    }
+
+    private EmblemBuilderPanel(
+            UIFrame frame,
+            OrganizationDashboardPayload payload,
+            OrganizationEmblem initialEmblem,
+            String previewName,
+            boolean editable,
+            Runnable closeAction,
+            Consumer<OrganizationEmblem> saveAction
+    ) {
         super(frame, 8, 84, GuildEngineTheme.DASHBOARD_WIDTH - 16, 258,
                 GuildEngineTheme.PANEL, GuildEngineTheme.BORDER);
 
         this.frame = frame;
-        this.editable = payload.hasOrganization()
-                && payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS)
-                && payload.viewerHasPermission(OrganizationPermission.EDIT_EMBLEM);
+        this.editable = editable;
         this.controlsHost = new RenderableElement(frame, 0, 0);
 
         addChild(new UiText(frame, 18, 14, 330, 18,
@@ -51,14 +92,7 @@ public final class EmblemBuilderPanel extends UiSurface {
             return;
         }
 
-        if (!payload.hasOrganization()) {
-            addChild(new UiText(frame, 18, 54, 440, 14,
-                    Component.translatable("gui.guildengine.emblem.join_to_edit"),
-                    GuildEngineTheme.TEXT_MUTED, 0.9f));
-            return;
-        }
-
-        this.draft = payload.emblem().toEmblem();
+        this.draft = initialEmblem == null ? OrganizationEmblem.defaultEmblem() : initialEmblem;
         this.selectedLayerIndex = Math.max(0, draft.layers().size() - 1);
 
         addChild(new UiText(frame, 18, 39, 386, 12,
@@ -75,7 +109,7 @@ public final class EmblemBuilderPanel extends UiSurface {
         preview = new EmblemDisplay(frame, 44, 28, 108, draft);
         previewCard.addChild(preview);
         previewCard.addChild(new UiText(frame, 12, 145, 170, 12,
-                Component.literal(payload.organizationName()), GuildEngineTheme.TEXT_PRIMARY, 0.82f).centered());
+                previewName == null || previewName.isBlank() ? Component.translatable("gui.guildengine.create.emblem_preview") : Component.literal(previewName), GuildEngineTheme.TEXT_PRIMARY, 0.82f).centered());
         addChild(previewCard);
 
         UiButton design = new UiButton(frame, 425, 31, 86, 20,
@@ -100,8 +134,7 @@ public final class EmblemBuilderPanel extends UiSurface {
                 Component.translatable("gui.guildengine.close"), closeAction));
 
         UiButton save = new UiButton(frame, 528, 231, 88, 20,
-                Component.translatable("gui.guildengine.save"), () ->
-                ClientPacketDistributor.sendToServer(DashboardActionPayload.setEmblem(draft.toWire())));
+                Component.translatable("gui.guildengine.save"), () -> saveAction.accept(draft));
         save.setDisabled(!editable);
         addChild(save);
     }

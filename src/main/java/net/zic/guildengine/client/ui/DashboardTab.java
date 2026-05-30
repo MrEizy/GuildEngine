@@ -17,6 +17,7 @@ public enum DashboardTab {
     EMBLEM,
     CREATE_MISSION,
     CREATE,
+    CREATE_EMBLEM,
     RENAME,
     RENAME_LEADER_TITLE,
     EDIT_MOTTO,

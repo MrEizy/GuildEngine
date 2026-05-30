@@ -81,7 +81,7 @@ public final class OrganizationDashboardScreen extends EasyScreen {
         TerritoryMapViewState desiredTerritoryMapViewState = null;
 
         if (getUIFrame().getRoot() instanceof DashboardRoot root) {
-            payload = payload.retainingTerritoryMapFrom(root.getPayload());
+            payload = payload.mergedWithPreviousPanelData(root.getPayload());
             nextTab = root.getRefreshTab(payload);
             selectedRoleId = root.getSelectedRoleId();
             selectedMissionId = root.getSelectedMissionId();

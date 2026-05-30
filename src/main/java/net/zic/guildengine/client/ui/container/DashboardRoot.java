@@ -13,7 +13,9 @@ import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
 public final class DashboardRoot extends UiSurface {
@@ -37,6 +39,10 @@ public final class DashboardRoot extends UiSurface {
     private String editingTerritoryAnchorName = "";
     private AllianceSection selectedAllianceSection = AllianceSection.ALLIES;
     private TerritoryMapViewState territoryMapViewState;
+    private OrganizationEmblem creationEmblem = OrganizationEmblem.defaultEmblem();
+    private String creationName = "";
+    private String creationMotto = "";
+    private String creationPresetId = "blank";
 
     public DashboardRoot(
             UIFrame frame,
@@ -150,7 +156,7 @@ public final class DashboardRoot extends UiSurface {
 
         addChild(new DashboardHeader(frame, payload));
 
-        navigation = new DashboardNavigationBar(frame, payload, this::openTab);
+        navigation = new DashboardNavigationBar(frame, payload, this::openUserTab);
         addChild(navigation);
 
         contentHost = new RenderableElement(frame, 0, 0);
@@ -227,6 +233,10 @@ public final class DashboardRoot extends UiSurface {
             return DashboardTab.MISSIONS;
         }
 
+        if (activeTab == DashboardTab.CREATE_EMBLEM) {
+            return DashboardTab.CREATE;
+        }
+
         if (activeTab == DashboardTab.RENAME_TERRITORY_ANCHOR) {
             return DashboardTab.TERRITORY;
         }
@@ -259,6 +269,36 @@ public final class DashboardRoot extends UiSurface {
         confirmationVisible = false;
         activeTab = tab;
         navigation.select(tab);
+    }
+
+    private void openUserTab(DashboardTab tab) {
+        openTab(tab);
+        requestPanelSnapshot(tab);
+    }
+
+    private void requestPanelSnapshot(DashboardTab tab) {
+        String panelId = panelId(tab);
+        if (panelId.isBlank()) {
+            return;
+        }
+        ClientPacketDistributor.sendToServer(RequestOrganizationDashboardPayload.refreshPanel(panelId));
+    }
+
+    private String panelId(DashboardTab tab) {
+        return switch (tab) {
+            case DASHBOARD -> "dashboard";
+            case MEMBERS -> "members";
+            case RECRUIT -> "recruit";
+            case INVITATIONS -> "invitations";
+            case ROLES, CREATE_ROLE, RENAME_ROLE -> "roles";
+            case CHAT -> "chat";
+            case TREASURY -> "treasury";
+            case MISSIONS -> "missions";
+            case CREATE_MISSION -> "create_mission";
+            case ALLIANCES -> "alliances";
+            case TERRITORY, RENAME_TERRITORY_ANCHOR -> "territory";
+            default -> "";
+        };
     }
 
     private void openConfirmation(ConfirmationAction action) {
@@ -340,7 +380,24 @@ public final class DashboardRoot extends UiSurface {
             case CREATE -> new CreateOrganizationPanel(
                     frame,
                     payload,
+                    creationEmblem,
+                    creationName,
+                    creationMotto,
+                    creationPresetId,
+                    () -> openTab(DashboardTab.CREATE_EMBLEM),
+                    this::rememberCreationDraft,
                     () -> openTab(DashboardTab.DASHBOARD)
+            );
+            case CREATE_EMBLEM -> new EmblemBuilderPanel(
+                    frame,
+                    payload,
+                    creationEmblem,
+                    "",
+                    () -> openTab(DashboardTab.CREATE),
+                    emblem -> {
+                        creationEmblem = emblem;
+                        openTab(DashboardTab.CREATE);
+                    }
             );
             case RENAME -> new RenameOrganizationPanel(
                     frame,
@@ -377,6 +434,15 @@ public final class DashboardRoot extends UiSurface {
                     () -> openTab(DashboardTab.TERRITORY)
             );
         };
+    }
+
+    private void rememberCreationDraft(CreateOrganizationPanel.Draft draft) {
+        if (draft == null) {
+            return;
+        }
+        creationName = draft.name() == null ? "" : draft.name();
+        creationMotto = draft.motto() == null ? "" : draft.motto();
+        creationPresetId = draft.presetId() == null || draft.presetId().isBlank() ? "blank" : draft.presetId();
     }
 
     private void rememberSelectedRole(String roleId) {
@@ -416,10 +482,7 @@ public final class DashboardRoot extends UiSurface {
 
         if (!payload.hasOrganization()) {
             return switch (tab) {
-                case DASHBOARD, RECRUIT, INVITATIONS, SETTINGS, APPEARANCE -> tab;
-                case TERRITORY -> payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY)
-                        ? tab
-                        : DashboardTab.DASHBOARD;
+                case DASHBOARD, RECRUIT, INVITATIONS, SETTINGS, APPEARANCE, CREATE, CREATE_EMBLEM -> tab;
                 default -> DashboardTab.DASHBOARD;
             };
         }

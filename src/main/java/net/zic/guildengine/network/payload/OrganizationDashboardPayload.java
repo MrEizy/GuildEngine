@@ -267,6 +267,10 @@ public record OrganizationDashboardPayload(
         return OrganizationDashboardSnapshotFactory.syncFor(player);
     }
 
+    public static OrganizationDashboardPayload syncForPanel(ServerPlayer player, String panelId) {
+        return OrganizationDashboardSnapshotFactory.syncForPanel(player, panelId);
+    }
+
     public static OrganizationDashboardPayload syncForTerritoryMap(
             ServerPlayer player,
             int centerChunkX,
@@ -345,6 +349,76 @@ public record OrganizationDashboardPayload(
                 previous.territoryMapCenterChunkZ(),
                 previous.territoryMapRadius(),
                 previous.territoryMapChunks()
+        );
+    }
+
+    public OrganizationDashboardPayload mergedWithPreviousPanelData(OrganizationDashboardPayload previous) {
+        if (previous == null || openScreen || initialPanelId == null || initialPanelId.isBlank() || initialPanelId.equals("dashboard")) {
+            return retainingTerritoryMapFrom(previous);
+        }
+
+        boolean updateMembers = initialPanelId.equals("members");
+        boolean updateInvitations = initialPanelId.equals("invitations");
+        boolean updateRecruitment = initialPanelId.equals("recruit");
+        boolean updateRoles = initialPanelId.equals("roles") || initialPanelId.equals("create_mission");
+        boolean updateChat = initialPanelId.equals("chat");
+        boolean updateTreasury = initialPanelId.equals("treasury") || initialPanelId.equals("create_mission");
+        boolean updateMissions = initialPanelId.equals("missions");
+        boolean updateAlliances = initialPanelId.equals("alliances");
+        boolean updateTerritory = initialPanelId.equals("territory");
+
+        return new OrganizationDashboardPayload(
+                openScreen,
+                initialPanelId,
+                singularName,
+                pluralName,
+                leaderTitle,
+                motto,
+                hasOrganization,
+                organizationName,
+                emblem,
+                viewerRoleId,
+                memberCount,
+                maximumMembers,
+                serverMaximumMembers,
+                friendlyFire,
+                recruitmentModeId,
+                organizationTier,
+                hasNextOrganizationTier,
+                nextOrganizationTier,
+                organizationTierCount,
+                featureFlags,
+                viewerPermissionFlags,
+                updateMembers ? members : previous.members(),
+                updateInvitations ? receivedInvitations : previous.receivedInvitations(),
+                updateRecruitment ? openOrganizations : previous.openOrganizations(),
+                updateRecruitment ? outgoingInvitations : previous.outgoingInvitations(),
+                updateRecruitment ? recruitablePlayers : previous.recruitablePlayers(),
+                updateRoles ? roles : previous.roles(),
+                updateChat ? chatMessages : previous.chatMessages(),
+                updateTreasury ? treasuryCapacity : previous.treasuryCapacity(),
+                updateTreasury ? viewerCanViewTreasury : previous.viewerCanViewTreasury(),
+                updateTreasury ? viewerCanDepositTreasury : previous.viewerCanDepositTreasury(),
+                updateTreasury ? viewerCanWithdrawTreasury : previous.viewerCanWithdrawTreasury(),
+                updateTreasury ? treasuryCategories : previous.treasuryCategories(),
+                updateTreasury ? treasuryStacks : previous.treasuryStacks(),
+                updateTreasury ? inventoryCapacity : previous.inventoryCapacity(),
+                updateTreasury ? inventoryStacks : previous.inventoryStacks(),
+                updateMissions ? missions : previous.missions(),
+                updateAlliances ? alliances : previous.alliances(),
+                updateAlliances ? incomingAllianceRequests : previous.incomingAllianceRequests(),
+                updateAlliances ? outgoingAllianceRequests : previous.outgoingAllianceRequests(),
+                updateAlliances ? allianceCandidates : previous.allianceCandidates(),
+                updateTerritory ? territoryAnchors : previous.territoryAnchors(),
+                updateTerritory ? hasCurrentTerritoryInfluence : previous.hasCurrentTerritoryInfluence(),
+                updateTerritory ? currentTerritoryInfluence : previous.currentTerritoryInfluence(),
+                maximumTerritoryFlags,
+                updateTerritory ? territoryMapIncluded : previous.territoryMapIncluded(),
+                updateTerritory ? territoryMapDimensionId : previous.territoryMapDimensionId(),
+                updateTerritory ? territoryMapCenterChunkX : previous.territoryMapCenterChunkX(),
+                updateTerritory ? territoryMapCenterChunkZ : previous.territoryMapCenterChunkZ(),
+                updateTerritory ? territoryMapRadius : previous.territoryMapRadius(),
+                updateTerritory ? territoryMapChunks : previous.territoryMapChunks()
         );
     }
 

@@ -31,7 +31,7 @@ public final class TreasuryPanel extends UiSurface {
         );
         this.frame = frame;
         this.payload = payload;
-        this.transferPanel = new TreasuryTransferPanel(frame, 18, 199, 598, 44);
+        this.transferPanel = new TreasuryTransferPanel(frame, 18, 207, 598, 39);
         this.gridHost = new RenderableElement(frame, 0, 0);
 
         addChild(new UiText(
@@ -91,9 +91,9 @@ public final class TreasuryPanel extends UiSurface {
             gridHost.addChild(new TreasurySlotGrid(
                     frame,
                     18,
-                    59,
+                    58,
                     294,
-                    132,
+                    142,
                     Component.translatable("gui.guildengine.treasury.storage"),
                     payload.treasuryCapacity(),
                     filtered(payload.treasuryStacks()),
@@ -117,9 +117,9 @@ public final class TreasuryPanel extends UiSurface {
             gridHost.addChild(new TreasurySlotGrid(
                     frame,
                     322,
-                    59,
+                    58,
                     294,
-                    132,
+                    142,
                     Component.translatable("gui.guildengine.treasury.inventory"),
                     payload.inventoryCapacity(),
                     filtered(payload.inventoryStacks()),
@@ -165,7 +165,7 @@ public final class TreasuryPanel extends UiSurface {
             Component message
     ) {
         UiSurface locked = new UiSurface(
-                frame, x, 59, width, 132, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER
+                frame, x, 58, width, 142, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER
         );
         locked.addChild(new UiText(
                 frame, 10, 8, width - 20, 11,

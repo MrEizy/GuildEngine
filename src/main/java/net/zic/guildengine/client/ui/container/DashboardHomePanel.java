@@ -127,13 +127,15 @@ public final class DashboardHomePanel extends UiSurface {
         for (int index = 0; index < cards.size(); index++) {
             int row = index / 3;
             int column = index % 3;
-            int xOffset = 9;
+            int rowCount = 3;
 
-            if (index >= lastRowStart && lastRowCount > 0 && lastRowCount < 3) {
-                int rowWidth = lastRowCount * CARD_WIDTH + (lastRowCount - 1) * CARD_GAP_X;
-                xOffset = (getWidth() - rowWidth) / 2;
+            if (index >= lastRowStart && lastRowCount > 0) {
+                rowCount = lastRowCount;
                 column = index - lastRowStart;
             }
+
+            int rowWidth = rowCount * CARD_WIDTH + (rowCount - 1) * CARD_GAP_X;
+            int xOffset = (getWidth() - rowWidth) / 2;
 
             CardDefinition card = cards.get(index);
             addChild(new FeatureCard(

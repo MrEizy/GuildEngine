@@ -878,5 +878,7 @@
   "gui.guildengine.missions.assignment.open_role": "Open to %s   Posted by: %s",
   "message.guildengine.mission.lower_rank_role_only": "You may only target missions to lower-ranked roles.",
   "gui.guildengine.mission.create.scope": "Open Scope",
-  "gui.guildengine.mission.create.member_target": "Member Target"
+  "gui.guildengine.mission.create.member_target": "Member Target",
+  "gui.guildengine.create.emblem_button": "Edit",
+  "gui.guildengine.create.emblem_preview": "Draft Emblem"
 }

@@ -160,14 +160,14 @@ public final class ScrollableChatMessageList extends UiSurface {
 
             row.addChild(new UiText(
                     frame,
-                    150,
+                    getWidth() - 173,
                     6,
-                    140,
+                    160,
                     10,
                     roleDisplayName(message),
                     GuildEngineTheme.TEXT_MUTED,
                     0.70f
-            ));
+            ).rightAligned());
 
             row.addChild(new UiText(
                     frame,
