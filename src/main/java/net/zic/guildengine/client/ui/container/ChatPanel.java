@@ -13,6 +13,7 @@ import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.OrganizationPermission;
 
 public final class ChatPanel extends UiSurface implements DashboardInputHandler {
 
@@ -95,10 +96,31 @@ public final class ChatPanel extends UiSurface implements DashboardInputHandler 
                 61,
                 598,
                 137,
-                payload.chatMessages()
+                payload.chatMessages(),
+                payload.viewerHasPermission(OrganizationPermission.MANAGE_CHAT)
         );
 
         addChild(messageList);
+
+        addChild(new UiButton(
+                frame,
+                296,
+                35,
+                69,
+                21,
+                Component.translatable("gui.guildengine.chat.messages"),
+                messageList::showAllMessages
+        ));
+
+        addChild(new UiButton(
+                frame,
+                372,
+                35,
+                64,
+                21,
+                Component.translatable("gui.guildengine.chat.pins"),
+                messageList::showPinnedMessages
+        ));
 
         addChild(new UiButton(
                 frame,

@@ -13,6 +13,7 @@ public enum OrganizationPermission {
     MANAGE_ALLIANCES("manage_alliances", "Manage Alliances", "permission.guildengine.manage_alliances", 620),
     CHANGE_SETTINGS("change_settings", "Change Settings", "permission.guildengine.change_settings", 900),
     EDIT_EMBLEM("edit_emblem", "Edit Emblem", "permission.guildengine.edit_emblem", 100),
+    MANAGE_CHAT("manage_chat", "Manage Chat", "permission.guildengine.manage_chat", 160),
     VIEW_TREASURY("view_treasury", "View Treasury", "permission.guildengine.view_treasury", 10),
     DEPOSIT_TREASURY("deposit_treasury", "Deposit Treasury Items", "permission.guildengine.deposit_treasury", 25),
     WITHDRAW_TREASURY("withdraw_treasury", "Withdraw Treasury Items", "permission.guildengine.withdraw_treasury", 80),

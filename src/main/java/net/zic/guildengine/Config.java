@@ -14,6 +14,7 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<String> LEADER_TITLE;
 
     public static final ModConfigSpec.BooleanValue ENABLE_CHAT;
+    public static final ModConfigSpec.IntValue CHAT_HISTORY_LIMIT;
     public static final ModConfigSpec.BooleanValue ENABLE_TREASURY;
     public static final ModConfigSpec.BooleanValue ENABLE_MISSIONS;
     public static final ModConfigSpec.BooleanValue ENABLE_TERRITORY;
@@ -92,6 +93,11 @@ public final class Config {
                 .comment("Enable private organization chat.")
                 .translation("config.guildengine.server.chat")
                 .define("chat", true);
+
+        CHAT_HISTORY_LIMIT = builder
+                .comment("Number of recent organization chat messages saved and replayed when members open chat.")
+                .translation("config.guildengine.server.chatHistoryLimit")
+                .defineInRange("chatHistoryLimit", 30, 10, 200);
 
         ENABLE_TREASURY = builder
                 .comment("Enable the organization treasury system.")

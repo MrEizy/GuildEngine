@@ -304,10 +304,14 @@ public final class OrganizationDashboardSnapshotFactory {
                         .history(organization.id())
                         .stream()
                         .map(message -> new ChatMessageView(
+                                message.id().toString(),
+                                message.senderId().toString(),
                                 message.senderName(),
                                 message.senderRoleId(),
                                 resolveChatRoleName(organization, message),
-                                message.message()
+                                message.message(),
+                                message.sentAtMillis(),
+                                message.pinned()
                         ))
                         .toList();
             }

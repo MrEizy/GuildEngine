@@ -6,28 +6,37 @@ import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.element.PlayerHeadBadge;
+import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationRoleText;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
-
 
 public final class ScrollableChatMessageList extends UiSurface {
 
     private static final int VISIBLE_MESSAGES = 4;
     private static final int ROW_HEIGHT = 32;
     private static final int ROW_GAP = 3;
+    private static final DateTimeFormatter TIME_FORMAT =
+            DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
     private final UIFrame frame;
     private final List<OrganizationDashboardPayload.ChatMessageView> messages;
+    private final boolean canManageChat;
     private final RenderableElement rowsHost;
-    private final UiText rangeText;
 
     private int scrollOffset;
+    private boolean pinnedOnly;
 
     public ScrollableChatMessageList(
             UIFrame frame,
@@ -35,7 +44,8 @@ public final class ScrollableChatMessageList extends UiSurface {
             int y,
             int width,
             int height,
-            List<OrganizationDashboardPayload.ChatMessageView> messages
+            List<OrganizationDashboardPayload.ChatMessageView> messages,
+            boolean canManageChat
     ) {
         super(
                 frame,
@@ -49,23 +59,29 @@ public final class ScrollableChatMessageList extends UiSurface {
 
         this.frame = frame;
         this.messages = List.copyOf(messages);
+        this.canManageChat = canManageChat;
         this.rowsHost = new RenderableElement(frame, 0, 0);
-        this.rangeText = new UiText(
-                frame,
-                width - 170,
-                height - 10,
-                164,
-                9,
-                "",
-                GuildEngineTheme.TEXT_MUTED,
-                0.68f
-        ).rightAligned();
 
         addEventListener(EasyEvents.GLOBAL_MOUSE_SCROLL_EVENT, this::onMouseScrolled);
 
         addChild(rowsHost);
-        addChild(rangeText);
         rebuildRows();
+    }
+
+    public void showAllMessages() {
+        if (pinnedOnly) {
+            pinnedOnly = false;
+            scrollOffset = 0;
+            rebuildRows();
+        }
+    }
+
+    public void showPinnedMessages() {
+        if (!pinnedOnly) {
+            pinnedOnly = true;
+            scrollOffset = 0;
+            rebuildRows();
+        }
     }
 
     public void scrollOlder() {
@@ -113,29 +129,31 @@ public final class ScrollableChatMessageList extends UiSurface {
 
     private void rebuildRows() {
         rowsHost.removeChildren();
+        List<OrganizationDashboardPayload.ChatMessageView> visibleMessages = visibleMessages();
 
-        if (messages.isEmpty()) {
+        if (visibleMessages.isEmpty()) {
             rowsHost.addChild(new UiText(
                     frame,
                     6,
                     23,
                     getWidth() - 12,
                     14,
-                    Component.translatable("gui.guildengine.chat.empty"),
+                    Component.translatable(pinnedOnly
+                            ? "gui.guildengine.chat.pinned_empty"
+                            : "gui.guildengine.chat.empty"),
                     GuildEngineTheme.TEXT_MUTED,
                     0.88f
             ));
 
-            rangeText.setText(Component.empty());
             return;
         }
 
-        int endExclusive = messages.size() - scrollOffset;
+        int endExclusive = visibleMessages.size() - scrollOffset;
         int startIndex = Math.max(0, endExclusive - VISIBLE_MESSAGES);
         int y = 0;
 
         for (int index = startIndex; index < endExclusive; index++) {
-            OrganizationDashboardPayload.ChatMessageView message = messages.get(index);
+            OrganizationDashboardPayload.ChatMessageView message = visibleMessages.get(index);
 
             UiSurface row = new UiSurface(
                     frame,
@@ -143,48 +161,94 @@ public final class ScrollableChatMessageList extends UiSurface {
                     y,
                     getWidth(),
                     ROW_HEIGHT,
-                    GuildEngineTheme.PANEL_RAISED,
-                    GuildEngineTheme.BORDER
+                    message.pinned() ? GuildEngineTheme.PANEL_HOVERED : GuildEngineTheme.PANEL_RAISED,
+                    message.pinned() ? GuildEngineTheme.GOLD_MUTED : GuildEngineTheme.BORDER
             );
 
-            row.addChild(new UiText(
+            row.addChild(new PlayerHeadBadge(
                     frame,
-                    9,
-                    6,
-                    180,
-                    10,
-                    message.senderName(),
-                    GuildEngineTheme.GOLD_MUTED,
-                    0.78f
+                    7,
+                    7,
+                    18,
+                    message.senderId()
             ));
 
             row.addChild(new UiText(
                     frame,
-                    getWidth() - 173,
-                    6,
-                    160,
+                    31,
+                    5,
+                    170,
+                    10,
+                    message.senderName(),
+                    GuildEngineTheme.GOLD_MUTED,
+                    0.76f
+            ));
+
+            int pinButtonWidth = canManageChat ? 22 : 0;
+            int rightColumnWidth = 144;
+            int rightColumnX = getWidth() - rightColumnWidth - pinButtonWidth - 22;
+
+            row.addChild(new UiText(
+                    frame,
+                    rightColumnX,
+                    5,
+                    rightColumnWidth,
                     10,
                     roleDisplayName(message),
                     GuildEngineTheme.TEXT_MUTED,
-                    0.70f
+                    0.66f
             ).rightAligned());
 
             row.addChild(new UiText(
                     frame,
-                    9,
+                    rightColumnX,
+                    19,
+                    rightColumnWidth,
+                    10,
+                    timeText(message),
+                    GuildEngineTheme.TEXT_MUTED,
+                    0.56f
+            ).rightAligned());
+
+            int messageWidth = Math.max(80, rightColumnX - 39);
+            row.addChild(new UiText(
+                    frame,
+                    31,
                     18,
-                    getWidth() - 18,
+                    messageWidth,
                     11,
                     message.message(),
                     GuildEngineTheme.TEXT_PRIMARY,
-                    0.76f
+                    0.74f
             ));
+
+            if (canManageChat) {
+                row.addChild(new UiButton(
+                        frame,
+                        getWidth() - 30,
+                        8,
+                        24,
+                        18,
+                        Component.literal(message.pinned() ? "⌖" : "⌙"),
+                        () -> ClientPacketDistributor.sendToServer(
+                                DashboardActionPayload.setChatMessagePinned(message.id(), !message.pinned())
+                        )
+                ));
+            }
 
             rowsHost.addChild(row);
             y += ROW_HEIGHT + ROW_GAP;
         }
+    }
 
-        rangeText.setText(Component.translatable("gui.guildengine.chat.range", startIndex + 1, endExclusive, messages.size()));
+    private List<OrganizationDashboardPayload.ChatMessageView> visibleMessages() {
+        if (!pinnedOnly) {
+            return messages;
+        }
+
+        return messages.stream()
+                .filter(OrganizationDashboardPayload.ChatMessageView::pinned)
+                .toList();
     }
 
     private static Component roleDisplayName(OrganizationDashboardPayload.ChatMessageView message) {
@@ -195,7 +259,11 @@ public final class ScrollableChatMessageList extends UiSurface {
         return OrganizationRoleText.component(message.roleName(), fallbackTranslationKey);
     }
 
+    private static Component timeText(OrganizationDashboardPayload.ChatMessageView message) {
+        return Component.literal(TIME_FORMAT.format(Instant.ofEpochMilli(message.sentAtMillis())));
+    }
+
     private int maximumScrollOffset() {
-        return Math.max(0, messages.size() - VISIBLE_MESSAGES);
+        return Math.max(0, visibleMessages().size() - VISIBLE_MESSAGES);
     }
 }

@@ -880,5 +880,18 @@
   "gui.guildengine.mission.create.scope": "Open Scope",
   "gui.guildengine.mission.create.member_target": "Member Target",
   "gui.guildengine.create.emblem_button": "Edit",
-  "gui.guildengine.create.emblem_preview": "Draft Emblem"
+  "gui.guildengine.create.emblem_preview": "Draft Emblem",
+  "permission.guildengine.manage_chat": "Manage Chat",
+  "gui.guildengine.chat.messages": "Messages",
+  "gui.guildengine.chat.pins": "Pins",
+  "gui.guildengine.chat.pin": "Pin",
+  "gui.guildengine.chat.unpin": "Unpin",
+  "gui.guildengine.chat.pinned_empty": "No pinned messages yet.",
+  "gui.guildengine.chat.pinned_range": "Pinned %s-%s of %s",
+  "message.guildengine.chat.pinned": "Message pinned.",
+  "message.guildengine.chat.unpinned": "Message unpinned.",
+  "message.guildengine.chat.pin_no_permission": "You do not have permission to manage chat pins.",
+  "message.guildengine.chat.pin_missing": "That chat message could not be found.",
+  "message.guildengine.chat.pin_limit": "Pinned message limit reached (%s).",
+  "config.guildengine.server.chatHistoryLimit": "Chat History Limit"
 }

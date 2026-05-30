@@ -110,7 +110,7 @@ public record OrganizationDashboardPayload(
             RoleView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
 
     private static final StreamCodec<ByteBuf, List<ChatMessageView>> CHAT_MESSAGE_LIST_CODEC =
-            ChatMessageView.STREAM_CODEC.apply(ByteBufCodecs.list(64));
+            ChatMessageView.STREAM_CODEC.apply(ByteBufCodecs.list(200));
 
     private static final StreamCodec<ByteBuf, List<TreasuryCategoryView>> TREASURY_CATEGORY_LIST_CODEC =
             TreasuryCategoryView.STREAM_CODEC.apply(ByteBufCodecs.list(64));
@@ -615,15 +615,42 @@ public record OrganizationDashboardPayload(
         }
     }
 
-    public record ChatMessageView(String senderName, String roleId, String roleName, String message) {
+    public record ChatMessageView(
+            String id,
+            String senderId,
+            String senderName,
+            String roleId,
+            String roleName,
+            String message,
+            long sentAtMillis,
+            boolean pinned
+    ) {
         public static final StreamCodec<ByteBuf, ChatMessageView> STREAM_CODEC =
-                StreamCodec.composite(
-                        ByteBufCodecs.STRING_UTF8, ChatMessageView::senderName,
-                        ByteBufCodecs.STRING_UTF8, ChatMessageView::roleId,
-                        ByteBufCodecs.STRING_UTF8, ChatMessageView::roleName,
-                        ByteBufCodecs.STRING_UTF8, ChatMessageView::message,
-                        ChatMessageView::new
-                );
+                StreamCodec.ofMember(ChatMessageView::encode, ChatMessageView::decode);
+
+        private void encode(ByteBuf buffer) {
+            ByteBufCodecs.STRING_UTF8.encode(buffer, id);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, senderId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, senderName);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, roleId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, roleName);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, message);
+            ByteBufCodecs.VAR_LONG.encode(buffer, sentAtMillis);
+            ByteBufCodecs.BOOL.encode(buffer, pinned);
+        }
+
+        private static ChatMessageView decode(ByteBuf buffer) {
+            return new ChatMessageView(
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_LONG.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer)
+            );
+        }
     }
 
     public record TreasuryCategoryView(

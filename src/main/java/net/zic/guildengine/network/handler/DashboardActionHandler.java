@@ -105,6 +105,9 @@ public final class DashboardActionHandler {
             case DashboardActionPayload.SEND_CHAT_MESSAGE ->
                     OrganizationDashboardActions.sendChatMessage(player, manager, payload.value());
 
+            case DashboardActionPayload.SET_CHAT_MESSAGE_PINNED ->
+                    OrganizationDashboardActions.setChatMessagePinned(player, manager, payload.targetId(), payload.enabled());
+
             case DashboardActionPayload.CREATE_ROLE ->
                     OrganizationDashboardActions.createRole(player, manager, payload.value());
 

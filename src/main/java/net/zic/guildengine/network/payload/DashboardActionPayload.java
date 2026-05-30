@@ -33,6 +33,7 @@ public record DashboardActionPayload(
     public static final String SET_LEADER_TITLE = "set_leader_title";
     public static final String SET_MOTTO = "set_motto";
     public static final String SEND_CHAT_MESSAGE = "send_chat_message";
+    public static final String SET_CHAT_MESSAGE_PINNED = "set_chat_message_pinned";
     public static final String CREATE_ROLE = "create_role";
     public static final String RENAME_ROLE = "rename_role";
     public static final String DELETE_ROLE = "delete_role";
@@ -179,6 +180,10 @@ public record DashboardActionPayload(
 
     public static DashboardActionPayload sendChatMessage(String message) {
         return simple(SEND_CHAT_MESSAGE, "", message, false);
+    }
+
+    public static DashboardActionPayload setChatMessagePinned(String messageId, boolean pinned) {
+        return simple(SET_CHAT_MESSAGE_PINNED, messageId, "", pinned);
     }
 
     public static DashboardActionPayload createRole(String displayName) {

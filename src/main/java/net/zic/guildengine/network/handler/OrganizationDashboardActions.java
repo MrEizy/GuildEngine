@@ -599,6 +599,51 @@ public final class OrganizationDashboardActions {
         }
     }
 
+
+    public static void setChatMessagePinned(
+            ServerPlayer sender,
+            OrganizationManager manager,
+            String messageIdValue,
+            boolean pinned
+    ) {
+        if (!Config.ENABLE_CHAT.get()) {
+            notice(sender, "message.guildengine.chat.disabled");
+            return;
+        }
+
+        UUID messageId = parseUuid(sender, messageIdValue);
+
+        if (messageId == null) {
+            return;
+        }
+
+        Optional<Organization> result =
+                manager.findOrganizationForPlayer(sender.getUUID());
+
+        if (result.isEmpty()) {
+            notice(sender, "message.guildengine.chat.members_only", singular());
+            return;
+        }
+
+        OrganizationChatService.PinStatus status =
+                OrganizationChatService.get(sender.level().getServer()).setPinned(
+                        result.get(),
+                        sender.getUUID(),
+                        messageId,
+                        pinned
+                );
+
+        switch (status) {
+            case SUCCESS -> notice(sender, pinned
+                    ? "message.guildengine.chat.pinned"
+                    : "message.guildengine.chat.unpinned");
+            case NOT_A_MEMBER -> notice(sender, "message.guildengine.chat.not_member", singular());
+            case NO_PERMISSION -> notice(sender, "message.guildengine.chat.pin_no_permission");
+            case MESSAGE_NOT_FOUND -> notice(sender, "message.guildengine.chat.pin_missing");
+            case PIN_LIMIT_REACHED -> notice(sender, "message.guildengine.chat.pin_limit", OrganizationChatService.MAX_PINNED_MESSAGES);
+        }
+    }
+
     public static void sendChatMessage(
             ServerPlayer sender,
             OrganizationManager manager,

@@ -2,6 +2,7 @@ package net.zic.guildengine.organization;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.zic.guildengine.chat.OrganizationChatMessage;
 import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
 import net.zic.guildengine.emblem.OrganizationEmblem;
@@ -61,6 +62,10 @@ public final class Organization {
                             .optionalFieldOf("missions", List.of())
                             .forGetter(Organization::missionsForSaving),
 
+                    OrganizationChatMessage.CODEC.listOf()
+                            .optionalFieldOf("chat_messages", List.of())
+                            .forGetter(Organization::chatMessagesForSaving),
+
                     OrganizationEmblem.CODEC
                             .optionalFieldOf("emblem", OrganizationEmblem.defaultEmblem())
                             .forGetter(Organization::emblemForSaving),
@@ -80,6 +85,7 @@ public final class Organization {
     private final Map<UUID, OrganizationInvitation> invitations;
     private final Map<String, OrganizationRole> roles;
     private final Map<UUID, OrganizationMission> missions;
+    private final Map<UUID, OrganizationChatMessage> chatMessages;
     private final OrganizationSettings settings;
 
     private String name;
@@ -97,6 +103,7 @@ public final class Organization {
             List<OrganizationRole> savedRoles,
             OrganizationSettings savedSettings,
             List<OrganizationMission> savedMissions,
+            List<OrganizationChatMessage> savedChatMessages,
             OrganizationEmblem savedEmblem,
             OrganizationTreasury savedTreasury,
             String savedTierId
@@ -109,6 +116,7 @@ public final class Organization {
         this.invitations = new LinkedHashMap<>();
         this.roles = new LinkedHashMap<>();
         this.missions = new LinkedHashMap<>();
+        this.chatMessages = new LinkedHashMap<>();
         this.settings = savedSettings.copy();
         this.tierId = savedTierId;
         this.emblem = savedEmblem;
@@ -123,6 +131,10 @@ public final class Organization {
             if (mission.status() != MissionStatus.CANCELLED) {
                 missions.put(mission.id(), mission);
             }
+        }
+
+        for (OrganizationChatMessage chatMessage : savedChatMessages) {
+            chatMessages.put(chatMessage.id(), chatMessage);
         }
 
         ensureDefaultRoles();
@@ -199,6 +211,7 @@ public final class Organization {
                 preset.createRoles(),
                 OrganizationSettings.create(defaultFriendlyFire, defaultMemberLimit, preset.leaderTitle(defaultLeaderTitle), motto),
                 List.of(),
+                List.of(),
                 emblem == null ? OrganizationEmblem.defaultEmblem() : emblem,
                 OrganizationTreasury.empty(),
                 ""
@@ -248,6 +261,40 @@ public final class Organization {
 
     public Collection<OrganizationMission> missions() {
         return Collections.unmodifiableCollection(missions.values());
+    }
+
+    public List<OrganizationChatMessage> chatMessages() {
+        return List.copyOf(chatMessages.values());
+    }
+
+    public List<OrganizationChatMessage> pinnedChatMessages() {
+        return chatMessages.values().stream()
+                .filter(OrganizationChatMessage::pinned)
+                .toList();
+    }
+
+    public OrganizationChatMessage chatMessage(UUID messageId) {
+        return chatMessages.get(messageId);
+    }
+
+    public void addChatMessage(OrganizationChatMessage message, int historyLimit) {
+        chatMessages.put(message.id(), message);
+        trimChatHistory(historyLimit);
+    }
+
+    public boolean setChatMessagePinned(UUID messageId, boolean pinned) {
+        OrganizationChatMessage message = chatMessages.get(messageId);
+
+        if (message == null || message.pinned() == pinned) {
+            return false;
+        }
+
+        chatMessages.put(messageId, message.withPinned(pinned));
+        return true;
+    }
+
+    public void clearChatMessages() {
+        chatMessages.clear();
     }
 
     public OrganizationMission getMission(UUID missionId) {
@@ -516,6 +563,24 @@ public final class Organization {
         this.name = newName;
     }
 
+    private void trimChatHistory(int historyLimit) {
+        int limit = Math.max(10, historyLimit);
+
+        while (chatMessages.size() > limit) {
+            UUID removableId = chatMessages.values().stream()
+                    .filter(message -> !message.pinned())
+                    .map(OrganizationChatMessage::id)
+                    .findFirst()
+                    .orElseGet(() -> chatMessages.keySet().stream().findFirst().orElse(null));
+
+            if (removableId == null) {
+                return;
+            }
+
+            chatMessages.remove(removableId);
+        }
+    }
+
     private void ensureDefaultRoles() {
         OrganizationRole savedOwner = roles.get(OWNER_ROLE_ID);
 
@@ -546,6 +611,10 @@ public final class Organization {
 
     private List<OrganizationMission> missionsForSaving() {
         return List.copyOf(missions.values());
+    }
+
+    private List<OrganizationChatMessage> chatMessagesForSaving() {
+        return List.copyOf(chatMessages.values());
     }
 
     private OrganizationSettings settingsForSaving() {
