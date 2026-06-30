@@ -103,29 +103,8 @@ public final class TerritoryManager {
         List<TerritoryInfluenceContext> contexts = new ArrayList<>();
 
         for (TerritoryAnchor anchor : findInfluencingAnchors(level, position)) {
-            Optional<Organization> organizationResult = data.findById(anchor.organizationId());
-            if (organizationResult.isEmpty()) {
-                continue;
-            }
-
-            Organization organization = organizationResult.get();
-            TerritoryRelationship relationship = resolveRelationship(organization, viewerPlayerId);
-            double distance = Math.sqrt(anchor.position().distSqr(position));
-
-            contexts.add(new TerritoryInfluenceContext(
-                    anchor.id(),
-                    organization.id(),
-                    organization.name(),
-                    anchor.displayName(),
-                    anchor.dimensionId(),
-                    anchor.position(),
-                    anchor.tierLevel(),
-                    anchor.radiusChunks(),
-                    anchor.coveredChunkCount(),
-                    distance,
-                    relationship,
-                    anchor.sourceBlockId()
-            ));
+            createInfluenceContext(anchor, position, viewerPlayerId, null)
+                    .ifPresent(contexts::add);
         }
 
         return List.copyOf(contexts);
@@ -160,28 +139,8 @@ public final class TerritoryManager {
 
             data.findInfluencingTerritoryAnchors(dimensionId, chunk).stream()
                     .sorted(PRIMARY_INFLUENCE_ORDER)
-                    .forEach(anchor -> data.findById(anchor.organizationId()).ifPresent(organization -> {
-                        TerritoryRelationship relationship = relationshipCache.computeIfAbsent(
-                                organization.id(),
-                                ignored -> resolveRelationship(organization, viewerPlayerId)
-                        );
-                        double distance = Math.sqrt(anchor.position().distSqr(position));
-
-                        contexts.add(new TerritoryInfluenceContext(
-                                anchor.id(),
-                                organization.id(),
-                                organization.name(),
-                                anchor.displayName(),
-                                anchor.dimensionId(),
-                                anchor.position(),
-                                anchor.tierLevel(),
-                                anchor.radiusChunks(),
-                                anchor.coveredChunkCount(),
-                                distance,
-                                relationship,
-                                anchor.sourceBlockId()
-                        ));
-                    }));
+                    .forEach(anchor -> createInfluenceContext(anchor, position, viewerPlayerId, relationshipCache)
+                            .ifPresent(contexts::add));
 
             return List.copyOf(contexts);
         }
@@ -537,6 +496,42 @@ public final class TerritoryManager {
             }
         }
         return false;
+    }
+
+    private Optional<TerritoryInfluenceContext> createInfluenceContext(
+            TerritoryAnchor anchor,
+            BlockPos position,
+            UUID viewerPlayerId,
+            Map<UUID, TerritoryRelationship> relationshipCache
+    ) {
+        Optional<Organization> organizationResult = data.findById(anchor.organizationId());
+        if (organizationResult.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Organization organization = organizationResult.get();
+        TerritoryRelationship relationship = relationshipCache == null
+                ? resolveRelationship(organization, viewerPlayerId)
+                : relationshipCache.computeIfAbsent(
+                        organization.id(),
+                        ignored -> resolveRelationship(organization, viewerPlayerId)
+                );
+        double distance = Math.sqrt(anchor.position().distSqr(position));
+
+        return Optional.of(new TerritoryInfluenceContext(
+                anchor.id(),
+                organization.id(),
+                organization.name(),
+                anchor.displayName(),
+                anchor.dimensionId(),
+                anchor.position(),
+                anchor.tierLevel(),
+                anchor.radiusChunks(),
+                anchor.coveredChunkCount(),
+                distance,
+                relationship,
+                anchor.sourceBlockId()
+        ));
     }
 
     private TerritoryRelationship resolveRelationship(Organization controllingOrganization, UUID viewerPlayerId) {

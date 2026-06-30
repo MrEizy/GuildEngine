@@ -25,6 +25,7 @@ import net.zic.guildengine.common.block.ModBlockEntities;
 import net.zic.guildengine.common.item.ModItems;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.territory.TerritoryManager;
 
 
@@ -51,12 +52,11 @@ public final class OrganizationFlagBlock extends Block implements EntityBlock {
             return state;
         }
 
-        TerritoryManager.PlacementStatus status =
-                TerritoryManager.get(serverLevel.getServer()).checkPlacement(
-                        player,
-                        serverLevel,
-                        context.getClickedPos()
-                );
+        TerritoryManager.PlacementStatus status = TerritoryApi.checkStandardPlacement(
+                player,
+                serverLevel,
+                context.getClickedPos()
+        );
 
         if (status != TerritoryManager.PlacementStatus.SUCCESS) {
             notifyPlacementFailure(player, status);
@@ -82,13 +82,12 @@ public final class OrganizationFlagBlock extends Block implements EntityBlock {
             return;
         }
 
-        TerritoryManager.PlacementStatus status =
-                TerritoryManager.get(serverLevel.getServer()).establishAnchor(
-                        player,
-                        serverLevel,
-                        position,
-                        blockEntity
-                );
+        TerritoryManager.PlacementStatus status = TerritoryApi.establishOrganizationFlag(
+                player,
+                serverLevel,
+                position,
+                blockEntity
+        );
 
         if (status != TerritoryManager.PlacementStatus.SUCCESS) {
             serverLevel.removeBlock(position, false);

@@ -8,6 +8,7 @@ import net.zic.guildengine.Config;
 import net.zic.guildengine.alliance.AllianceManager;
 import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.api.territory.TerritoryInfluenceContext;
+import net.zic.guildengine.api.territory.TerritoryMapTerrainSample;
 import net.zic.guildengine.activity.OrganizationActivityLogEntry;
 import net.zic.guildengine.chat.OrganizationChatMessage;
 import net.zic.guildengine.chat.OrganizationChatService;
@@ -801,13 +802,26 @@ public final class OrganizationDashboardSnapshotFactory {
                 int chunkX = centerChunkX + relativeX;
                 int chunkZ = centerChunkZ + relativeZ;
                 boolean playerChunk = chunkX == playerChunkX && chunkZ == playerChunkZ;
+                TerritoryMapTerrainSample terrain = TerritoryApi.sampleTerrainForMap(
+                        player.level(),
+                        chunkX,
+                        chunkZ
+                );
 
                 List<TerritoryInfluenceContext> influences = influenceQuery.findInfluencesAt(
                         new BlockPos(chunkX << 4, sampleY, chunkZ << 4)
                 );
 
                 if (influences.isEmpty()) {
-                    cells.add(TerritoryMapChunkView.empty(chunkX, chunkZ, playerChunk));
+                    cells.add(TerritoryMapChunkView.empty(
+                            chunkX,
+                            chunkZ,
+                            terrain.argbColor(),
+                            terrain.height(),
+                            terrain.surfaceBlockId(),
+                            terrain.loaded(),
+                            playerChunk
+                    ));
                     continue;
                 }
 
@@ -825,6 +839,10 @@ public final class OrganizationDashboardSnapshotFactory {
                 cells.add(new TerritoryMapChunkView(
                         chunkX,
                         chunkZ,
+                        terrain.argbColor(),
+                        terrain.height(),
+                        terrain.surfaceBlockId(),
+                        terrain.loaded(),
                         context.viewerRelationship().name(),
                         context.organizationName(),
                         context.anchorName(),

@@ -13,4 +13,7 @@ public interface TerritoryIntegrationListener {
 
     public default void onAnchorRenamed(TerritoryAnchorEvent event) {
     }
+
+    public default void onInfluenceChanged(TerritoryInfluenceChangedEvent event) {
+    }
 }

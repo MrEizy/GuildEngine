@@ -8,12 +8,18 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.zic.guildengine.ClientConfig;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
 import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
+import net.zic.guildengine.emblem.EmblemLayer;
+import net.zic.guildengine.emblem.EmblemSymbol;
 import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.territory.TerritoryTier;
 
 
 public final class OrganizationFlagBlockEntityRenderer implements
@@ -24,9 +30,9 @@ public final class OrganizationFlagBlockEntityRenderer implements
     private static final float CLOTH_WIDTH = 10.35F / 16.0F;
     private static final float CLOTH_HEIGHT = 9.85F / 16.0F;
 
-
     private static final float FRONT_Z = 7.16F / 16.0F;
     private static final float BACK_Z = 8.84F / 16.0F;
+    private static final int CURTAIN_SEGMENTS = 16;
 
     public OrganizationFlagBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -34,6 +40,10 @@ public final class OrganizationFlagBlockEntityRenderer implements
     @Override
     public OrganizationFlagRenderState createRenderState() {
         return new OrganizationFlagRenderState();
+    }
+
+    public int getViewDistance() {
+        return 256;
     }
 
     @Override
@@ -54,6 +64,21 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
         state.emblem = blockEntity.emblem();
         state.displayName = blockEntity.displayName();
+        state.tierLevel = blockEntity.tierLevel();
+
+        BlockPos position = blockEntity.getBlockPos();
+        state.blockX = position.getX();
+        state.blockY = position.getY();
+        state.blockZ = position.getZ();
+
+        Level level = blockEntity.getLevel();
+        if (level != null) {
+            state.minimumY = level.getMinY();
+            state.maximumY = level.getMaxY();
+        } else {
+            state.minimumY = position.getY();
+            state.maximumY = position.getY() + 96;
+        }
     }
 
     @Override
@@ -66,6 +91,14 @@ public final class OrganizationFlagBlockEntityRenderer implements
         OrganizationEmblem emblem = state.emblem == null
                 ? OrganizationEmblem.defaultEmblem()
                 : state.emblem;
+
+        if (ClientConfig.TERRITORY_INFLUENCE_BEACONS.get()) {
+            collector.submitCustomGeometry(
+                    poseStack,
+                    RenderTypes.debugQuads(),
+                    (pose, buffer) -> drawInfluenceCurtain(pose, buffer, state, emblem)
+            );
+        }
 
         EmblemRenderPlan decal = EmblemRasterizer.flattenedDetailed(emblem);
 
@@ -118,6 +151,77 @@ public final class OrganizationFlagBlockEntityRenderer implements
             vertex(pose, buffer, x1, y2, z, primitive.color());
             vertex(pose, buffer, x2, y2, z, primitive.color());
         }
+    }
+
+    private static void drawInfluenceCurtain(
+            PoseStack.Pose pose,
+            VertexConsumer buffer,
+            OrganizationFlagRenderState state,
+            OrganizationEmblem emblem
+    ) {
+        int radiusChunks = TerritoryTier.fromLevel(state.tierLevel).radiusChunks();
+        int centerChunkX = state.blockX >> 4;
+        int centerChunkZ = state.blockZ >> 4;
+
+        float minX = ((centerChunkX - radiusChunks) << 4) - state.blockX;
+        float maxX = ((centerChunkX + radiusChunks + 1) << 4) - state.blockX;
+        float minZ = ((centerChunkZ - radiusChunks) << 4) - state.blockZ;
+        float maxZ = ((centerChunkZ + radiusChunks + 1) << 4) - state.blockZ;
+        float bottomY = state.minimumY - state.blockY;
+        float topY = state.maximumY - state.blockY;
+        int baseColor = emblemMainColor(emblem);
+
+        drawVerticalGradientWall(pose, buffer, minX, minZ, maxX, minZ, bottomY, topY, baseColor);
+        drawVerticalGradientWall(pose, buffer, maxX, minZ, maxX, maxZ, bottomY, topY, baseColor);
+        drawVerticalGradientWall(pose, buffer, maxX, maxZ, minX, maxZ, bottomY, topY, baseColor);
+        drawVerticalGradientWall(pose, buffer, minX, maxZ, minX, minZ, bottomY, topY, baseColor);
+    }
+
+    private static void drawVerticalGradientWall(
+            PoseStack.Pose pose,
+            VertexConsumer buffer,
+            float x1,
+            float z1,
+            float x2,
+            float z2,
+            float bottomY,
+            float topY,
+            int baseColor
+    ) {
+        float height = Math.max(1.0F, topY - bottomY);
+
+        for (int segment = 0; segment < CURTAIN_SEGMENTS; segment++) {
+            float lowerFraction = segment / (float) CURTAIN_SEGMENTS;
+            float upperFraction = (segment + 1) / (float) CURTAIN_SEGMENTS;
+            float y1 = bottomY + height * lowerFraction;
+            float y2 = bottomY + height * upperFraction;
+            int lowerColor = withAlpha(baseColor, alphaAt(lowerFraction));
+            int upperColor = withAlpha(baseColor, alphaAt(upperFraction));
+
+            vertex(pose, buffer, x1, y1, z1, lowerColor);
+            vertex(pose, buffer, x2, y1, z2, lowerColor);
+            vertex(pose, buffer, x2, y2, z2, upperColor);
+            vertex(pose, buffer, x1, y2, z1, upperColor);
+        }
+    }
+
+    private static int alphaAt(float fraction) {
+        float fade = 1.0F - Math.max(0.0F, Math.min(1.0F, fraction));
+        return Math.max(10, Math.round(104.0F * fade * fade));
+    }
+
+    private static int emblemMainColor(OrganizationEmblem emblem) {
+        for (EmblemLayer layer : emblem.layers()) {
+            if (layer.symbol() != EmblemSymbol.NONE) {
+                return layer.color().argb();
+            }
+        }
+
+        return emblem.borderColor().argb();
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return ((alpha & 0xFF) << 24) | (color & 0x00FFFFFF);
     }
 
     private static void vertex(

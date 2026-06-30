@@ -4,6 +4,7 @@
 
 A 26.1.2 Minecraft mod by Zenith Interactive Creations (ZIC) that lets players create and manage organizations, assign and complete missions, 
 and mark out territory without actual the hassle of actual claiming.
+
 ## Downloads
 
 * [CurseForge]()

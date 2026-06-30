@@ -12,6 +12,7 @@ public final class ClientConfig {
     public static final ModConfigSpec.EnumValue<DashboardThemePreset> DASHBOARD_THEME;
     public static final ModConfigSpec.BooleanValue LARGE_TEXT;
     public static final ModConfigSpec.EnumValue<DashboardQuickAccessTarget> QUICK_ACCESS_PANEL;
+    public static final ModConfigSpec.BooleanValue TERRITORY_INFLUENCE_BEACONS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -43,6 +44,18 @@ public final class ClientConfig {
                 )
                 .translation("config.guildengine.client.quickAccessPanel")
                 .defineEnum("quickAccessPanel", DashboardQuickAccessTarget.DASHBOARD);
+
+        builder.pop();
+
+        builder.push("territory");
+
+        TERRITORY_INFLUENCE_BEACONS = builder
+                .comment(
+                        "Render translucent vertical influence curtains around loaded organization standards.",
+                        "The curtain uses the standard's emblem colour and fades as it rises."
+                )
+                .translation("config.guildengine.client.territoryInfluenceBeacons")
+                .define("territoryInfluenceBeacons", true);
 
         builder.pop();
 

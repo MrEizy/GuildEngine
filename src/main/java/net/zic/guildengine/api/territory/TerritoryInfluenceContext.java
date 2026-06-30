@@ -28,7 +28,55 @@ public record TerritoryInfluenceContext(
         return viewerRelationship == TerritoryRelationship.ALLIED;
     }
 
+    public boolean viewerIsForeign() {
+        return viewerRelationship == TerritoryRelationship.FOREIGN;
+    }
+
+    public int centerChunkX() {
+        return anchorPosition.getX() >> 4;
+    }
+
+    public int centerChunkZ() {
+        return anchorPosition.getZ() >> 4;
+    }
+
+    public int minimumChunkX() {
+        return centerChunkX() - radiusChunks;
+    }
+
+    public int maximumChunkX() {
+        return centerChunkX() + radiusChunks;
+    }
+
+    public int minimumChunkZ() {
+        return centerChunkZ() - radiusChunks;
+    }
+
+    public int maximumChunkZ() {
+        return centerChunkZ() + radiusChunks;
+    }
+
+    public int minimumBlockX() {
+        return minimumChunkX() << 4;
+    }
+
+    public int maximumBlockX() {
+        return ((maximumChunkX() + 1) << 4) - 1;
+    }
+
+    public int minimumBlockZ() {
+        return minimumChunkZ() << 4;
+    }
+
+    public int maximumBlockZ() {
+        return ((maximumChunkZ() + 1) << 4) - 1;
+    }
+
     public boolean usesBuiltInStandard() {
         return TerritoryAnchor.BUILT_IN_STANDARD_BLOCK_ID.equals(sourceBlockId);
+    }
+
+    public boolean usesBuiltInOrganizationFlag() {
+        return usesBuiltInStandard();
     }
 }

@@ -1004,6 +1004,10 @@ public record OrganizationDashboardPayload(
     public record TerritoryMapChunkView(
             int chunkX,
             int chunkZ,
+            int terrainColor,
+            int terrainHeight,
+            String terrainBlockId,
+            boolean terrainLoaded,
             String relationshipId,
             String organizationName,
             String anchorName,
@@ -1017,15 +1021,28 @@ public record OrganizationDashboardPayload(
         public static final StreamCodec<ByteBuf, TerritoryMapChunkView> STREAM_CODEC =
                 StreamCodec.ofMember(TerritoryMapChunkView::encode, TerritoryMapChunkView::decode);
 
-        public static TerritoryMapChunkView empty(int chunkX, int chunkZ, boolean playerChunk) {
+        public static TerritoryMapChunkView empty(
+                int chunkX,
+                int chunkZ,
+                int terrainColor,
+                int terrainHeight,
+                String terrainBlockId,
+                boolean terrainLoaded,
+                boolean playerChunk
+        ) {
             return new TerritoryMapChunkView(
-                    chunkX, chunkZ, "NONE", "", "", "", false, 0, 0, playerChunk, EmblemView.defaultView()
+                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded,
+                    "NONE", "", "", "", false, 0, 0, playerChunk, EmblemView.defaultView()
             );
         }
 
         private void encode(ByteBuf buffer) {
             ByteBufCodecs.VAR_INT.encode(buffer, chunkX);
             ByteBufCodecs.VAR_INT.encode(buffer, chunkZ);
+            ByteBufCodecs.VAR_INT.encode(buffer, terrainColor);
+            ByteBufCodecs.VAR_INT.encode(buffer, terrainHeight);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, terrainBlockId);
+            ByteBufCodecs.BOOL.encode(buffer, terrainLoaded);
             ByteBufCodecs.STRING_UTF8.encode(buffer, relationshipId);
             ByteBufCodecs.STRING_UTF8.encode(buffer, organizationName);
             ByteBufCodecs.STRING_UTF8.encode(buffer, anchorName);
@@ -1041,6 +1058,10 @@ public record OrganizationDashboardPayload(
             return new TerritoryMapChunkView(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),

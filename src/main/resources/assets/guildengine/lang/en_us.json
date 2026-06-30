@@ -960,5 +960,8 @@
   "gui.guildengine.activity.action.chat_message_pinned": "Message pinned",
   "gui.guildengine.activity.action.chat_message_unpinned": "Message unpinned",
   "gui.guildengine.activity.action.unknown": "Unknown activity",
-  "gui.guildengine.control.back": "Back"
+  "gui.guildengine.control.back": "Back",
+  "config.guildengine.client.territoryInfluenceBeacons": "Territory Influence Beacons",
+  "gui.guildengine.territory.map.surface": "%s at y=%s",
+  "gui.guildengine.territory.map.unloaded_surface": "Terrain not loaded"
 }

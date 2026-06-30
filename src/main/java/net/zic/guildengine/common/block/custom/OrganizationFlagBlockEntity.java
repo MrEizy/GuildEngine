@@ -16,6 +16,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.zic.guildengine.common.block.ModBlockEntities;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.organization.OrganizationManager;
+import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.territory.TerritoryAnchor;
 
@@ -145,9 +146,7 @@ public final class OrganizationFlagBlockEntity extends BlockEntity {
         super.preRemoveSideEffects(position, state);
 
         if (anchorId != null && level instanceof ServerLevel serverLevel) {
-            net.zic.guildengine.territory.TerritoryManager
-                    .get(serverLevel.getServer())
-                    .removeAnchor(anchorId);
+            TerritoryApi.removeAnchor(serverLevel.getServer(), anchorId);
         }
     }
 }

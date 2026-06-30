@@ -134,6 +134,42 @@ public record TerritoryAnchor(
         return tier().coveredChunkCount();
     }
 
+    public int minimumChunkX() {
+        return centerChunk().x() - radiusChunks();
+    }
+
+    public int maximumChunkX() {
+        return centerChunk().x() + radiusChunks();
+    }
+
+    public int minimumChunkZ() {
+        return centerChunk().z() - radiusChunks();
+    }
+
+    public int maximumChunkZ() {
+        return centerChunk().z() + radiusChunks();
+    }
+
+    public int minimumBlockX() {
+        return minimumChunkX() << 4;
+    }
+
+    public int maximumBlockX() {
+        return ((maximumChunkX() + 1) << 4) - 1;
+    }
+
+    public int minimumBlockZ() {
+        return minimumChunkZ() << 4;
+    }
+
+    public int maximumBlockZ() {
+        return ((maximumChunkZ() + 1) << 4) - 1;
+    }
+
+    public boolean isBuiltInOrganizationFlag() {
+        return usesBuiltInStandard();
+    }
+
     public boolean isInDimension(String testedDimensionId) {
         return dimensionId.equals(testedDimensionId);
     }

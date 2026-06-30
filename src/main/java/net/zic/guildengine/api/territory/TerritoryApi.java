@@ -1,13 +1,19 @@
 package net.zic.guildengine.api.territory;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.territory.TerritoryAnchor;
 import net.zic.guildengine.territory.TerritoryManager;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 
@@ -17,6 +23,41 @@ public final class TerritoryApi {
             new CopyOnWriteArrayList<>();
 
     private TerritoryApi() {
+    }
+
+    public static Optional<TerritoryAnchor> findAnchor(
+            MinecraftServer server,
+            UUID anchorId
+    ) {
+        return TerritoryManager.get(server).findAnchor(anchorId);
+    }
+
+    public static Optional<TerritoryAnchor> findAnchorAt(
+            ServerLevel level,
+            BlockPos position
+    ) {
+        return TerritoryManager.get(level.getServer()).findAnchorAt(level, position);
+    }
+
+    public static List<TerritoryAnchor> findAnchorsFor(
+            MinecraftServer server,
+            UUID organizationId
+    ) {
+        return TerritoryManager.get(server).anchorsFor(organizationId);
+    }
+
+    public static List<TerritoryAnchor> findInfluencingAnchors(
+            ServerLevel level,
+            BlockPos position
+    ) {
+        return TerritoryManager.get(level.getServer()).findInfluencingAnchors(level, position);
+    }
+
+    public static Optional<TerritoryAnchor> findPrimaryAnchorAt(
+            ServerLevel level,
+            BlockPos position
+    ) {
+        return TerritoryManager.get(level.getServer()).findInfluencingAnchor(level, position);
     }
 
     public static Optional<TerritoryInfluenceContext> findInfluenceAt(
@@ -61,10 +102,103 @@ public final class TerritoryApi {
         return findInfluencesAt(viewer, viewer.blockPosition());
     }
 
+    public static TerritoryManager.InfluenceQuery createInfluenceQuery(
+            ServerLevel level,
+            UUID viewerPlayerId
+    ) {
+        return TerritoryManager.get(level.getServer()).createInfluenceQuery(level, viewerPlayerId);
+    }
+
+    public static TerritoryManager.PlacementStatus checkStandardPlacement(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos position
+    ) {
+        return TerritoryManager.get(level.getServer()).checkPlacement(player, level, position);
+    }
+
+    public static TerritoryManager.PlacementStatus establishOrganizationFlag(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos position,
+            OrganizationFlagBlockEntity blockEntity
+    ) {
+        return TerritoryManager.get(level.getServer()).establishAnchor(player, level, position, blockEntity);
+    }
+
+    public static TerritoryManager.PlacementStatus establishTaggedStandard(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos position,
+            String sourceBlockId
+    ) {
+        return TerritoryManager.get(level.getServer()).establishTaggedStandard(player, level, position, sourceBlockId);
+    }
+
+    public static TerritoryManager.UpgradeStatus upgradeAnchor(
+            ServerPlayer player,
+            UUID anchorId
+    ) {
+        return TerritoryManager.get(player.level().getServer()).upgradeAnchor(player, anchorId);
+    }
+
+    public static TerritoryManager.RenameStatus renameAnchor(
+            ServerPlayer player,
+            UUID anchorId,
+            String requestedName
+    ) {
+        return TerritoryManager.get(player.level().getServer()).renameAnchor(player, anchorId, requestedName);
+    }
+
+    public static Optional<TerritoryAnchor> removeAnchor(
+            MinecraftServer server,
+            UUID anchorId
+    ) {
+        return TerritoryManager.get(server).removeAnchor(anchorId);
+    }
+
+    public static Optional<TerritoryAnchor> removeAnchorAt(
+            ServerLevel level,
+            BlockPos position
+    ) {
+        return TerritoryManager.get(level.getServer()).removeAnchorAt(level, position);
+    }
+
+    public static TerritoryMapTerrainSample sampleTerrainForMap(
+            ServerLevel level,
+            int chunkX,
+            int chunkZ
+    ) {
+        BlockPos chunkCentre = new BlockPos((chunkX << 4) + 8, level.getSeaLevel(), (chunkZ << 4) + 8);
+        if (!level.hasChunkAt(chunkCentre)) {
+            return TerritoryMapTerrainSample.unloaded();
+        }
+
+        int x = (chunkX << 4) + 8;
+        int z = (chunkZ << 4) + 8;
+        int topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        int surfaceY = Math.max(level.getMinY(), topY - 1);
+        BlockPos surfacePosition = new BlockPos(x, surfaceY, z);
+        BlockState state = level.getBlockState(surfacePosition);
+        var surfaceBlockKey = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        String surfaceBlockId = surfaceBlockKey == null ? "" : surfaceBlockKey.toString();
+
+        return new TerritoryMapTerrainSample(
+                terrainColor(surfaceBlockId, surfaceY, level.getSeaLevel()),
+                surfaceY,
+                surfaceBlockId,
+                true
+        );
+    }
+
     public static void registerListener(TerritoryIntegrationListener listener) {
         if (listener != null) {
             LISTENERS.add(listener);
         }
+    }
+
+    public static void unregisterListener(TerritoryIntegrationListener listener) {
+        LISTENERS.remove(listener);
     }
 
     public static void publishAnchorEstablished(TerritoryAnchor anchor) {
@@ -73,6 +207,8 @@ public final class TerritoryApi {
         for (TerritoryIntegrationListener listener : LISTENERS) {
             listener.onAnchorEstablished(event);
         }
+
+        publishInfluenceChanged(event);
     }
 
     public static void publishAnchorRemoved(TerritoryAnchor anchor) {
@@ -81,6 +217,8 @@ public final class TerritoryApi {
         for (TerritoryIntegrationListener listener : LISTENERS) {
             listener.onAnchorRemoved(event);
         }
+
+        publishInfluenceChanged(event);
     }
 
     public static void publishAnchorUpgraded(TerritoryAnchor anchor) {
@@ -89,6 +227,8 @@ public final class TerritoryApi {
         for (TerritoryIntegrationListener listener : LISTENERS) {
             listener.onAnchorUpgraded(event);
         }
+
+        publishInfluenceChanged(event);
     }
 
     public static void publishAnchorRenamed(TerritoryAnchor anchor) {
@@ -97,9 +237,11 @@ public final class TerritoryApi {
         for (TerritoryIntegrationListener listener : LISTENERS) {
             listener.onAnchorRenamed(event);
         }
+
+        publishInfluenceChanged(event);
     }
 
-    private static TerritoryAnchorEvent eventFrom(TerritoryAnchor anchor) {
+    public static TerritoryAnchorEvent eventFrom(TerritoryAnchor anchor) {
         return new TerritoryAnchorEvent(
                 anchor.id(),
                 anchor.organizationId(),
@@ -110,5 +252,57 @@ public final class TerritoryApi {
                 anchor.radiusChunks(),
                 anchor.sourceBlockId()
         );
+    }
+
+    private static void publishInfluenceChanged(TerritoryAnchorEvent anchor) {
+        TerritoryInfluenceChangedEvent event = new TerritoryInfluenceChangedEvent(
+                anchor,
+                minInfluenceCorner(anchor),
+                maxInfluenceCorner(anchor)
+        );
+
+        for (TerritoryIntegrationListener listener : LISTENERS) {
+            listener.onInfluenceChanged(event);
+        }
+    }
+
+    private static BlockPos minInfluenceCorner(TerritoryAnchorEvent anchor) {
+        return new BlockPos(anchor.minimumBlockX(), anchor.position().getY(), anchor.minimumBlockZ());
+    }
+
+    private static BlockPos maxInfluenceCorner(TerritoryAnchorEvent anchor) {
+        return new BlockPos(anchor.maximumBlockX(), anchor.position().getY(), anchor.maximumBlockZ());
+    }
+
+    private static int terrainColor(String blockId, int surfaceY, int seaLevel) {
+        int baseColor = baseTerrainColor(blockId, surfaceY, seaLevel);
+        int shade = Math.max(-26, Math.min(30, (surfaceY - seaLevel) / 3));
+        return 0xFF000000
+                | (shade((baseColor >> 16) & 0xFF, shade) << 16)
+                | (shade((baseColor >> 8) & 0xFF, shade) << 8)
+                | shade(baseColor & 0xFF, shade);
+    }
+
+    private static int baseTerrainColor(String blockId, int surfaceY, int seaLevel) {
+        String id = blockId == null ? "" : blockId;
+
+        if (id.contains("water") || surfaceY < seaLevel - 2) return 0x376E9D;
+        if (id.contains("lava")) return 0xD66A25;
+        if (id.contains("snow") || id.contains("ice")) return 0xDDEAF0;
+        if (id.contains("sand") || id.contains("sandstone") || id.contains("terracotta")) return 0xCDB67B;
+        if (id.contains("gravel")) return 0x817C72;
+        if (id.contains("stone") || id.contains("deepslate") || id.contains("ore")) return 0x737066;
+        if (id.contains("dirt") || id.contains("mud") || id.contains("podzol")) return 0x6A4B30;
+        if (id.contains("log") || id.contains("wood") || id.contains("stem")) return 0x755333;
+        if (id.contains("leaves") || id.contains("moss") || id.contains("vine")) return 0x326E35;
+        if (id.contains("grass") || id.contains("fern") || id.contains("flower")) return 0x4D8B39;
+        if (id.contains("netherrack") || id.contains("nylium")) return 0x7B2E30;
+        if (id.contains("end_stone")) return 0xD7D19A;
+
+        return 0x4F7F3B;
+    }
+
+    private static int shade(int component, int amount) {
+        return Math.max(0, Math.min(255, component + amount));
     }
 }

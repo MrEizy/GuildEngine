@@ -16,6 +16,9 @@ import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.emblem.EmblemLayer;
+import net.zic.guildengine.emblem.EmblemSymbol;
+import net.zic.guildengine.emblem.OrganizationEmblem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -182,11 +185,19 @@ public final class TerritoryInfluenceMap extends UiSurface {
             } else if (view.influenceCount() > 1) {
                 hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.overlap", view.influenceCount()));
                 hoverStandard.setTextColor(GuildEngineTheme.GOLD_MUTED);
+            } else if (view.playerChunk()) {
+                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.player_here"));
+                hoverStandard.setTextColor(GuildEngineTheme.JADE);
+            } else if (view.terrainLoaded()) {
+                hoverStandard.setText(Component.translatable(
+                        "gui.guildengine.territory.map.surface",
+                        shortBlockId(view.terrainBlockId()),
+                        view.terrainHeight()
+                ));
+                hoverStandard.setTextColor(GuildEngineTheme.TEXT_MUTED);
             } else {
-                hoverStandard.setText(view.playerChunk()
-                        ? Component.translatable("gui.guildengine.territory.map.player_here")
-                        : Component.empty());
-                hoverStandard.setTextColor(view.playerChunk() ? GuildEngineTheme.JADE : GuildEngineTheme.TEXT_MUTED);
+                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.unloaded_surface"));
+                hoverStandard.setTextColor(GuildEngineTheme.TEXT_MUTED);
             }
 
             hoverCoordinates.setText(view.playerChunk()
@@ -368,6 +379,15 @@ public final class TerritoryInfluenceMap extends UiSurface {
         return colon >= 0 ? dimensionId.substring(colon + 1) : dimensionId;
     }
 
+    private static String shortBlockId(String blockId) {
+        if (blockId == null || blockId.isBlank()) {
+            return "unknown";
+        }
+
+        int colon = blockId.indexOf(':');
+        return colon >= 0 ? blockId.substring(colon + 1).replace('_', ' ') : blockId.replace('_', ' ');
+    }
+
     private static final class MapCell extends HoverAwareButton {
         private final int cellSize;
         private final OrganizationDashboardPayload.TerritoryMapChunkView view;
@@ -401,16 +421,17 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
         @Override
         public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            int background = switch (view.relationshipId()) {
-                case "MEMBER" -> GuildEngineTheme.JADE_DARK;
-                case "ALLIED" -> 0xFF554724;
-                case "FOREIGN" -> GuildEngineTheme.DANGER_DARK;
-                default -> GuildEngineTheme.PANEL;
-            };
+            int background = view.terrainLoaded() ? view.terrainColor() : 0xFF16120E;
+            int influenceOverlay = influenceOverlay(view);
+            if (!"NONE".equals(view.relationshipId())) {
+                background = blend(background, influenceOverlay, view.anchorChunk() ? 0.46F : 0.31F);
+            }
 
-            int border = isHovered() ? GuildEngineTheme.BORDER_BRIGHT : GuildEngineTheme.BORDER;
+            int border = isHovered() ? GuildEngineTheme.BORDER_BRIGHT : darken(background, 34);
             if (view.anchorId().equals(selectedAnchorId) && view.anchorChunk()) {
                 border = GuildEngineTheme.GOLD;
+            } else if (view.anchorChunk()) {
+                border = emblemMainColor(view.emblem().toEmblem());
             } else if (view.playerChunk()) {
                 border = GuildEngineTheme.JADE;
             }
@@ -430,6 +451,48 @@ public final class TerritoryInfluenceMap extends UiSurface {
                 graphics.fill(center - 1, center - 3, center + 1, center + 4, GuildEngineTheme.JADE);
                 graphics.fill(center - 3, center - 1, center + 4, center + 1, GuildEngineTheme.JADE);
             }
+        }
+
+        private static int influenceOverlay(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+            return switch (view.relationshipId()) {
+                case "MEMBER" -> emblemMainColor(view.emblem().toEmblem());
+                case "ALLIED" -> GuildEngineTheme.GOLD_MUTED;
+                case "FOREIGN" -> GuildEngineTheme.DANGER;
+                default -> GuildEngineTheme.PANEL;
+            };
+        }
+
+        private static int emblemMainColor(OrganizationEmblem emblem) {
+            for (EmblemLayer layer : emblem.layers()) {
+                if (layer.symbol() != EmblemSymbol.NONE) {
+                    return opaque(layer.color().argb());
+                }
+            }
+
+            return opaque(emblem.borderColor().argb());
+        }
+
+        private static int blend(int bottom, int top, float amount) {
+            float acceptedAmount = Math.max(0.0F, Math.min(1.0F, amount));
+            int red = blendChannel((bottom >> 16) & 0xFF, (top >> 16) & 0xFF, acceptedAmount);
+            int green = blendChannel((bottom >> 8) & 0xFF, (top >> 8) & 0xFF, acceptedAmount);
+            int blue = blendChannel(bottom & 0xFF, top & 0xFF, acceptedAmount);
+            return 0xFF000000 | (red << 16) | (green << 8) | blue;
+        }
+
+        private static int darken(int color, int amount) {
+            int red = Math.max(0, ((color >> 16) & 0xFF) - amount);
+            int green = Math.max(0, ((color >> 8) & 0xFF) - amount);
+            int blue = Math.max(0, (color & 0xFF) - amount);
+            return 0xFF000000 | (red << 16) | (green << 8) | blue;
+        }
+
+        private static int blendChannel(int bottom, int top, float amount) {
+            return Math.round(bottom + (top - bottom) * amount);
+        }
+
+        private static int opaque(int color) {
+            return 0xFF000000 | (color & 0x00FFFFFF);
         }
     }
 
