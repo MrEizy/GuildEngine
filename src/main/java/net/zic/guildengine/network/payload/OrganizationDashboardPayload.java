@@ -137,6 +137,9 @@ public record OrganizationDashboardPayload(
     private static final StreamCodec<ByteBuf, List<TerritoryAnchorView>> TERRITORY_ANCHOR_LIST_CODEC =
             TerritoryAnchorView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
 
+    private static final StreamCodec<ByteBuf, List<Integer>> TERRITORY_MAP_SAMPLE_COLOR_LIST_CODEC =
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(256));
+
     private static final StreamCodec<ByteBuf, List<TerritoryMapChunkView>> TERRITORY_MAP_CHUNK_LIST_CODEC =
             TerritoryMapChunkView.STREAM_CODEC.apply(ByteBufCodecs.list(1024));
 
@@ -1008,6 +1011,7 @@ public record OrganizationDashboardPayload(
             int terrainHeight,
             String terrainBlockId,
             boolean terrainLoaded,
+            List<Integer> terrainPixels,
             String relationshipId,
             String organizationName,
             String anchorName,
@@ -1031,7 +1035,7 @@ public record OrganizationDashboardPayload(
                 boolean playerChunk
         ) {
             return new TerritoryMapChunkView(
-                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded,
+                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, List.of(),
                     "NONE", "", "", "", false, 0, 0, playerChunk, EmblemView.defaultView()
             );
         }
@@ -1043,6 +1047,7 @@ public record OrganizationDashboardPayload(
             ByteBufCodecs.VAR_INT.encode(buffer, terrainHeight);
             ByteBufCodecs.STRING_UTF8.encode(buffer, terrainBlockId);
             ByteBufCodecs.BOOL.encode(buffer, terrainLoaded);
+            TERRITORY_MAP_SAMPLE_COLOR_LIST_CODEC.encode(buffer, terrainPixels);
             ByteBufCodecs.STRING_UTF8.encode(buffer, relationshipId);
             ByteBufCodecs.STRING_UTF8.encode(buffer, organizationName);
             ByteBufCodecs.STRING_UTF8.encode(buffer, anchorName);
@@ -1062,6 +1067,7 @@ public record OrganizationDashboardPayload(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer),
+                    TERRITORY_MAP_SAMPLE_COLOR_LIST_CODEC.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),

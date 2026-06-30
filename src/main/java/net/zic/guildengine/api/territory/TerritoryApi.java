@@ -11,6 +11,7 @@ import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.territory.TerritoryAnchor;
 import net.zic.guildengine.territory.TerritoryManager;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 
 public final class TerritoryApi {
+
+    public static final int DEFAULT_MAP_SAMPLES_PER_CHUNK = 8;
 
     private static final List<TerritoryIntegrationListener> LISTENERS =
             new CopyOnWriteArrayList<>();
@@ -169,25 +172,41 @@ public final class TerritoryApi {
             int chunkX,
             int chunkZ
     ) {
+        return sampleTerrainForMap(level, chunkX, chunkZ, DEFAULT_MAP_SAMPLES_PER_CHUNK);
+    }
+
+    public static TerritoryMapTerrainSample sampleTerrainForMap(
+            ServerLevel level,
+            int chunkX,
+            int chunkZ,
+            int samplesPerChunk
+    ) {
         BlockPos chunkCentre = new BlockPos((chunkX << 4) + 8, level.getSeaLevel(), (chunkZ << 4) + 8);
         if (!level.hasChunkAt(chunkCentre)) {
             return TerritoryMapTerrainSample.unloaded();
         }
 
-        int x = (chunkX << 4) + 8;
-        int z = (chunkZ << 4) + 8;
-        int topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-        int surfaceY = Math.max(level.getMinY(), topY - 1);
-        BlockPos surfacePosition = new BlockPos(x, surfaceY, z);
-        BlockState state = level.getBlockState(surfacePosition);
-        var surfaceBlockKey = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        String surfaceBlockId = surfaceBlockKey == null ? "" : surfaceBlockKey.toString();
+        int acceptedSamples = Math.max(1, Math.min(16, samplesPerChunk));
+        int centerX = (chunkX << 4) + 8;
+        int centerZ = (chunkZ << 4) + 8;
+        TerrainPoint center = sampleTerrainPoint(level, centerX, centerZ);
+        List<Integer> colors = new ArrayList<>(acceptedSamples * acceptedSamples);
+
+        for (int zIndex = 0; zIndex < acceptedSamples; zIndex++) {
+            for (int xIndex = 0; xIndex < acceptedSamples; xIndex++) {
+                int blockX = (chunkX << 4) + Math.min(15, Math.max(0, (xIndex * 16 + 8) / acceptedSamples));
+                int blockZ = (chunkZ << 4) + Math.min(15, Math.max(0, (zIndex * 16 + 8) / acceptedSamples));
+                TerrainPoint point = sampleTerrainPoint(level, blockX, blockZ);
+                colors.add(point.color());
+            }
+        }
 
         return new TerritoryMapTerrainSample(
-                terrainColor(surfaceBlockId, surfaceY, level.getSeaLevel()),
-                surfaceY,
-                surfaceBlockId,
-                true
+                center.color(),
+                center.surfaceY(),
+                center.surfaceBlockId(),
+                true,
+                colors
         );
     }
 
@@ -254,6 +273,25 @@ public final class TerritoryApi {
         );
     }
 
+
+    private record TerrainPoint(int color, int surfaceY, String surfaceBlockId) {
+    }
+
+    private static TerrainPoint sampleTerrainPoint(ServerLevel level, int x, int z) {
+        int topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        int surfaceY = Math.max(level.getMinY(), topY - 1);
+        BlockPos surfacePosition = new BlockPos(x, surfaceY, z);
+        BlockState state = level.getBlockState(surfacePosition);
+        var surfaceBlockKey = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        String surfaceBlockId = surfaceBlockKey == null ? "" : surfaceBlockKey.toString();
+
+        return new TerrainPoint(
+                terrainColor(surfaceBlockId, surfaceY, level.getSeaLevel()),
+                surfaceY,
+                surfaceBlockId
+        );
+    }
+
     private static void publishInfluenceChanged(TerritoryAnchorEvent anchor) {
         TerritoryInfluenceChangedEvent event = new TerritoryInfluenceChangedEvent(
                 anchor,
@@ -289,11 +327,24 @@ public final class TerritoryApi {
         if (id.contains("water") || surfaceY < seaLevel - 2) return 0x376E9D;
         if (id.contains("lava")) return 0xD66A25;
         if (id.contains("snow") || id.contains("ice")) return 0xDDEAF0;
-        if (id.contains("sand") || id.contains("sandstone") || id.contains("terracotta")) return 0xCDB67B;
+
+        if (id.contains("red_sand") || id.contains("red_sandstone")) return 0xB85E32;
+        if (id.contains("orange_terracotta")) return 0xA65330;
+        if (id.contains("red_terracotta")) return 0x8D3E35;
+        if (id.contains("brown_terracotta")) return 0x6F4638;
+        if (id.contains("yellow_terracotta")) return 0xB9822F;
+        if (id.contains("white_terracotta")) return 0xC89B7C;
+        if (id.contains("light_gray_terracotta")) return 0x8D7567;
+        if (id.contains("terracotta")) return 0x9B6042;
+
+        if (id.contains("sand") || id.contains("sandstone")) return 0xD6C487;
         if (id.contains("gravel")) return 0x817C72;
         if (id.contains("stone") || id.contains("deepslate") || id.contains("ore")) return 0x737066;
+        if (id.contains("coarse_dirt")) return 0x7C5636;
+        if (id.contains("rooted_dirt")) return 0x6B4C34;
         if (id.contains("dirt") || id.contains("mud") || id.contains("podzol")) return 0x6A4B30;
         if (id.contains("log") || id.contains("wood") || id.contains("stem")) return 0x755333;
+        if (id.contains("dead_bush")) return 0x8A6A3B;
         if (id.contains("leaves") || id.contains("moss") || id.contains("vine")) return 0x326E35;
         if (id.contains("grass") || id.contains("fern") || id.contains("flower")) return 0x4D8B39;
         if (id.contains("netherrack") || id.contains("nylium")) return 0x7B2E30;

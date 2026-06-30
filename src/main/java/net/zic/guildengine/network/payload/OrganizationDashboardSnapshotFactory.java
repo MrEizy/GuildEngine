@@ -2,6 +2,7 @@ package net.zic.guildengine.network.payload;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.zic.guildengine.Config;
@@ -791,8 +792,9 @@ public final class OrganizationDashboardSnapshotFactory {
     ) {
         List<TerritoryMapChunkView> cells = new ArrayList<>();
         Map<UUID, EmblemView> emblemCache = new HashMap<>();
+        ServerLevel serverLevel = (ServerLevel) player.level();
         TerritoryManager.InfluenceQuery influenceQuery =
-                territoryManager.createInfluenceQuery(player.level(), player.getUUID());
+                territoryManager.createInfluenceQuery(serverLevel, player.getUUID());
         int sampleY = player.blockPosition().getY();
         int playerChunkX = player.blockPosition().getX() >> 4;
         int playerChunkZ = player.blockPosition().getZ() >> 4;
@@ -803,7 +805,7 @@ public final class OrganizationDashboardSnapshotFactory {
                 int chunkZ = centerChunkZ + relativeZ;
                 boolean playerChunk = chunkX == playerChunkX && chunkZ == playerChunkZ;
                 TerritoryMapTerrainSample terrain = TerritoryApi.sampleTerrainForMap(
-                        player.level(),
+                        serverLevel,
                         chunkX,
                         chunkZ
                 );
@@ -843,6 +845,7 @@ public final class OrganizationDashboardSnapshotFactory {
                         terrain.height(),
                         terrain.surfaceBlockId(),
                         terrain.loaded(),
+                        terrain.pixelColors(),
                         context.viewerRelationship().name(),
                         context.organizationName(),
                         context.anchorName(),

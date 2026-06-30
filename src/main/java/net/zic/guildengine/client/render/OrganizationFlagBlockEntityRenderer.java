@@ -30,7 +30,7 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static final float FRONT_Z = 7.16F / 16.0F;
     private static final float BACK_Z = 8.84F / 16.0F;
-    private static final int CURTAIN_SEGMENTS = 16;
+    private static final int CURTAIN_SEGMENTS = 24;
 
     public OrganizationFlagBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -210,8 +210,9 @@ public final class OrganizationFlagBlockEntityRenderer implements
     }
 
     private static int alphaAt(float fraction) {
-        float fade = 1.0F - Math.max(0.0F, Math.min(1.0F, fraction));
-        return Math.max(10, Math.round(104.0F * fade * fade));
+        float clamped = Math.max(0.0F, Math.min(1.0F, fraction));
+        float fade = 1.0F - clamped;
+        return Math.max(28, Math.round(176.0F * fade * fade));
     }
 
     private static int emblemTerritoryColor(OrganizationEmblem emblem) {

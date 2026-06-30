@@ -47,9 +47,6 @@ public final class TerritoryPanel extends UiSurface {
         this.detailHost = new RenderableElement(frame, 0, 0);
         this.selectedAnchorId = chooseInitialAnchor(initialSelectedAnchorId);
 
-        addChild(new UiText(frame, 18, 12, 282, 18,
-                Component.translatable("gui.guildengine.territory.title"), GuildEngineTheme.GOLD, 1.4f));
-
         if (!payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY)) {
             addChild(new UiText(frame, 18, 50, 500, 13,
                     Component.translatable("gui.guildengine.territory.disabled"),
@@ -61,7 +58,7 @@ public final class TerritoryPanel extends UiSurface {
         buildCurrentLocationCard(frame, payload);
 
         influenceMap = new TerritoryInfluenceMap(
-                frame, 18, 45, 390, 198, payload, selectedAnchorId,
+                frame, 18, 12, 400, 231, payload, selectedAnchorId,
                 this::selectAnchor, this.mapViewRequested
         );
         addChild(influenceMap);
