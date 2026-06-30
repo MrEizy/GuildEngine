@@ -1,6 +1,7 @@
 package net.zic.guildengine.territory;
 
 import net.zic.guildengine.Config;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.Optional;
 
@@ -28,12 +29,13 @@ public enum TerritoryTier {
     }
 
     public int radiusChunks() {
-        return switch (this) {
+        int configuredRadius = switch (this) {
             case TIER_I -> Config.FLAG_TIER_ONE_RADIUS_CHUNKS.get();
             case TIER_II -> Config.FLAG_TIER_TWO_RADIUS_CHUNKS.get();
             case TIER_III -> Config.FLAG_TIER_THREE_RADIUS_CHUNKS.get();
             case TIER_IV -> Config.FLAG_TIER_FOUR_RADIUS_CHUNKS.get();
         };
+        return Math.min(configuredRadius, GuildEngineGuardrails.territoryQueryRadiusLimit());
     }
 
     public int coveredChunkCount() {

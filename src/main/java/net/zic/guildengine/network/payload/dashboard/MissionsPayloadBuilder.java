@@ -8,6 +8,7 @@ import net.zic.guildengine.mission.MissionObjectiveType;
 import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.MissionView;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.Comparator;
 
@@ -35,7 +36,7 @@ public final class MissionsPayloadBuilder implements DashboardPayloadBuilder {
                                         Comparator.comparingLong(OrganizationMission::createdAt).reversed()
                                 )
                 )
-                .limit(64)
+                .limit(GuildEngineGuardrails.missionDashboardLimit())
                 .map(mission -> {
                     MissionObjective displayedObjective = mission.objectiveFor(context.player().getUUID());
                     return new MissionView(

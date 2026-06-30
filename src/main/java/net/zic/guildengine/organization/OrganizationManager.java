@@ -189,6 +189,7 @@ public final class OrganizationManager {
         INVALID_NAME,
         INVALID_MOTTO,
         PRESET_ROLE_LIMIT,
+        ORGANIZATION_LIMIT_REACHED,
         NAME_TAKEN,
         ALREADY_IN_ORGANIZATION
     }
@@ -199,6 +200,7 @@ public final class OrganizationManager {
         NO_PERMISSION,
         TARGET_ALREADY_IN_ORGANIZATION,
         ORGANIZATION_FULL,
+        INVITATION_LIMIT_REACHED,
         ALREADY_INVITED,
         RECRUITMENT_CLOSED
     }

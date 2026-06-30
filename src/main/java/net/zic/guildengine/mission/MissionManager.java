@@ -10,6 +10,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -162,7 +163,7 @@ public final class MissionManager {
                 text.title(), text.description(), text.rewardText(), assignedMemberId, senderId, objective,
                 deadlineDurationMillis, automaticCompletion, reservation.stack()
         );
-        organization.addMission(mission);
+        organization.addMission(mission, GuildEngineGuardrails.missionRetentionLimit());
         OrganizationActivityLogger.record(
                 organization,
                 OrganizationActivityCategory.MISSIONS,
@@ -349,7 +350,7 @@ public final class MissionManager {
                 text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
                 automaticCompletion, reservation.stack(), roleTarget
         );
-        organization.addMission(mission);
+        organization.addMission(mission, GuildEngineGuardrails.missionRetentionLimit());
         OrganizationActivityLogger.record(
                 organization,
                 OrganizationActivityCategory.MISSIONS,
@@ -404,7 +405,7 @@ public final class MissionManager {
                 text.title(), text.description(), text.rewardText(), senderId, objective, deadlineDurationMillis,
                 automaticCompletion, reservation.stack(), roleTarget
         );
-        organization.addMission(mission);
+        organization.addMission(mission, GuildEngineGuardrails.missionRetentionLimit());
         OrganizationActivityLogger.record(
                 organization,
                 OrganizationActivityCategory.MISSIONS,

@@ -21,6 +21,9 @@ public final class DashboardRequestHandler {
         }
 
         if (payload.requestsScreenOpen()) {
+            if (!DashboardRequestLimiter.allow(player, DashboardRequestLimiter.RequestKind.OPEN_SCREEN)) {
+                return;
+            }
             OrganizationDashboardSync.openFor(
                     player,
                     normalizeInitialPanelId(payload.initialPanelId())
@@ -29,10 +32,17 @@ public final class DashboardRequestHandler {
         }
 
         if (payload.requestsPanelRefresh()) {
+            if (!DashboardRequestLimiter.allow(player, DashboardRequestLimiter.RequestKind.PANEL_REFRESH)) {
+                return;
+            }
             OrganizationDashboardSync.silentlyRefreshPanel(
                     player,
                     normalizeInitialPanelId(payload.requestedRefreshPanelId())
             );
+            return;
+        }
+
+        if (!DashboardRequestLimiter.allow(player, DashboardRequestLimiter.RequestKind.FULL_REFRESH)) {
             return;
         }
 
@@ -48,6 +58,9 @@ public final class DashboardRequestHandler {
             IPayloadContext context
     ) {
         if (context.player() instanceof ServerPlayer player) {
+            if (!DashboardRequestLimiter.allow(player, DashboardRequestLimiter.RequestKind.TERRITORY_MAP)) {
+                return;
+            }
             OrganizationDashboardSync.silentlyRefreshTerritoryMap(
                     player,
                     payload.centerChunkX(),

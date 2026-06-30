@@ -8,6 +8,7 @@ import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.mission.OrganizationMission;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.treasury.OrganizationTreasury;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
 
 import java.util.Collection;
@@ -24,7 +25,8 @@ public final class Organization {
     public static final String OWNER_ROLE_ID = "owner";
     public static final String MEMBER_ROLE_ID = "member";
     public static final int SAVED_CUSTOM_ROLE_PRIORITY = 25;
-    private static final int MAX_ACTIVITY_LOG_ENTRIES = 300;
+    private static final int FALLBACK_ACTIVITY_LOG_ENTRIES = 300;
+    private static final int FALLBACK_RETAINED_MISSIONS = 128;
 
     private static final Codec<UUID> UUID_CODEC =
             Codec.STRING.xmap(UUID::fromString, UUID::toString);
@@ -149,7 +151,8 @@ public final class Organization {
         for (OrganizationActivityLogEntry entry : savedActivityLog) {
             activityLog.put(entry.id(), entry);
         }
-        trimActivityLog();
+        trimActivityLog(activityRetentionLimit());
+        trimRetainedMissions(missionRetentionLimit());
 
         ensureDefaultRoles();
 
@@ -293,8 +296,12 @@ public final class Organization {
     }
 
     public void addActivityLogEntry(OrganizationActivityLogEntry entry) {
+        addActivityLogEntry(entry, activityRetentionLimit());
+    }
+
+    public void addActivityLogEntry(OrganizationActivityLogEntry entry, int retainedLimit) {
         activityLog.put(entry.id(), entry);
-        trimActivityLog();
+        trimActivityLog(retainedLimit);
     }
 
     public OrganizationChatMessage chatMessage(UUID messageId) {
@@ -326,7 +333,16 @@ public final class Organization {
     }
 
     public void addMission(OrganizationMission mission) {
+        addMission(mission, missionRetentionLimit());
+    }
+
+    public void addMission(OrganizationMission mission, int retainedLimit) {
         missions.put(mission.id(), mission);
+        trimRetainedMissions(retainedLimit);
+    }
+
+    public void trimMissions(int retainedLimit) {
+        trimRetainedMissions(retainedLimit);
     }
 
     public boolean removeMission(UUID missionId) {
@@ -587,11 +603,39 @@ public final class Organization {
         this.name = newName;
     }
 
-    private void trimActivityLog() {
+    private void trimActivityLog(int retainedLimit) {
+        int limit = Math.max(1, retainedLimit);
         var iterator = activityLog.keySet().iterator();
-        while (activityLog.size() > MAX_ACTIVITY_LOG_ENTRIES && iterator.hasNext()) {
+        while (activityLog.size() > limit && iterator.hasNext()) {
             iterator.next();
             iterator.remove();
+        }
+    }
+
+    private void trimRetainedMissions(int retainedLimit) {
+        int limit = Math.max(1, retainedLimit);
+        var iterator = missions.entrySet().iterator();
+        while (missions.size() > limit && iterator.hasNext()) {
+            OrganizationMission mission = iterator.next().getValue();
+            if (mission.status().isTerminal() && !mission.hasUnclaimedItemReward()) {
+                iterator.remove();
+            }
+        }
+    }
+
+    private static int activityRetentionLimit() {
+        try {
+            return GuildEngineGuardrails.activityLogRetentionLimit();
+        } catch (RuntimeException | ExceptionInInitializerError ignored) {
+            return FALLBACK_ACTIVITY_LOG_ENTRIES;
+        }
+    }
+
+    private static int missionRetentionLimit() {
+        try {
+            return GuildEngineGuardrails.missionRetentionLimit();
+        } catch (RuntimeException | ExceptionInInitializerError ignored) {
+            return FALLBACK_RETAINED_MISSIONS;
         }
     }
 

@@ -216,6 +216,7 @@ public final class OrganizationDashboardActions {
             case NO_PERMISSION -> notice(sender, "message.guildengine.invitation.no_invite_permission");
             case TARGET_ALREADY_IN_ORGANIZATION -> notice(sender, "message.guildengine.member.already_in_organization", singular());
             case ORGANIZATION_FULL -> notice(sender, "message.guildengine.organization.own_full", singular());
+            case INVITATION_LIMIT_REACHED -> notice(sender, "message.guildengine.invitation.limit_reached");
             case ALREADY_INVITED -> notice(sender, "message.guildengine.invitation.already_pending");
             case RECRUITMENT_CLOSED -> notice(sender, "message.guildengine.organization.recruitment_closed", singular());
         }
@@ -535,6 +536,9 @@ public final class OrganizationDashboardActions {
             ));
             case PRESET_ROLE_LIMIT -> notice(sender, Component.translatable(
                     "message.guildengine.organization.preset_role_limit"
+            ));
+            case ORGANIZATION_LIMIT_REACHED -> notice(sender, Component.translatable(
+                    "message.guildengine.organization.limit_reached", singular()
             ));
             case NAME_TAKEN -> notice(sender, Component.translatable(
                     "message.guildengine.organization.name_taken", singular()

@@ -93,6 +93,10 @@ public final class OrganizationMembershipService {
             return CreationStatus.ALREADY_IN_ORGANIZATION;
         }
 
+        if (data.organizationCount() >= Config.MAX_ORGANIZATIONS.get()) {
+            return CreationStatus.ORGANIZATION_LIMIT_REACHED;
+        }
+
         if (data.hasOrganizationNamed(name)) {
             return CreationStatus.NAME_TAKEN;
         }
@@ -164,6 +168,10 @@ public final class OrganizationMembershipService {
 
         if (organization.memberCount() >= maximumMembersFor(organization)) {
             return InviteStatus.ORGANIZATION_FULL;
+        }
+
+        if (organization.invitations().size() >= Config.MAX_PENDING_INVITATIONS_PER_ORGANIZATION.get()) {
+            return InviteStatus.INVITATION_LIMIT_REACHED;
         }
 
         if (!organization.addInvitation(targetId, targetName)) {

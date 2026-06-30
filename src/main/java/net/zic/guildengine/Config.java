@@ -21,8 +21,11 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue ENABLE_ALLIANCES;
     public static final ModConfigSpec.BooleanValue ENABLE_EMBLEMS;
 
+    public static final ModConfigSpec.IntValue MAX_ORGANIZATIONS;
     public static final ModConfigSpec.IntValue MAX_MEMBERS;
     public static final ModConfigSpec.IntValue MAX_CUSTOM_ROLES;
+    public static final ModConfigSpec.IntValue MAX_PENDING_INVITATIONS_PER_ORGANIZATION;
+    public static final ModConfigSpec.IntValue MAX_ACTIVITY_LOG_ENTRIES;
     public static final ModConfigSpec.BooleanValue DEFAULT_FRIENDLY_FIRE;
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ORGANIZATION_TIER_IDS;
@@ -43,6 +46,8 @@ public final class Config {
     public static final ModConfigSpec.IntValue MISSION_VISIT_RADIUS;
     public static final ModConfigSpec.IntValue MAX_ACTIVE_MISSIONS_PER_ORGANIZATION;
     public static final ModConfigSpec.IntValue MAX_ACTIVE_MISSIONS_PER_MEMBER;
+    public static final ModConfigSpec.IntValue MAX_RETAINED_MISSIONS_PER_ORGANIZATION;
+    public static final ModConfigSpec.IntValue MAX_MISSIONS_SENT_TO_DASHBOARD;
     public static final ModConfigSpec.BooleanValue ALLOW_AUTOMATIC_MISSION_COMPLETION;
     public static final ModConfigSpec.BooleanValue ALLOW_ITEM_MISSION_REWARDS;
 
@@ -64,9 +69,19 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue ALLOW_OVERLAPPING_INFLUENCE;
     public static final ModConfigSpec.BooleanValue ALLOW_TAGGED_STANDARD_BLOCKS;
     public static final ModConfigSpec.BooleanValue SHOW_TERRITORY_ENTRY_MESSAGES;
+    public static final ModConfigSpec.IntValue TERRITORY_QUERY_MAX_RADIUS_CHUNKS;
+    public static final ModConfigSpec.IntValue TERRITORY_MAP_MAX_RADIUS_CHUNKS;
+    public static final ModConfigSpec.IntValue TERRITORY_MAP_MAX_CHUNKS_PER_REQUEST;
+    public static final ModConfigSpec.IntValue TERRITORY_MAP_SAMPLES_PER_CHUNK;
+
+    public static final ModConfigSpec.IntValue DASHBOARD_REFRESH_COOLDOWN_MS;
+    public static final ModConfigSpec.IntValue TERRITORY_MAP_REFRESH_COOLDOWN_MS;
+    public static final ModConfigSpec.IntValue MAX_ACTIVITY_LOG_SENT_TO_DASHBOARD;
 
     public static final ModConfigSpec.BooleanValue ENABLE_PROFILING;
     public static final ModConfigSpec.IntValue PROFILING_THRESHOLD_MS;
+    public static final ModConfigSpec.BooleanValue ENABLE_DEBUG_COMMANDS;
+    public static final ModConfigSpec.IntValue DEBUG_COMMAND_PERMISSION_LEVEL;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -131,6 +146,11 @@ public final class Config {
 
         builder.push("rules");
 
+        MAX_ORGANIZATIONS = builder
+                .comment("Hard server upper limit for organizations saved in one world.")
+                .translation("config.guildengine.server.maxOrganizations")
+                .defineInRange("maxOrganizations", 128, 1, 10000);
+
         MAX_MEMBERS = builder
                 .comment("Hard server upper limit for members in one organization. Set this at or above all organization tier allowances.")
                 .translation("config.guildengine.server.maxMembers")
@@ -140,6 +160,16 @@ public final class Config {
                 .comment("Hard server upper limit for custom roles. Active organization tiers can grant allowances below this limit.")
                 .translation("config.guildengine.server.maxCustomRoles")
                 .defineInRange("maxCustomRoles", 6, 0, 64);
+
+        MAX_PENDING_INVITATIONS_PER_ORGANIZATION = builder
+                .comment("Maximum pending invitations one organization may keep at once.")
+                .translation("config.guildengine.server.maxPendingInvitationsPerOrganization")
+                .defineInRange("maxPendingInvitationsPerOrganization", 64, 0, 1000);
+
+        MAX_ACTIVITY_LOG_ENTRIES = builder
+                .comment("Maximum activity log entries retained per organization.")
+                .translation("config.guildengine.server.maxActivityLogEntries")
+                .defineInRange("maxActivityLogEntries", 300, 25, 5000);
 
         DEFAULT_FRIENDLY_FIRE = builder
                 .comment("Default friendly fire setting for newly created organizations.")
@@ -255,6 +285,16 @@ public final class Config {
                 .comment("Maximum number of non-terminal assigned missions one member may hold at once.")
                 .translation("config.guildengine.server.maximumActiveMissionsPerMember")
                 .defineInRange("maximumActiveMissionsPerMember", 8, 1, 64);
+
+        MAX_RETAINED_MISSIONS_PER_ORGANIZATION = builder
+                .comment("Maximum missions retained per organization. Terminal missions are trimmed first; active missions are preserved.")
+                .translation("config.guildengine.server.maxRetainedMissionsPerOrganization")
+                .defineInRange("maxRetainedMissionsPerOrganization", 128, 16, 2000);
+
+        MAX_MISSIONS_SENT_TO_DASHBOARD = builder
+                .comment("Maximum missions sent in one dashboard payload.")
+                .translation("config.guildengine.server.maxMissionsSentToDashboard")
+                .defineInRange("maxMissionsSentToDashboard", 64, 8, 512);
 
         ALLOW_AUTOMATIC_MISSION_COMPLETION = builder
                 .comment("Allow creators to mark verified tracked objectives as completed automatically.")
@@ -394,6 +434,45 @@ public final class Config {
                 .translation("config.guildengine.server.showTerritoryEntryMessages")
                 .define("showTerritoryEntryMessages", true);
 
+        TERRITORY_QUERY_MAX_RADIUS_CHUNKS = builder
+                .comment("Hard upper limit for territory influence radius used by query indexes, even if tier radii are configured higher.")
+                .translation("config.guildengine.server.territoryQueryMaxRadiusChunks")
+                .defineInRange("queryMaxRadiusChunks", 16, 0, 64);
+
+        TERRITORY_MAP_MAX_RADIUS_CHUNKS = builder
+                .comment("Maximum territory atlas radius accepted from dashboard map requests.")
+                .translation("config.guildengine.server.territoryMapMaxRadiusChunks")
+                .defineInRange("mapMaxRadiusChunks", 8, 3, 16);
+
+        TERRITORY_MAP_MAX_CHUNKS_PER_REQUEST = builder
+                .comment("Maximum chunks sampled for one territory atlas payload. The requested radius is reduced when needed.")
+                .translation("config.guildengine.server.territoryMapMaxChunksPerRequest")
+                .defineInRange("mapMaxChunksPerRequest", 289, 49, 1089);
+
+        TERRITORY_MAP_SAMPLES_PER_CHUNK = builder
+                .comment("Maximum terrain samples per chunk used for territory atlas terrain shading.")
+                .translation("config.guildengine.server.territoryMapSamplesPerChunk")
+                .defineInRange("mapSamplesPerChunk", 4, 1, 8);
+
+        builder.pop();
+
+        builder.push("dashboard");
+
+        DASHBOARD_REFRESH_COOLDOWN_MS = builder
+                .comment("Minimum milliseconds between dashboard refresh requests accepted from one player. 0 disables this throttle.")
+                .translation("config.guildengine.server.dashboardRefreshCooldownMillis")
+                .defineInRange("refreshCooldownMillis", 150, 0, 10000);
+
+        TERRITORY_MAP_REFRESH_COOLDOWN_MS = builder
+                .comment("Minimum milliseconds between territory map refresh requests accepted from one player. 0 disables this throttle.")
+                .translation("config.guildengine.server.territoryMapRefreshCooldownMillis")
+                .defineInRange("territoryMapRefreshCooldownMillis", 300, 0, 10000);
+
+        MAX_ACTIVITY_LOG_SENT_TO_DASHBOARD = builder
+                .comment("Maximum activity entries sent in one dashboard payload.")
+                .translation("config.guildengine.server.maxActivityLogSentToDashboard")
+                .defineInRange("maxActivityLogSentToDashboard", 200, 10, 1000);
+
         builder.pop();
 
         builder.push("debug");
@@ -407,6 +486,16 @@ public final class Config {
                 .comment("Only log profiled operations that take at least this many milliseconds.")
                 .translation("config.guildengine.server.profilingThresholdMillis")
                 .defineInRange("profilingThresholdMillis", 25, 0, 10000);
+
+        ENABLE_DEBUG_COMMANDS = builder
+                .comment("Enable Guild Engine debug and stress-test commands. Leave disabled on normal servers.")
+                .translation("config.guildengine.server.enableDebugCommands")
+                .define("enableDebugCommands", false);
+
+        DEBUG_COMMAND_PERMISSION_LEVEL = builder
+                .comment("Required operator permission level for Guild Engine debug commands when they are enabled.")
+                .translation("config.guildengine.server.debugCommandPermissionLevel")
+                .defineInRange("debugCommandPermissionLevel", 2, 0, 4);
 
         builder.pop();
 

@@ -29,6 +29,7 @@ import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
 import net.zic.guildengine.treasury.TreasuryCategoryDefinition;
 import net.zic.guildengine.util.GuildEngineProfiler;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.ArrayList;
@@ -51,7 +52,7 @@ public final class DashboardPayloadViews {
 
     public static List<ActivityLogView> recentActivityLog(Organization organization) {
         List<OrganizationActivityLogEntry> entries = organization.activityLog();
-        int start = Math.max(0, entries.size() - 200);
+        int start = Math.max(0, entries.size() - GuildEngineGuardrails.activityDashboardLimit());
 
         return entries.subList(start, entries.size()).stream()
                 .map(entry -> new ActivityLogView(
@@ -304,11 +305,11 @@ public final class DashboardPayloadViews {
 
     private static int mapSamplesPerChunk(int radius) {
         if (radius <= 6) {
-            return 6;
+            return GuildEngineGuardrails.territoryMapSamplesPerChunk(6);
         }
         if (radius <= 9) {
-            return 4;
+            return GuildEngineGuardrails.territoryMapSamplesPerChunk(4);
         }
-        return 3;
+        return GuildEngineGuardrails.territoryMapSamplesPerChunk(3);
     }
 }

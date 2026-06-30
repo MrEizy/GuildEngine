@@ -133,6 +133,14 @@ public final class GuildEngineSavedData extends SavedData {
         return Collections.unmodifiableCollection(organizations.values());
     }
 
+    public int organizationCount() {
+        return organizations.size();
+    }
+
+    public int territoryAnchorCount() {
+        return territoryAnchors.size();
+    }
+
     public Collection<AllianceRequest> allianceRequests() {
         return Collections.unmodifiableCollection(allianceRequests.values());
     }

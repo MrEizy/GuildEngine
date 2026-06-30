@@ -1,10 +1,9 @@
 package net.zic.guildengine.network.payload.dashboard;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.DEFAULT_TERRITORY_MAP_RADIUS;
-import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.MAX_TERRITORY_MAP_RADIUS;
-import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.MIN_TERRITORY_MAP_RADIUS;
 
 public record DashboardPayloadRequest(
         ServerPlayer player,
@@ -86,6 +85,6 @@ public record DashboardPayloadRequest(
     }
 
     private static int clampTerritoryMapRadius(int radius) {
-        return Math.max(MIN_TERRITORY_MAP_RADIUS, Math.min(MAX_TERRITORY_MAP_RADIUS, radius));
+        return GuildEngineGuardrails.clampTerritoryMapRadius(radius);
     }
 }
