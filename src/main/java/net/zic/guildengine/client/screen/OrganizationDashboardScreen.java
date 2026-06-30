@@ -13,7 +13,7 @@ import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.ScaledDashboardFrame;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
-import net.zic.guildengine.client.ui.container.DashboardRoot;
+import net.zic.guildengine.client.ui.dashboard.DashboardRoot;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 public final class OrganizationDashboardScreen extends EasyScreen {

@@ -8,7 +8,6 @@ import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.core.GuildLayout;
-import net.zic.guildengine.client.ui.element.UiText;
 
 public abstract class GEScrollList extends GEPanel {
 
@@ -24,7 +23,7 @@ public abstract class GEScrollList extends GEPanel {
     private final int rowStartY;
     private final int rowPitch;
     private final Anchor anchor;
-    private UiText rangeText;
+    private GEText rangeText;
     private int emptyTextY = 32;
 
     protected int scrollOffset;
@@ -66,14 +65,14 @@ public abstract class GEScrollList extends GEPanel {
         return Component.translatable("gui.guildengine.pagination", startInclusive + 1, endExclusive, total);
     }
 
-    protected final UiText addTitle(int x, int y, int width, Component title) {
-        UiText text = new UiText(frame, x, y, width, 11, title, GuildEngineTheme.TEXT_MUTED, 0.74f);
+    protected final GEText addTitle(int x, int y, int width, Component title) {
+        GEText text = new GEText(frame, x, y, width, 11, title, GuildEngineTheme.TEXT_MUTED, 0.74f);
         addChild(text);
         return text;
     }
 
-    protected final UiText addRangeText(int x, int y, int width, int height, float scale) {
-        rangeText = new UiText(frame, x, y, width, height, "", GuildEngineTheme.TEXT_MUTED, scale);
+    protected final GEText addRangeText(int x, int y, int width, int height, float scale) {
+        rangeText = new GEText(frame, x, y, width, height, "", GuildEngineTheme.TEXT_MUTED, scale);
         addChild(rangeText);
         return rangeText;
     }
@@ -97,7 +96,7 @@ public abstract class GEScrollList extends GEPanel {
         if (total <= 0) {
             Component empty = emptyMessage();
             if (empty != null && !empty.getString().isEmpty()) {
-                rowsHost.addChild(new UiText(
+                rowsHost.addChild(new GEText(
                         frame,
                         6,
                         emptyTextY,
