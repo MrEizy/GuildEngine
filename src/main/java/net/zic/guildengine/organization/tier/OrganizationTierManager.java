@@ -4,13 +4,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
-import net.zic.guildengine.Config;
-import net.zic.guildengine.activity.OrganizationActivityCategory;
-import net.zic.guildengine.activity.OrganizationActivityLogger;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.activity.OrganizationActivityCategory;
+import net.zic.guildengine.features.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
-import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.features.treasury.TreasuryManager;
 
 import java.util.Optional;
 import java.util.UUID;

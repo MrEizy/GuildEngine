@@ -1,6 +1,6 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryAnchorView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
@@ -63,7 +63,7 @@ public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
                     draft.territoryMapCenterChunkZ,
                     draft.territoryMapRadius
             );
-            draft.territoryMapDimensionId = net.zic.guildengine.territory.TerritoryManager.dimensionId(context.player().level());
+            draft.territoryMapDimensionId = net.zic.guildengine.features.territory.TerritoryManager.dimensionId(context.player().level());
         } else {
             draft.territoryMapIncluded = false;
         }

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 

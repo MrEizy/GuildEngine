@@ -1,6 +1,6 @@
 package net.zic.guildengine.util;
 
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 
 public final class GuildEngineGuardrails {
 

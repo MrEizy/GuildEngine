@@ -8,7 +8,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.GuildEngine;
 import net.zic.guildengine.client.ui.DashboardQuickAccessTarget;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;

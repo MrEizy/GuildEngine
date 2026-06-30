@@ -6,8 +6,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.zic.guildengine.GuildEngine;
-import net.zic.guildengine.mission.MissionManager;
-import net.zic.guildengine.mission.MissionObjectiveType;
+import net.zic.guildengine.features.mission.MissionManager;
+import net.zic.guildengine.features.mission.MissionObjectiveType;
 
 public record MissionActionPayload(
         String action,

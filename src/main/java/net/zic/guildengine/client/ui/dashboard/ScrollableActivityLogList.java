@@ -3,7 +3,7 @@ package net.zic.guildengine.client.ui.dashboard;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.zic.guildengine.activity.OrganizationActivityCategory;
+import net.zic.guildengine.features.activity.OrganizationActivityCategory;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.widgets.GEText;
 import net.zic.guildengine.client.ui.widgets.GECard;

@@ -5,7 +5,7 @@ import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.client.ui.DashboardQuickAccessTarget;
 import net.zic.guildengine.client.ui.DashboardThemePreset;
 import net.zic.guildengine.client.ui.GuildEngineTheme;

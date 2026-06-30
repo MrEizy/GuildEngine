@@ -1,12 +1,12 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
-import net.zic.guildengine.mission.MissionAssignmentMode;
-import net.zic.guildengine.mission.MissionManager;
-import net.zic.guildengine.mission.MissionObjective;
-import net.zic.guildengine.mission.MissionObjectiveType;
-import net.zic.guildengine.mission.MissionStatus;
-import net.zic.guildengine.mission.OrganizationMission;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.mission.MissionAssignmentMode;
+import net.zic.guildengine.features.mission.MissionManager;
+import net.zic.guildengine.features.mission.MissionObjective;
+import net.zic.guildengine.features.mission.MissionObjectiveType;
+import net.zic.guildengine.features.mission.MissionStatus;
+import net.zic.guildengine.features.mission.OrganizationMission;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.MissionView;
 import net.zic.guildengine.util.GuildEngineGuardrails;
 

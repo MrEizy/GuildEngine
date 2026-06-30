@@ -1,7 +1,7 @@
 package net.zic.guildengine.api.territory;
 
 import net.minecraft.core.BlockPos;
-import net.zic.guildengine.territory.TerritoryAnchor;
+import net.zic.guildengine.features.territory.TerritoryAnchor;
 
 import java.util.UUID;
 

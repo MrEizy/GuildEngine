@@ -1,10 +1,10 @@
 package net.zic.guildengine.client.render.emblem;
 
-import net.zic.guildengine.emblem.EmblemBackground;
-import net.zic.guildengine.emblem.EmblemBorder;
-import net.zic.guildengine.emblem.EmblemLayer;
-import net.zic.guildengine.emblem.EmblemSymbol;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.emblem.EmblemBackground;
+import net.zic.guildengine.features.emblem.EmblemBorder;
+import net.zic.guildengine.features.emblem.EmblemLayer;
+import net.zic.guildengine.features.emblem.EmblemSymbol;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 
 import java.util.ArrayList;
 import java.util.Arrays;

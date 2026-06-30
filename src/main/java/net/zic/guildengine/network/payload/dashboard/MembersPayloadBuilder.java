@@ -1,6 +1,6 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.mission.MissionManager;
+import net.zic.guildengine.features.mission.MissionManager;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.MemberView;
 import net.zic.guildengine.organization.OrganizationMember;
 import net.zic.guildengine.organization.OrganizationRoleHierarchy;

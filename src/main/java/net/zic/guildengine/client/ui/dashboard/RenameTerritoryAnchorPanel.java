@@ -13,7 +13,7 @@ import net.zic.guildengine.client.ui.widgets.GETextField;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
-import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.client.ui.widgets.GEPanel;
 
 public final class RenameTerritoryAnchorPanel extends DashboardPanel implements DashboardInputHandler {

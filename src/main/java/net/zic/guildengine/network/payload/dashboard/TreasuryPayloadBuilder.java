@@ -1,9 +1,9 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
 import net.zic.guildengine.organization.OrganizationPermission;
-import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
+import net.zic.guildengine.features.treasury.TreasuryCategoryCatalog;
 
 public final class TreasuryPayloadBuilder implements DashboardPayloadBuilder {
     @Override

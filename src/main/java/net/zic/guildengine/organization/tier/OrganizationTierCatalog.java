@@ -1,6 +1,6 @@
 package net.zic.guildengine.organization.tier;
 
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.organization.Organization;
 
 import java.util.ArrayList;

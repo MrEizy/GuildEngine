@@ -2,8 +2,8 @@ package net.zic.guildengine.organization;
 
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.data.GuildEngineSavedData;
-import net.zic.guildengine.emblem.OrganizationEmblem;
-import net.zic.guildengine.organization.service.OrganizationLookupService;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
+import net.zic.guildengine.service.organization.OrganizationLookupService;
 
 import java.util.List;
 import java.util.Optional;

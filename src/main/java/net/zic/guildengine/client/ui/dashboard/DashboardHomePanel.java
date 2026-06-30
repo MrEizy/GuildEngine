@@ -3,7 +3,6 @@ package net.zic.guildengine.client.ui.dashboard;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.DashboardTab;
-import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.widgets.FeatureCard;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;

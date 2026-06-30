@@ -3,7 +3,7 @@ package net.zic.guildengine.network.handler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
-import net.zic.guildengine.mission.MissionManager;
+import net.zic.guildengine.features.mission.MissionManager;
 import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.network.payload.MissionActionPayload;
 import net.zic.guildengine.organization.OrganizationManager;

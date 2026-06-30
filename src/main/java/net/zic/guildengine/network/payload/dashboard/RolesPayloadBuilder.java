@@ -2,7 +2,7 @@ package net.zic.guildengine.network.payload.dashboard;
 
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.RoleView;
 import net.zic.guildengine.organization.OrganizationRoleHierarchy;
-import net.zic.guildengine.organization.service.OrganizationPermissionService;
+import net.zic.guildengine.service.organization.OrganizationPermissionService;
 
 public final class RolesPayloadBuilder implements DashboardPayloadBuilder {
     @Override

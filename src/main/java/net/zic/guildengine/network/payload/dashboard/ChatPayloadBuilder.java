@@ -1,7 +1,7 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
-import net.zic.guildengine.chat.OrganizationChatService;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.chat.OrganizationChatService;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.ChatMessageView;
 
 public final class ChatPayloadBuilder implements DashboardPayloadBuilder {

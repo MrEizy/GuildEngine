@@ -1,12 +1,12 @@
 package net.zic.guildengine.network.payload.dashboard;
 
 import net.minecraft.server.MinecraftServer;
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationMember;
 import net.zic.guildengine.organization.RecruitmentMode;
-import net.zic.guildengine.organization.service.OrganizationPermissionService;
-import net.zic.guildengine.organization.service.OrganizationServices;
+import net.zic.guildengine.service.organization.OrganizationPermissionService;
+import net.zic.guildengine.service.organization.OrganizationServices;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
 import net.zic.guildengine.util.GuildEngineProfiler;

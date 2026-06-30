@@ -3,7 +3,7 @@ package net.zic.guildengine.client.ui.widgets;
 import net.lucent.easygui.gui.UIFrame;
 import net.lucent.easygui.gui.elements.built_in.EasyLabel;
 import net.minecraft.network.chat.Component;
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 
 public final class GEText extends EasyLabel {
 

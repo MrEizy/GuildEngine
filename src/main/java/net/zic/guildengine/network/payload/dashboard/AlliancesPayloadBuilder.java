@@ -1,6 +1,6 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceCandidateView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceRequestView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceView;

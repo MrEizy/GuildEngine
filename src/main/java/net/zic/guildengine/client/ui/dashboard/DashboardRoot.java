@@ -12,7 +12,7 @@ import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.core.GuildScreen;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;

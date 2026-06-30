@@ -2,10 +2,10 @@ package net.zic.guildengine.network.handler;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.zic.guildengine.alliance.AllianceManager;
-import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.features.alliance.AllianceManager;
+import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.organization.tier.OrganizationTierManager;
-import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.features.treasury.TreasuryManager;
 
 import java.util.UUID;
 

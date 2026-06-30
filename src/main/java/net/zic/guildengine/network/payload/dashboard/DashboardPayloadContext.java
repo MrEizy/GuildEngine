@@ -3,7 +3,7 @@ package net.zic.guildengine.network.payload.dashboard;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.zic.guildengine.organization.Organization;
-import net.zic.guildengine.organization.service.OrganizationServices;
+import net.zic.guildengine.service.organization.OrganizationServices;
 
 import java.util.Optional;
 

@@ -7,9 +7,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
-import net.zic.guildengine.territory.TerritoryAnchor;
-import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.content.block.custom.OrganizationFlagBlockEntity;
+import net.zic.guildengine.features.territory.TerritoryAnchor;
+import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.util.GuildEngineProfiler;
 
 import java.util.ArrayList;

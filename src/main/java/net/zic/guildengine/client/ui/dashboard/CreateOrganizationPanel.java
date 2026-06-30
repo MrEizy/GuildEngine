@@ -12,7 +12,7 @@ import net.zic.guildengine.client.ui.widgets.EmblemDisplay;
 import net.zic.guildengine.client.ui.widgets.GEText;
 import net.zic.guildengine.client.ui.widgets.GETextField;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
 

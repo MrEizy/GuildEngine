@@ -1,7 +1,7 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.Config;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.ActivityLogView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.AllianceCandidateView;
@@ -23,7 +23,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload.Treasury
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TierView;
 import net.zic.guildengine.organization.RecruitmentMode;
-import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.List;

@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.widgets.GEText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
-import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
+import net.zic.guildengine.features.treasury.TreasuryCategoryCatalog;
 
 import java.util.List;
 import net.zic.guildengine.client.ui.widgets.GEPanel;

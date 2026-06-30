@@ -8,11 +8,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.zic.guildengine.GuildEngine;
-import net.zic.guildengine.alliance.AllianceRequest;
-import net.zic.guildengine.alliance.OrganizationAlliance;
+import net.zic.guildengine.features.alliance.AllianceRequest;
+import net.zic.guildengine.features.alliance.OrganizationAlliance;
 import net.zic.guildengine.organization.Organization;
-import net.zic.guildengine.territory.TerritoryAnchor;
-import net.zic.guildengine.territory.TerritoryInfluenceIndex;
+import net.zic.guildengine.features.territory.TerritoryAnchor;
+import net.zic.guildengine.features.territory.TerritoryInfluenceIndex;
 
 import java.util.ArrayList;
 import java.util.Collection;

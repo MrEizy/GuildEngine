@@ -2,12 +2,12 @@ package net.zic.guildengine.organization;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.zic.guildengine.activity.OrganizationActivityLogEntry;
-import net.zic.guildengine.chat.OrganizationChatMessage;
-import net.zic.guildengine.mission.MissionStatus;
-import net.zic.guildengine.mission.OrganizationMission;
-import net.zic.guildengine.emblem.OrganizationEmblem;
-import net.zic.guildengine.treasury.OrganizationTreasury;
+import net.zic.guildengine.features.activity.OrganizationActivityLogEntry;
+import net.zic.guildengine.features.chat.OrganizationChatMessage;
+import net.zic.guildengine.features.mission.MissionStatus;
+import net.zic.guildengine.features.mission.OrganizationMission;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.treasury.OrganizationTreasury;
 import net.zic.guildengine.util.GuildEngineGuardrails;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
 

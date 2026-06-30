@@ -1,7 +1,7 @@
 package net.zic.guildengine.network.handler;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.zic.guildengine.Config;
+import net.zic.guildengine.config.Config;
 
 import java.util.HashMap;
 import java.util.Map;

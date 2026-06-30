@@ -7,7 +7,7 @@ import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.widgets.GEButton;
 import net.zic.guildengine.client.ui.widgets.GEPanel;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
-import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
+import net.zic.guildengine.features.treasury.TreasuryCategoryCatalog;
 
 import java.util.ArrayList;
 import java.util.List;

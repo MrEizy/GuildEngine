@@ -1,14 +1,14 @@
 package net.zic.guildengine.organization;
 
 import net.minecraft.server.MinecraftServer;
-import net.zic.guildengine.Config;
-import net.zic.guildengine.activity.OrganizationActivityCategory;
-import net.zic.guildengine.activity.OrganizationActivityLogger;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.activity.OrganizationActivityCategory;
+import net.zic.guildengine.features.activity.OrganizationActivityLogger;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
-import net.zic.guildengine.emblem.OrganizationEmblem;
-import net.zic.guildengine.territory.TerritoryManager;
-import net.zic.guildengine.organization.service.OrganizationPermissionService;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.service.organization.OrganizationPermissionService;
 
 import java.util.Optional;
 import java.util.UUID;

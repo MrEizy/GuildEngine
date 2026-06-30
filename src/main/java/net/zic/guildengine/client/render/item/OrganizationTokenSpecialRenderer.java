@@ -10,8 +10,8 @@ import net.minecraft.world.item.ItemStack;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
-import net.zic.guildengine.common.item.custom.OrganizationTokenItem;
-import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.content.item.custom.OrganizationTokenItem;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 

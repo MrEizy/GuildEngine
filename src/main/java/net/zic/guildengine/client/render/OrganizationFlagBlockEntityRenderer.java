@@ -12,13 +12,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
-import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
-import net.zic.guildengine.emblem.OrganizationEmblem;
-import net.zic.guildengine.territory.TerritoryTier;
+import net.zic.guildengine.content.block.custom.OrganizationFlagBlockEntity;
+import net.zic.guildengine.features.emblem.OrganizationEmblem;
+import net.zic.guildengine.features.territory.TerritoryTier;
 import org.jetbrains.annotations.NotNull;
 
 

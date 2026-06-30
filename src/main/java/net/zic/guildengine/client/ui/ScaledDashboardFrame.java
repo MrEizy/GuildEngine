@@ -2,7 +2,7 @@ package net.zic.guildengine.client.ui;
 
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.Minecraft;
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 import org.joml.Matrix3x2f;
 
 

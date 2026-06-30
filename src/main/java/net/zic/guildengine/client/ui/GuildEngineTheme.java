@@ -1,6 +1,6 @@
 package net.zic.guildengine.client.ui;
 
-import net.zic.guildengine.ClientConfig;
+import net.zic.guildengine.config.ClientConfig;
 
 
 public final class GuildEngineTheme {
