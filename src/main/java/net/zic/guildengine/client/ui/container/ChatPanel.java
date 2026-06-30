@@ -8,14 +8,14 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.DashboardInputHandler;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.dashboard.DashboardPanel;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.client.ui.element.UiTextInput;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 
-public final class ChatPanel extends UiSurface implements DashboardInputHandler {
+public final class ChatPanel extends DashboardPanel implements DashboardInputHandler {
 
     private static final int MAX_MESSAGE_LENGTH = 120;
 
@@ -26,15 +26,7 @@ public final class ChatPanel extends UiSurface implements DashboardInputHandler 
             UIFrame frame,
             OrganizationDashboardPayload payload
     ) {
-        super(
-                frame,
-                8,
-                84,
-                GuildEngineTheme.DASHBOARD_WIDTH - 16,
-                258,
-                GuildEngineTheme.PANEL,
-                GuildEngineTheme.BORDER
-        );
+        super(frame);
 
         addChild(new UiText(
                 frame,

@@ -1,16 +1,13 @@
 package net.zic.guildengine.client.ui.container;
 
-import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.events.EasyEvents;
-import net.lucent.easygui.gui.events.type.EasyEvent;
-import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.zic.guildengine.activity.OrganizationActivityCategory;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
-import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.client.ui.widgets.GECard;
+import net.zic.guildengine.client.ui.widgets.GEScrollList;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRoleText;
@@ -20,7 +17,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
-public final class ScrollableActivityLogList extends UiSurface {
+public final class ScrollableActivityLogList extends GEScrollList {
 
     private static final String CATEGORY_ALL = "all";
     private static final int VISIBLE_ENTRIES = 5;
@@ -29,11 +26,8 @@ public final class ScrollableActivityLogList extends UiSurface {
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
-    private final UIFrame frame;
     private final List<OrganizationDashboardPayload.ActivityLogView> entries;
-    private final RenderableElement rowsHost;
 
-    private int scrollOffset;
     private String categoryId = CATEGORY_ALL;
 
     public ScrollableActivityLogList(
@@ -44,13 +38,21 @@ public final class ScrollableActivityLogList extends UiSurface {
             int height,
             List<OrganizationDashboardPayload.ActivityLogView> entries
     ) {
-        super(frame, x, y, width, height, GuildEngineTheme.PANEL, 0x00000000);
-        this.frame = frame;
+        super(
+                frame,
+                x,
+                y,
+                width,
+                height,
+                GuildEngineTheme.PANEL,
+                0x00000000,
+                VISIBLE_ENTRIES,
+                0,
+                ROW_HEIGHT + ROW_GAP,
+                Anchor.END
+        );
         this.entries = List.copyOf(entries);
-        this.rowsHost = new RenderableElement(frame, 0, 0);
-
-        addEventListener(EasyEvents.GLOBAL_MOUSE_SCROLL_EVENT, this::onMouseScrolled);
-        addChild(rowsHost);
+        setEmptyTextY(32);
         rebuildRows();
     }
 
@@ -66,129 +68,86 @@ public final class ScrollableActivityLogList extends UiSurface {
     }
 
     public void scrollOlder() {
-        int maximumOffset = maximumScrollOffset();
-        if (scrollOffset < maximumOffset) {
-            scrollOffset++;
-            rebuildRows();
-        }
+        scrollUp();
     }
 
-    public void scrollToLatest() {
-        if (scrollOffset != 0) {
-            scrollOffset = 0;
-            rebuildRows();
-        }
+    @Override
+    protected int entryCount() {
+        return visibleEntries().size();
     }
 
-    private void onMouseScrolled(EasyEvent event) {
-        if (!(event instanceof EasyMouseEvent mouseEvent)) {
-            return;
-        }
-
-        if (!isPointBounded(mouseEvent.getMouseX(), mouseEvent.getMouseY())) {
-            return;
-        }
-
-        if (mouseEvent.getScrollY() > 0.0D) {
-            scrollOlder();
-        } else if (mouseEvent.getScrollY() < 0.0D && scrollOffset > 0) {
-            scrollOffset--;
-            rebuildRows();
-        }
+    @Override
+    protected Component emptyMessage() {
+        return Component.translatable("gui.guildengine.activity.empty");
     }
 
-    private void rebuildRows() {
-        rowsHost.removeChildren();
-        List<OrganizationDashboardPayload.ActivityLogView> visible = visibleEntries();
+    @Override
+    protected void addRow(int index, int y) {
+        OrganizationDashboardPayload.ActivityLogView entry = visibleEntries().get(index);
+        GECard row = new GECard(
+                frame,
+                0,
+                y,
+                getWidth(),
+                ROW_HEIGHT
+        );
 
-        if (visible.isEmpty()) {
-            rowsHost.addChild(new UiText(
-                    frame,
-                    6,
-                    32,
-                    getWidth() - 12,
-                    14,
-                    Component.translatable("gui.guildengine.activity.empty"),
-                    GuildEngineTheme.TEXT_MUTED,
-                    0.88f
-            ));
-            return;
-        }
+        row.addChild(new UiText(
+                frame,
+                8,
+                5,
+                74,
+                10,
+                categoryLabel(entry.categoryId()),
+                GuildEngineTheme.GOLD_MUTED,
+                0.64f
+        ));
 
-        int endExclusive = visible.size() - scrollOffset;
-        int startIndex = Math.max(0, endExclusive - VISIBLE_ENTRIES);
-        int y = 0;
+        row.addChild(new UiText(
+                frame,
+                88,
+                4,
+                150,
+                10,
+                actionLabel(entry.actionId()),
+                GuildEngineTheme.TEXT_PRIMARY,
+                0.72f
+        ));
 
-        for (int index = startIndex; index < endExclusive; index++) {
-            OrganizationDashboardPayload.ActivityLogView entry = visible.get(index);
-            UiSurface row = new UiSurface(
-                    frame,
-                    0,
-                    y,
-                    getWidth(),
-                    ROW_HEIGHT,
-                    GuildEngineTheme.PANEL_RAISED,
-                    GuildEngineTheme.BORDER
-            );
+        row.addChild(new UiText(
+                frame,
+                88,
+                16,
+                330,
+                9,
+                detailLabel(entry),
+                GuildEngineTheme.TEXT_MUTED,
+                0.58f
+        ));
 
-            row.addChild(new UiText(
-                    frame,
-                    8,
-                    5,
-                    74,
-                    10,
-                    categoryLabel(entry.categoryId()),
-                    GuildEngineTheme.GOLD_MUTED,
-                    0.64f
-            ));
+        row.addChild(new UiText(
+                frame,
+                getWidth() - 162,
+                4,
+                154,
+                10,
+                actorLabel(entry),
+                GuildEngineTheme.TEXT_MUTED,
+                0.58f
+        ).rightAligned());
 
-            row.addChild(new UiText(
-                    frame,
-                    88,
-                    4,
-                    150,
-                    10,
-                    actionLabel(entry.actionId()),
-                    GuildEngineTheme.TEXT_PRIMARY,
-                    0.72f
-            ));
+        row.addChild(new UiText(
+                frame,
+                getWidth() - 162,
+                16,
+                154,
+                9,
+                timeLabel(entry),
+                GuildEngineTheme.TEXT_MUTED,
+                0.54f
+        ).rightAligned());
 
-            row.addChild(new UiText(
-                    frame,
-                    88,
-                    16,
-                    330,
-                    9,
-                    detailLabel(entry),
-                    GuildEngineTheme.TEXT_MUTED,
-                    0.58f
-            ));
-
-            row.addChild(new UiText(
-                    frame,
-                    getWidth() - 162,
-                    4,
-                    154,
-                    10,
-                    actorLabel(entry),
-                    GuildEngineTheme.TEXT_MUTED,
-                    0.58f
-            ).rightAligned());
-
-            row.addChild(new UiText(
-                    frame,
-                    getWidth() - 162,
-                    16,
-                    154,
-                    9,
-                    timeLabel(entry),
-                    GuildEngineTheme.TEXT_MUTED,
-                    0.54f
-            ).rightAligned());
-
-            rowsHost.addChild(row);
-            y += ROW_HEIGHT + ROW_GAP;
-        }
+        rowsHost.addChild(row);
     }
 
     private List<OrganizationDashboardPayload.ActivityLogView> visibleEntries() {
@@ -323,7 +282,4 @@ public final class ScrollableActivityLogList extends UiSurface {
         return Component.literal(TIME_FORMAT.format(Instant.ofEpochMilli(entry.createdAtMillis())));
     }
 
-    private int maximumScrollOffset() {
-        return Math.max(0, visibleEntries().size() - VISIBLE_ENTRIES);
-    }
 }

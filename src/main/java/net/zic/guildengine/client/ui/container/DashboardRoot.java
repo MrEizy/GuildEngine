@@ -2,7 +2,6 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -12,13 +11,13 @@ import net.zic.guildengine.client.ui.DashboardInputHandler;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
-import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.core.GuildScreen;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
-public final class DashboardRoot extends UiSurface {
+public final class DashboardRoot extends GuildScreen {
 
     private final UIFrame frame;
     private final OrganizationDashboardPayload payload;
@@ -120,15 +119,7 @@ public final class DashboardRoot extends UiSurface {
             String initialTerritoryAnchorId,
             TerritoryMapViewState initialTerritoryMapViewState
     ) {
-        super(
-                frame,
-                0,
-                0,
-                GuildEngineTheme.DASHBOARD_WIDTH,
-                GuildEngineTheme.DASHBOARD_HEIGHT,
-                GuildEngineTheme.ROOT,
-                GuildEngineTheme.BORDER_BRIGHT
-        );
+        super(frame, GuildEngineTheme.DASHBOARD_WIDTH, GuildEngineTheme.DASHBOARD_HEIGHT);
 
         this.frame = frame;
         this.payload = payload;
@@ -149,10 +140,6 @@ public final class DashboardRoot extends UiSurface {
                         initialTerritoryMapViewState.followingPlayer()
                 );
 
-        getPositioning().setXPositioningRule(PositioningRules.CENTER);
-        getPositioning().setYPositioningRule(PositioningRules.CENTER);
-        getPositioning().setX(-GuildEngineTheme.DASHBOARD_WIDTH / 2);
-        getPositioning().setY(-GuildEngineTheme.DASHBOARD_HEIGHT / 2);
 
         addChild(new DashboardHeader(frame, payload));
 

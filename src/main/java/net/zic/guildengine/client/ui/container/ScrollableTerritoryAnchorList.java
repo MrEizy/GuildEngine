@@ -1,25 +1,22 @@
 package net.zic.guildengine.client.ui.container;
 
-import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
-import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.client.ui.widgets.GEButton;
+import net.zic.guildengine.client.ui.widgets.GECard;
+import net.zic.guildengine.client.ui.widgets.GEScrollList;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.function.Consumer;
 
-public final class ScrollableTerritoryAnchorList extends AbstractScrollableSurface {
+public final class ScrollableTerritoryAnchorList extends GEScrollList {
 
     private static final int VISIBLE_ROWS = 1;
 
-    private final UIFrame frame;
     private final OrganizationDashboardPayload payload;
     private final Consumer<String> selectedAnchorChanged;
-    private final RenderableElement rowsHost;
-    private final UiText rangeText;
 
     private String selectedAnchorId;
 
@@ -33,22 +30,27 @@ public final class ScrollableTerritoryAnchorList extends AbstractScrollableSurfa
             String initialSelectedAnchorId,
             Consumer<String> selectedAnchorChanged
     ) {
-        super(frame, x, y, width, height, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
+        super(
+                frame,
+                x,
+                y,
+                width,
+                height,
+                GuildEngineTheme.PANEL_RAISED,
+                GuildEngineTheme.BORDER,
+                VISIBLE_ROWS,
+                5,
+                30,
+                Anchor.START
+        );
 
-        this.frame = frame;
         this.payload = payload;
         this.selectedAnchorId = initialSelectedAnchorId == null ? "" : initialSelectedAnchorId;
         this.selectedAnchorChanged = selectedAnchorChanged;
-        this.rowsHost = new RenderableElement(frame, 0, 0);
 
-        rangeText = new UiText(frame, 8, height - 17, width - 74, 10,
-                "", GuildEngineTheme.TEXT_MUTED, 0.60f);
-
-        addChild(rowsHost);
-        addChild(rangeText);
-        addChild(new UiButton(frame, width - 57, height - 22, 22, 17, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
-        addChild(new UiButton(frame, width - 29, height - 22, 22, 17, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
-
+        addRangeText(8, height - 17, width - 74, 10, 0.60f);
+        addScrollButtons(width - 57, height - 22, 22, 17, width - 29, height - 22);
+        setEmptyTextY(13);
         rebuildRows();
     }
 
@@ -58,50 +60,36 @@ public final class ScrollableTerritoryAnchorList extends AbstractScrollableSurfa
         rebuildRows();
     }
 
-    private void rebuildRows() {
-        rowsHost.removeChildren();
-
-        int size = payload.territoryAnchors().size();
-        int end = Math.min(size, scrollOffset + VISIBLE_ROWS);
-
-        if (size == 0) {
-            rowsHost.addChild(new UiText(frame, 8, 13, getWidth() - 16, 12,
-                    Component.translatable("gui.guildengine.territory.no_standards"), GuildEngineTheme.TEXT_MUTED, 0.69f));
-            rangeText.setText(Component.empty());
-            return;
-        }
-
-        for (int index = scrollOffset; index < end; index++) {
-            addRow(payload.territoryAnchors().get(index));
-        }
-
-        rangeText.setText(Component.translatable("gui.guildengine.page_count", scrollOffset + 1, size));
+    @Override
+    protected int entryCount() {
+        return payload.territoryAnchors().size();
     }
 
-    private void addRow(OrganizationDashboardPayload.TerritoryAnchorView anchor) {
+    @Override
+    protected Component emptyMessage() {
+        return Component.translatable("gui.guildengine.territory.no_standards");
+    }
+
+    @Override
+    protected Component rangeMessage(int startInclusive, int endExclusive, int total) {
+        return Component.translatable("gui.guildengine.page_count", startInclusive + 1, total);
+    }
+
+    @Override
+    protected void addRow(int index, int y) {
+        OrganizationDashboardPayload.TerritoryAnchorView anchor = payload.territoryAnchors().get(index);
         boolean selected = anchor.anchorId().equals(selectedAnchorId);
-        UiSurface row = new UiSurface(frame, 6, 5, getWidth() - 12, 28,
-                selected ? GuildEngineTheme.PANEL_HOVERED : GuildEngineTheme.PANEL,
-                selected ? GuildEngineTheme.GOLD_DARK : GuildEngineTheme.BORDER);
+        GECard row = new GECard(frame, 6, y, getWidth() - 12, 28, selected);
 
         row.addChild(new UiText(frame, 7, 5, 88, 10,
                 anchor.displayName(), selected ? GuildEngineTheme.GOLD : GuildEngineTheme.TEXT_PRIMARY, 0.64f));
         row.addChild(new UiText(frame, 7, 16, 90, 9,
                 Component.translatable("gui.guildengine.territory.list.location", anchor.tier(), anchor.x(), anchor.z()),
                 GuildEngineTheme.TEXT_MUTED, 0.53f));
-        row.addChild(new UiButton(frame, getWidth() - 83, 5, 62, 18,
-                Component.translatable(selected ? "gui.guildengine.territory.selected" : "gui.guildengine.territory.manage"), () -> selectAnchor(anchor.anchorId())));
+        row.addChild(new GEButton(frame, getWidth() - 83, 5, 62, 18,
+                Component.translatable(selected ? "gui.guildengine.territory.selected" : "gui.guildengine.territory.manage"),
+                () -> selectAnchor(anchor.anchorId())));
 
         rowsHost.addChild(row);
-    }
-
-    @Override
-    protected void refreshScrolledContent() {
-        rebuildRows();
-    }
-
-    @Override
-    protected int maximumScrollOffset() {
-        return Math.max(0, payload.territoryAnchors().size() - VISIBLE_ROWS);
     }
 }

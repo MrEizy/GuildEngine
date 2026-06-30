@@ -3,6 +3,7 @@ package net.zic.guildengine.client.ui.element;
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.zic.guildengine.client.ui.core.GuildRenderer;
 
 public class UiSurface extends RenderableElement {
 
@@ -34,13 +35,6 @@ public class UiSurface extends RenderableElement {
             int mouseY,
             float partialTick
     ) {
-        graphics.fill(0, 0, getWidth(), getHeight(), backgroundColor);
-
-        if ((borderColor >>> 24) != 0) {
-            graphics.fill(0, 0, getWidth(), 1, borderColor);
-            graphics.fill(0, getHeight() - 1, getWidth(), getHeight(), borderColor);
-            graphics.fill(0, 0, 1, getHeight(), borderColor);
-            graphics.fill(getWidth() - 1, 0, getWidth(), getHeight(), borderColor);
-        }
+        GuildRenderer.drawBox(graphics, getWidth(), getHeight(), backgroundColor, borderColor);
     }
 }

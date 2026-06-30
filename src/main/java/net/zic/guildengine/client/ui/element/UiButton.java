@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.core.GuildRenderer;
 
 public class UiButton extends HoverAwareButton {
 
@@ -14,6 +15,7 @@ public class UiButton extends HoverAwareButton {
 
     private boolean disabled;
     private boolean danger;
+    private boolean selected;
 
     public UiButton(
             UIFrame frame,
@@ -79,6 +81,10 @@ public class UiButton extends HoverAwareButton {
                     : GuildEngineTheme.DANGER_DARK;
         }
 
+        if (selected) {
+            return GuildEngineTheme.PANEL_HOVERED;
+        }
+
         return isHovered()
                 ? GuildEngineTheme.PANEL_HOVERED
                 : GuildEngineTheme.PANEL_RAISED;
@@ -91,6 +97,10 @@ public class UiButton extends HoverAwareButton {
 
         if (danger) {
             return GuildEngineTheme.DANGER;
+        }
+
+        if (selected) {
+            return GuildEngineTheme.GOLD_DARK;
         }
 
         return isHovered()
@@ -107,14 +117,15 @@ public class UiButton extends HoverAwareButton {
             return GuildEngineTheme.DANGER;
         }
 
+        if (selected) {
+            return GuildEngineTheme.GOLD;
+        }
+
         return GuildEngineTheme.TEXT_PRIMARY;
     }
 
     protected void drawBorder(GuiGraphicsExtractor graphics, int color) {
-        graphics.fill(0, 0, getWidth(), 1, color);
-        graphics.fill(0, getHeight() - 1, getWidth(), getHeight(), color);
-        graphics.fill(0, 0, 1, getHeight(), color);
-        graphics.fill(getWidth() - 1, 0, getWidth(), getHeight(), color);
+        GuildRenderer.drawBorder(graphics, getWidth(), getHeight(), color);
     }
 
     protected void drawCenteredText(
@@ -147,6 +158,14 @@ public class UiButton extends HoverAwareButton {
 
     public void setDanger(boolean danger) {
         this.danger = danger;
+    }
+
+    public void setSelected(boolean selected) {
+        this.selected = selected;
+    }
+
+    public boolean isSelected() {
+        return selected;
     }
 
     public boolean isDisabled() {

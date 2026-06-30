@@ -5,12 +5,12 @@ import net.minecraft.network.chat.Component;
 import net.zic.guildengine.activity.OrganizationActivityCategory;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.dashboard.DashboardPanel;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 
-public final class ActivityLogPanel extends UiSurface {
+public final class ActivityLogPanel extends DashboardPanel {
 
     private static final String CATEGORY_ALL = "all";
 
@@ -19,15 +19,7 @@ public final class ActivityLogPanel extends UiSurface {
             OrganizationDashboardPayload payload,
             Runnable back
     ) {
-        super(
-                frame,
-                8,
-                84,
-                GuildEngineTheme.DASHBOARD_WIDTH - 16,
-                258,
-                GuildEngineTheme.PANEL,
-                GuildEngineTheme.BORDER
-        );
+        super(frame);
 
         addChild(new UiText(
                 frame,

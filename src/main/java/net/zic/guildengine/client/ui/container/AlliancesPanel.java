@@ -201,7 +201,7 @@ public final class AlliancesPanel extends UiSurface {
             return selected ? GuildEngineTheme.GOLD : super.getTextColor();
         }
 
-        private void setSelected(boolean selected) {
+        public void setSelected(boolean selected) {
             this.selected = selected;
         }
     }

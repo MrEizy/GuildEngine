@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.element.FeatureCard;
-import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.dashboard.DashboardPanel;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 
@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 
-public final class DashboardHomePanel extends UiSurface {
+public final class DashboardHomePanel extends DashboardPanel {
 
     private static final int CARD_WIDTH = 191;
     private static final int CARD_START_Y = 124;
@@ -26,15 +26,7 @@ public final class DashboardHomePanel extends UiSurface {
             OrganizationDashboardPayload payload,
             Consumer<DashboardTab> openTab
     ) {
-        super(
-                frame,
-                8,
-                84,
-                GuildEngineTheme.DASHBOARD_WIDTH - 16,
-                258,
-                GuildEngineTheme.PANEL,
-                GuildEngineTheme.BORDER
-        );
+        super(frame);
 
         addChild(new OrganizationHeroPanel(frame, payload, openTab));
 

@@ -1,29 +1,25 @@
 package net.zic.guildengine.client.ui.container;
 
-import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.AllianceSection;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
-import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiSurface;
+import net.zic.guildengine.client.ui.core.GuildLayout;
 import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.client.ui.widgets.GEButton;
+import net.zic.guildengine.client.ui.widgets.GECard;
+import net.zic.guildengine.client.ui.widgets.GEScrollList;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
-
-public final class ScrollableAllianceList extends AbstractScrollableSurface {
+public final class ScrollableAllianceList extends GEScrollList {
 
     private static final int VISIBLE_ROWS = 4;
 
-    private final UIFrame frame;
     private final AllianceSection section;
     private final OrganizationDashboardPayload payload;
     private final boolean canManage;
-    private final RenderableElement rowsHost;
-    private final UiText rangeText;
-
 
     public ScrollableAllianceList(
             UIFrame frame,
@@ -35,83 +31,49 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
             OrganizationDashboardPayload payload,
             boolean canManage
     ) {
-        super(frame, x, y, width, height, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
+        super(
+                frame,
+                x,
+                y,
+                width,
+                height,
+                GuildEngineTheme.PANEL_RAISED,
+                GuildEngineTheme.BORDER,
+                VISIBLE_ROWS,
+                29,
+                29,
+                Anchor.START
+        );
 
-        this.frame = frame;
         this.section = section;
         this.payload = payload;
         this.canManage = canManage;
-        this.rowsHost = new RenderableElement(frame, 0, 0);
 
-        addChild(new UiText(
-                frame,
-                10,
-                9,
-                width - 110,
-                11,
-                Component.translatable(sectionTitleKey(section)),
-                GuildEngineTheme.TEXT_MUTED,
-                0.74f
-        ));
-
-        rangeText = new UiText(
-                frame,
-                width - 191,
-                height - 22,
-                86,
-                10,
-                "",
-                GuildEngineTheme.TEXT_MUTED,
-                0.67f
-        );
-
-        addChild(rowsHost);
-        addChild(rangeText);
-        addChild(new UiButton(frame, width - 64, height - 27, 26, 18, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
-        addChild(new UiButton(frame, width - 34, height - 27, 26, 18, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
-
+        addTitle(10, 9, width - 110, Component.translatable(sectionTitleKey(section)));
+        addRangeText(width - 191, height - 22, 86, 10, 0.67f);
+        addScrollButtons(width - 64, height - 27, 26, 18, width - 34, height - 27);
+        setEmptyTextY(45);
         rebuildRows();
     }
 
-    private void rebuildRows() {
-        rowsHost.removeChildren();
-
-        int size = entryCount();
-        int end = Math.min(size, scrollOffset + VISIBLE_ROWS);
-        int y = 29;
-
-        for (int index = scrollOffset; index < end; index++) {
-            addRow(index, y);
-            y += 29;
-        }
-
-        if (size == 0) {
-            rowsHost.addChild(new UiText(
-                    frame,
-                    12,
-                    45,
-                    getWidth() - 24,
-                    12,
-                    Component.translatable(emptyMessageKey()),
-                    GuildEngineTheme.TEXT_MUTED,
-                    0.83f
-            ));
-            rangeText.setText(Component.empty());
-        } else {
-            rangeText.setText(Component.translatable("gui.guildengine.pagination", scrollOffset + 1, end, size));
-        }
+    @Override
+    protected int entryCount() {
+        return switch (section) {
+            case ALLIES -> payload.alliances().size();
+            case INCOMING -> payload.incomingAllianceRequests().size();
+            case OUTGOING -> payload.outgoingAllianceRequests().size();
+            case DISCOVER -> payload.allianceCandidates().size();
+        };
     }
 
-    private void addRow(int index, int y) {
-        UiSurface row = new UiSurface(
-                frame,
-                9,
-                y,
-                getWidth() - 18,
-                25,
-                GuildEngineTheme.PANEL,
-                GuildEngineTheme.BORDER
-        );
+    @Override
+    protected Component emptyMessage() {
+        return Component.translatable(emptyMessageKey());
+    }
+
+    @Override
+    protected void addRow(int index, int y) {
+        GECard row = new GECard(frame, 9, y, getWidth() - 18, 25);
 
         switch (section) {
             case ALLIES -> addAllianceRow(row, payload.alliances().get(index));
@@ -124,13 +86,13 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
     }
 
     private void addAllianceRow(
-            UiSurface row,
+            GECard row,
             OrganizationDashboardPayload.AllianceView alliance
     ) {
         addNameAndCount(row, alliance.organizationName(), alliance.memberCount());
 
         if (canManage) {
-            UiButton end = new UiButton(
+            row.addChild(new GEButton(
                     frame,
                     getWidth() - 105,
                     3,
@@ -140,20 +102,17 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
                     () -> ClientPacketDistributor.sendToServer(
                             DashboardActionPayload.endAlliance(alliance.allianceId())
                     )
-            );
-
-            end.setDanger(true);
-            row.addChild(end);
+            ).danger());
         }
     }
 
     private void addIncomingRow(
-            UiSurface row,
+            GECard row,
             OrganizationDashboardPayload.AllianceRequestView request
     ) {
         addNameAndCount(row, request.organizationName(), request.memberCount());
 
-        row.addChild(new UiButton(
+        row.addChild(new GEButton(
                 frame,
                 getWidth() - 184,
                 3,
@@ -165,7 +124,7 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
                 )
         ));
 
-        UiButton decline = new UiButton(
+        row.addChild(new GEButton(
                 frame,
                 getWidth() - 107,
                 3,
@@ -175,18 +134,16 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
                 () -> ClientPacketDistributor.sendToServer(
                         DashboardActionPayload.declineAllianceRequest(request.requestId())
                 )
-        );
-        decline.setDanger(true);
-        row.addChild(decline);
+        ).danger());
     }
 
     private void addOutgoingRow(
-            UiSurface row,
+            GECard row,
             OrganizationDashboardPayload.AllianceRequestView request
     ) {
         addNameAndCount(row, request.organizationName(), request.memberCount());
 
-        UiButton cancel = new UiButton(
+        row.addChild(new GEButton(
                 frame,
                 getWidth() - 105,
                 3,
@@ -196,18 +153,16 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
                 () -> ClientPacketDistributor.sendToServer(
                         DashboardActionPayload.cancelAllianceRequest(request.requestId())
                 )
-        );
-        cancel.setDanger(true);
-        row.addChild(cancel);
+        ).danger());
     }
 
     private void addCandidateRow(
-            UiSurface row,
+            GECard row,
             OrganizationDashboardPayload.AllianceCandidateView candidate
     ) {
         addNameAndCount(row, candidate.organizationName(), candidate.memberCount());
 
-        row.addChild(new UiButton(
+        row.addChild(new GEButton(
                 frame,
                 getWidth() - 105,
                 3,
@@ -220,14 +175,14 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
         ));
     }
 
-    private void addNameAndCount(UiSurface row, String name, int memberCount) {
+    private void addNameAndCount(GECard row, String name, int memberCount) {
         row.addChild(new UiText(
                 frame,
                 10,
                 8,
                 254,
                 11,
-                shorten(name, 34),
+                GuildLayout.shorten(name, 34),
                 GuildEngineTheme.TEXT_PRIMARY,
                 0.84f
         ));
@@ -242,25 +197,6 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
                 GuildEngineTheme.TEXT_MUTED,
                 0.73f
         ));
-    }
-
-    private int entryCount() {
-        return switch (section) {
-            case ALLIES -> payload.alliances().size();
-            case INCOMING -> payload.incomingAllianceRequests().size();
-            case OUTGOING -> payload.outgoingAllianceRequests().size();
-            case DISCOVER -> payload.allianceCandidates().size();
-        };
-    }
-
-    @Override
-    protected void refreshScrolledContent() {
-        rebuildRows();
-    }
-
-    @Override
-    protected int maximumScrollOffset() {
-        return Math.max(0, entryCount() - VISIBLE_ROWS);
     }
 
     private String emptyMessageKey() {
@@ -285,11 +221,5 @@ public final class ScrollableAllianceList extends AbstractScrollableSurface {
             case OUTGOING -> "gui.guildengine.alliances.section.outgoing";
             case DISCOVER -> "gui.guildengine.alliances.section.discover";
         };
-    }
-
-    private static String shorten(String text, int maximumLength) {
-        return text.length() <= maximumLength
-                ? text
-                : text.substring(0, maximumLength - 2) + "..";
     }
 }

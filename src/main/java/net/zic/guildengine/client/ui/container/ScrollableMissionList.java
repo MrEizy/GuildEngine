@@ -1,25 +1,21 @@
 package net.zic.guildengine.client.ui.container;
 
-import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
-import net.zic.guildengine.client.ui.element.UiButton;
-import net.zic.guildengine.client.ui.element.UiText;
+import net.zic.guildengine.client.ui.widgets.GEButton;
+import net.zic.guildengine.client.ui.widgets.GEScrollList;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-public final class ScrollableMissionList extends AbstractScrollableSurface {
+public final class ScrollableMissionList extends GEScrollList {
 
     private static final int VISIBLE_MISSIONS = 5;
 
-    private final UIFrame frame;
     private final List<OrganizationDashboardPayload.MissionView> missions;
     private final Consumer<String> selectMission;
-    private final RenderableElement rowsHost;
-    private final UiText rangeText;
 
     private String selectedMissionId;
 
@@ -33,24 +29,27 @@ public final class ScrollableMissionList extends AbstractScrollableSurface {
             String selectedMissionId,
             Consumer<String> selectMission
     ) {
-        super(frame, x, y, width, height, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
+        super(
+                frame,
+                x,
+                y,
+                width,
+                height,
+                GuildEngineTheme.PANEL_RAISED,
+                GuildEngineTheme.BORDER,
+                VISIBLE_MISSIONS,
+                28,
+                27,
+                Anchor.START
+        );
 
-        this.frame = frame;
         this.missions = List.copyOf(missions);
         this.selectedMissionId = selectedMissionId;
         this.selectMission = selectMission;
-        this.rowsHost = new RenderableElement(frame, 0, 0);
 
-        addChild(new UiText(frame, 10, 9, width - 20, 11, Component.translatable("gui.guildengine.missions.board"), GuildEngineTheme.TEXT_MUTED, 0.74f));
-
-        rangeText = new UiText(
-                frame, 10, height - 22, 80, 10, "", GuildEngineTheme.TEXT_MUTED, 0.67f
-        );
-
-        addChild(rowsHost);
-        addChild(rangeText);
-        addChild(new UiButton(frame, width - 64, height - 27, 26, 18, Component.translatable("gui.guildengine.control.up"), this::scrollUp));
-        addChild(new UiButton(frame, width - 34, height - 27, 26, 18, Component.translatable("gui.guildengine.control.down"), this::scrollDown));
+        addTitle(10, 9, width - 20, Component.translatable("gui.guildengine.missions.board"));
+        addRangeText(10, height - 22, 80, 10, 0.67f);
+        addScrollButtons(width - 64, height - 27, 26, 18, width - 34, height - 27);
 
         ensureSelectedVisible();
         rebuildRows();
@@ -64,59 +63,43 @@ public final class ScrollableMissionList extends AbstractScrollableSurface {
 
     private void ensureSelectedVisible() {
         for (int index = 0; index < missions.size(); index++) {
-            if (!missions.get(index).missionId().equals(selectedMissionId)) {
-                continue;
+            if (missions.get(index).missionId().equals(selectedMissionId)) {
+                ensureIndexVisible(index);
+                return;
             }
-
-            if (index < scrollOffset) {
-                scrollOffset = index;
-            } else if (index >= scrollOffset + VISIBLE_MISSIONS) {
-                scrollOffset = index - VISIBLE_MISSIONS + 1;
-            }
-            return;
-        }
-    }
-
-    private void rebuildRows() {
-        rowsHost.removeChildren();
-
-        int end = Math.min(missions.size(), scrollOffset + VISIBLE_MISSIONS);
-        int y = 28;
-
-        for (int index = scrollOffset; index < end; index++) {
-            OrganizationDashboardPayload.MissionView mission = missions.get(index);
-            Component label = Component.translatable("gui.guildengine.missions.list.item",
-                    shortTitle(mission.title()), Component.translatable(shortStatusKey(mission.statusId())));
-
-            MissionSelectButton button = new MissionSelectButton(
-                    frame,
-                    8,
-                    y,
-                    getWidth() - 16,
-                    24,
-                    label,
-                    () -> selectMission.accept(mission.missionId())
-            );
-            button.setSelected(mission.missionId().equals(selectedMissionId));
-            rowsHost.addChild(button);
-            y += 27;
-        }
-
-        if (missions.isEmpty()) {
-            rangeText.setText(Component.translatable("gui.guildengine.missions.no_missions"));
-        } else {
-            rangeText.setText(Component.translatable("gui.guildengine.pagination", scrollOffset + 1, end, missions.size()));
         }
     }
 
     @Override
-    protected void refreshScrolledContent() {
-        rebuildRows();
+    protected int entryCount() {
+        return missions.size();
     }
 
     @Override
-    protected int maximumScrollOffset() {
-        return Math.max(0, missions.size() - VISIBLE_MISSIONS);
+    protected Component emptyMessage() {
+        return Component.translatable("gui.guildengine.missions.no_missions");
+    }
+
+    @Override
+    protected void addRow(int index, int y) {
+        OrganizationDashboardPayload.MissionView mission = missions.get(index);
+        Component label = Component.translatable(
+                "gui.guildengine.missions.list.item",
+                shortTitle(mission.title()),
+                Component.translatable(shortStatusKey(mission.statusId()))
+        );
+
+        GEButton button = new GEButton(
+                frame,
+                8,
+                y,
+                getWidth() - 16,
+                24,
+                label,
+                () -> selectMission.accept(mission.missionId())
+        );
+        button.setSelected(mission.missionId().equals(selectedMissionId));
+        rowsHost.addChild(button);
     }
 
     private static String shortTitle(String title) {
@@ -133,40 +116,5 @@ public final class ScrollableMissionList extends AbstractScrollableSurface {
             case "expired" -> "gui.guildengine.missions.short_status.expired";
             default -> "gui.guildengine.missions.short_status.assigned";
         };
-    }
-
-    private static final class MissionSelectButton extends UiButton {
-        private boolean selected;
-
-        private MissionSelectButton(
-                UIFrame frame,
-                int x,
-                int y,
-                int width,
-                int height,
-                Component label,
-                Runnable action
-        ) {
-            super(frame, x, y, width, height, label, action);
-        }
-
-        @Override
-        protected int getBackgroundColor() {
-            return selected ? GuildEngineTheme.PANEL_HOVERED : super.getBackgroundColor();
-        }
-
-        @Override
-        protected int getBorderColor() {
-            return selected ? GuildEngineTheme.GOLD_DARK : super.getBorderColor();
-        }
-
-        @Override
-        protected int getTextColor() {
-            return selected ? GuildEngineTheme.GOLD : super.getTextColor();
-        }
-
-        private void setSelected(boolean selected) {
-            this.selected = selected;
-        }
     }
 }

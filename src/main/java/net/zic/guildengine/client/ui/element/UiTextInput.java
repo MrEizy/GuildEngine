@@ -8,12 +8,13 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.core.GuildRenderer;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
 
-public final class UiTextInput extends HoverAwareButton {
+public class UiTextInput extends HoverAwareButton {
 
     private final Component placeholder;
     private final int maximumLength;
@@ -231,10 +232,7 @@ public final class UiTextInput extends HoverAwareButton {
     }
 
     private void drawBorder(GuiGraphicsExtractor graphics, int color) {
-        graphics.fill(0, 0, getWidth(), 1, color);
-        graphics.fill(0, getHeight() - 1, getWidth(), getHeight(), color);
-        graphics.fill(0, 0, 1, getHeight(), color);
-        graphics.fill(getWidth() - 1, 0, getWidth(), getHeight(), color);
+        GuildRenderer.drawBorder(graphics, getWidth(), getHeight(), color);
     }
 
     public String value() {
