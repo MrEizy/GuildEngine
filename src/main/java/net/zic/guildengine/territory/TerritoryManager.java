@@ -19,6 +19,7 @@ import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
+import net.zic.guildengine.util.GuildEngineProfiler;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,14 +101,17 @@ public final class TerritoryManager {
             BlockPos position,
             UUID viewerPlayerId
     ) {
-        List<TerritoryInfluenceContext> contexts = new ArrayList<>();
+        return GuildEngineProfiler.measure("territory_query", () -> {
+            UUID viewerOrganizationId = viewerOrganizationId(viewerPlayerId);
+            List<TerritoryInfluenceContext> contexts = new ArrayList<>();
 
-        for (TerritoryAnchor anchor : findInfluencingAnchors(level, position)) {
-            createInfluenceContext(anchor, position, viewerPlayerId, null)
-                    .ifPresent(contexts::add);
-        }
+            for (TerritoryAnchor anchor : findInfluencingAnchors(level, position)) {
+                createInfluenceContext(anchor, position, viewerOrganizationId, null)
+                        .ifPresent(contexts::add);
+            }
 
-        return List.copyOf(contexts);
+            return List.copyOf(contexts);
+        });
     }
 
     public Optional<TerritoryInfluenceContext> findInfluenceAt(
@@ -125,24 +129,26 @@ public final class TerritoryManager {
     public final class InfluenceQuery {
 
         private final String dimensionId;
-        private final UUID viewerPlayerId;
+        private final UUID viewerOrganizationId;
         private final Map<UUID, TerritoryRelationship> relationshipCache = new HashMap<>();
 
         private InfluenceQuery(ServerLevel level, UUID viewerPlayerId) {
             this.dimensionId = TerritoryManager.dimensionId(level);
-            this.viewerPlayerId = viewerPlayerId;
+            this.viewerOrganizationId = viewerOrganizationId(viewerPlayerId);
         }
 
         public List<TerritoryInfluenceContext> findInfluencesAt(BlockPos position) {
-            ChunkPos chunk = chunkAt(position);
-            List<TerritoryInfluenceContext> contexts = new ArrayList<>();
+            return GuildEngineProfiler.measure("territory_query", () -> {
+                ChunkPos chunk = chunkAt(position);
+                List<TerritoryInfluenceContext> contexts = new ArrayList<>();
 
-            data.findInfluencingTerritoryAnchors(dimensionId, chunk).stream()
-                    .sorted(PRIMARY_INFLUENCE_ORDER)
-                    .forEach(anchor -> createInfluenceContext(anchor, position, viewerPlayerId, relationshipCache)
-                            .ifPresent(contexts::add));
+                data.findInfluencingTerritoryAnchors(dimensionId, chunk).stream()
+                        .sorted(PRIMARY_INFLUENCE_ORDER)
+                        .forEach(anchor -> createInfluenceContext(anchor, position, viewerOrganizationId, relationshipCache)
+                                .ifPresent(contexts::add));
 
-            return List.copyOf(contexts);
+                return List.copyOf(contexts);
+            });
         }
     }
 
@@ -501,7 +507,7 @@ public final class TerritoryManager {
     private Optional<TerritoryInfluenceContext> createInfluenceContext(
             TerritoryAnchor anchor,
             BlockPos position,
-            UUID viewerPlayerId,
+            UUID viewerOrganizationId,
             Map<UUID, TerritoryRelationship> relationshipCache
     ) {
         Optional<Organization> organizationResult = data.findById(anchor.organizationId());
@@ -511,10 +517,10 @@ public final class TerritoryManager {
 
         Organization organization = organizationResult.get();
         TerritoryRelationship relationship = relationshipCache == null
-                ? resolveRelationship(organization, viewerPlayerId)
+                ? resolveRelationship(organization, viewerOrganizationId)
                 : relationshipCache.computeIfAbsent(
                         organization.id(),
-                        ignored -> resolveRelationship(organization, viewerPlayerId)
+                        ignored -> resolveRelationship(organization, viewerOrganizationId)
                 );
         double distance = Math.sqrt(anchor.position().distSqr(position));
 
@@ -534,25 +540,28 @@ public final class TerritoryManager {
         ));
     }
 
-    private TerritoryRelationship resolveRelationship(Organization controllingOrganization, UUID viewerPlayerId) {
+    private UUID viewerOrganizationId(UUID viewerPlayerId) {
         if (viewerPlayerId == null) {
+            return null;
+        }
+        return data.findByMember(viewerPlayerId)
+                .map(Organization::id)
+                .orElse(null);
+    }
+
+    private TerritoryRelationship resolveRelationship(Organization controllingOrganization, UUID viewerOrganizationId) {
+        if (viewerOrganizationId == null) {
             return TerritoryRelationship.UNAFFILIATED;
         }
 
-        Optional<Organization> viewerOrganizationResult = data.findByMember(viewerPlayerId);
-        if (viewerOrganizationResult.isEmpty()) {
-            return TerritoryRelationship.UNAFFILIATED;
-        }
-
-        Organization viewerOrganization = viewerOrganizationResult.get();
-        if (viewerOrganization.id().equals(controllingOrganization.id())) {
+        if (viewerOrganizationId.equals(controllingOrganization.id())) {
             return TerritoryRelationship.MEMBER;
         }
 
         boolean allied = AllianceManager.get(server)
                 .findAlliancesFor(controllingOrganization.id())
                 .stream()
-                .anyMatch(alliance -> alliance.involves(viewerOrganization.id()));
+                .anyMatch(alliance -> alliance.involves(viewerOrganizationId));
 
         return allied ? TerritoryRelationship.ALLIED : TerritoryRelationship.FOREIGN;
     }

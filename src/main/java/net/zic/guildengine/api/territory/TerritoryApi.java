@@ -10,9 +10,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.territory.TerritoryAnchor;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.util.GuildEngineProfiler;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -22,8 +25,19 @@ public final class TerritoryApi {
 
     public static final int DEFAULT_MAP_SAMPLES_PER_CHUNK = 4;
 
+    private static final int TERRAIN_SAMPLE_CACHE_TTL_TICKS = 120;
+    private static final int TERRAIN_SAMPLE_CACHE_MAX_ENTRIES = 8192;
+
     private static final List<TerritoryIntegrationListener> LISTENERS =
             new CopyOnWriteArrayList<>();
+
+    private static final Map<TerrainSampleKey, CachedTerrainSample> TERRAIN_SAMPLE_CACHE =
+            new LinkedHashMap<>(TERRAIN_SAMPLE_CACHE_MAX_ENTRIES, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<TerrainSampleKey, CachedTerrainSample> eldest) {
+                    return size() > TERRAIN_SAMPLE_CACHE_MAX_ENTRIES;
+                }
+            };
 
     private TerritoryApi() {
     }
@@ -181,12 +195,38 @@ public final class TerritoryApi {
             int chunkZ,
             int samplesPerChunk
     ) {
-        BlockPos chunkCentre = new BlockPos((chunkX << 4) + 8, level.getSeaLevel(), (chunkZ << 4) + 8);
-        if (!level.hasChunkAt(chunkCentre)) {
-            return TerritoryMapTerrainSample.unloaded();
+        return GuildEngineProfiler.measure(
+                "atlas_sample",
+                () -> sampleTerrainForMapUnprofiled(level, chunkX, chunkZ, samplesPerChunk)
+        );
+    }
+
+    private static TerritoryMapTerrainSample sampleTerrainForMapUnprofiled(
+            ServerLevel level,
+            int chunkX,
+            int chunkZ,
+            int samplesPerChunk
+    ) {
+        int acceptedSamples = Math.max(1, Math.min(8, samplesPerChunk));
+        TerrainSampleKey cacheKey = new TerrainSampleKey(
+                TerritoryManager.dimensionId(level),
+                chunkX,
+                chunkZ,
+                acceptedSamples
+        );
+        long gameTime = level.getGameTime();
+        TerritoryMapTerrainSample cached = cachedTerrainSample(cacheKey, gameTime);
+        if (cached != null) {
+            return cached;
         }
 
-        int acceptedSamples = Math.max(1, Math.min(8, samplesPerChunk));
+        BlockPos chunkCentre = new BlockPos((chunkX << 4) + 8, level.getSeaLevel(), (chunkZ << 4) + 8);
+        if (!level.hasChunkAt(chunkCentre)) {
+            TerritoryMapTerrainSample unloaded = TerritoryMapTerrainSample.unloaded();
+            cacheTerrainSample(cacheKey, unloaded, gameTime);
+            return unloaded;
+        }
+
         int centerX = (chunkX << 4) + 8;
         int centerZ = (chunkZ << 4) + 8;
         TerrainPoint center = sampleTerrainPoint(level, centerX, centerZ);
@@ -201,13 +241,15 @@ public final class TerritoryApi {
             }
         }
 
-        return new TerritoryMapTerrainSample(
+        TerritoryMapTerrainSample sample = new TerritoryMapTerrainSample(
                 center.color(),
                 center.surfaceY(),
                 center.surfaceBlockId(),
                 true,
                 colors
         );
+        cacheTerrainSample(cacheKey, sample, gameTime);
+        return sample;
     }
 
     public static void registerListener(TerritoryIntegrationListener listener) {
@@ -275,6 +317,28 @@ public final class TerritoryApi {
 
 
     private record TerrainPoint(int color, int surfaceY, String surfaceBlockId) {
+    }
+
+    private record TerrainSampleKey(String dimensionId, int chunkX, int chunkZ, int samplesPerChunk) {
+    }
+
+    private record CachedTerrainSample(TerritoryMapTerrainSample sample, long gameTime) {
+    }
+
+    private static TerritoryMapTerrainSample cachedTerrainSample(TerrainSampleKey key, long gameTime) {
+        synchronized (TERRAIN_SAMPLE_CACHE) {
+            CachedTerrainSample cached = TERRAIN_SAMPLE_CACHE.get(key);
+            if (cached == null || gameTime - cached.gameTime() > TERRAIN_SAMPLE_CACHE_TTL_TICKS) {
+                return null;
+            }
+            return cached.sample();
+        }
+    }
+
+    private static void cacheTerrainSample(TerrainSampleKey key, TerritoryMapTerrainSample sample, long gameTime) {
+        synchronized (TERRAIN_SAMPLE_CACHE) {
+            TERRAIN_SAMPLE_CACHE.put(key, new CachedTerrainSample(sample, gameTime));
+        }
     }
 
     private static TerrainPoint sampleTerrainPoint(ServerLevel level, int x, int z) {

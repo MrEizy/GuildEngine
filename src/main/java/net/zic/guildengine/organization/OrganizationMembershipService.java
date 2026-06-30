@@ -178,7 +178,7 @@ public final class OrganizationMembershipService {
                 targetName,
                 ""
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return InviteStatus.SUCCESS;
     }
@@ -221,7 +221,7 @@ public final class OrganizationMembershipService {
                 targetName,
                 ""
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return CancelInviteStatus.SUCCESS;
     }
@@ -276,7 +276,7 @@ public final class OrganizationMembershipService {
                 ""
         );
 
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return AcceptStatus.SUCCESS;
     }
@@ -311,7 +311,7 @@ public final class OrganizationMembershipService {
             return DeclineStatus.NOT_INVITED;
         }
 
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return DeclineStatus.SUCCESS;
     }
@@ -368,7 +368,7 @@ public final class OrganizationMembershipService {
                 playerName,
                 ""
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return JoinStatus.SUCCESS;
     }
@@ -397,7 +397,7 @@ public final class OrganizationMembershipService {
                 playerName,
                 ""
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return LeaveStatus.SUCCESS;
     }
@@ -441,7 +441,7 @@ public final class OrganizationMembershipService {
                 targetName,
                 ""
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return KickStatus.SUCCESS;
     }

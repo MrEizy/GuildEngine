@@ -477,7 +477,7 @@ public final class OrganizationGovernanceService {
                 name,
                 oldName
         );
-        data.markChanged();
+        data.markOrganizationLookupChanged();
 
         return RenameStatus.SUCCESS;
     }

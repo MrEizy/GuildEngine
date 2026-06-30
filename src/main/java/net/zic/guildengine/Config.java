@@ -65,6 +65,9 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue ALLOW_TAGGED_STANDARD_BLOCKS;
     public static final ModConfigSpec.BooleanValue SHOW_TERRITORY_ENTRY_MESSAGES;
 
+    public static final ModConfigSpec.BooleanValue ENABLE_PROFILING;
+    public static final ModConfigSpec.IntValue PROFILING_THRESHOLD_MS;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -390,6 +393,20 @@ public final class Config {
                 .comment("Show an action-bar notice when players cross into allied or foreign projected influence.")
                 .translation("config.guildengine.server.showTerritoryEntryMessages")
                 .define("showTerritoryEntryMessages", true);
+
+        builder.pop();
+
+        builder.push("debug");
+
+        ENABLE_PROFILING = builder
+                .comment("Enable lightweight Guild Engine hotspot timing logs. Keep this disabled for normal play.")
+                .translation("config.guildengine.server.enableProfiling")
+                .define("enableProfiling", false);
+
+        PROFILING_THRESHOLD_MS = builder
+                .comment("Only log profiled operations that take at least this many milliseconds.")
+                .translation("config.guildengine.server.profilingThresholdMillis")
+                .defineInRange("profilingThresholdMillis", 25, 0, 10000);
 
         builder.pop();
 

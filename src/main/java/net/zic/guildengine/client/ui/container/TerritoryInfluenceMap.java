@@ -16,7 +16,6 @@ import net.zic.guildengine.client.ui.element.HoverAwareButton;
 import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
-import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.ArrayList;
@@ -487,7 +486,9 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
     private static final class TerritoryAtlasCanvas extends RenderableElement {
         private final OrganizationDashboardPayload payload;
+        private final List<OrganizationDashboardPayload.TerritoryMapChunkView> chunkViews;
         private final Map<Long, OrganizationDashboardPayload.TerritoryMapChunkView> chunks = new HashMap<>();
+        private final Map<String, Integer> territoryColorCache = new HashMap<>();
         private final int chunkPixelSize;
         private String selectedAnchorId;
         private int dragOffsetX;
@@ -504,12 +505,13 @@ public final class TerritoryInfluenceMap extends UiSurface {
         ) {
             super(frame, x, y);
             this.payload = payload;
+            this.chunkViews = List.copyOf(payload.territoryMapChunks());
             this.selectedAnchorId = selectedAnchorId == null ? "" : selectedAnchorId;
             this.chunkPixelSize = chunkPixelSize;
             setWidth(size);
             setHeight(size);
 
-            for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
+            for (OrganizationDashboardPayload.TerritoryMapChunkView view : chunkViews) {
                 chunks.put(chunkKey(view.chunkX(), view.chunkZ()), view);
             }
         }
@@ -527,19 +529,19 @@ public final class TerritoryInfluenceMap extends UiSurface {
         public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             graphics.fill(0, 0, getWidth(), getHeight(), ATLAS_EMPTY_COLOR);
 
-            for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
+            for (OrganizationDashboardPayload.TerritoryMapChunkView view : chunkViews) {
                 drawTerrainChunk(graphics, view);
             }
 
-            for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
+            for (OrganizationDashboardPayload.TerritoryMapChunkView view : chunkViews) {
                 drawInfluenceBorders(graphics, view);
             }
 
-            for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
+            for (OrganizationDashboardPayload.TerritoryMapChunkView view : chunkViews) {
                 drawSelectedBorders(graphics, view);
             }
 
-            for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
+            for (OrganizationDashboardPayload.TerritoryMapChunkView view : chunkViews) {
                 drawMarkers(graphics, view);
             }
 
@@ -780,7 +782,7 @@ public final class TerritoryInfluenceMap extends UiSurface {
             return left.anchorId().equals(right.anchorId());
         }
 
-        private static int displayTerrainColor(
+        private int displayTerrainColor(
                 int terrainColor,
                 boolean terrainLoaded,
                 OrganizationDashboardPayload.TerritoryMapChunkView view
@@ -795,7 +797,7 @@ public final class TerritoryInfluenceMap extends UiSurface {
             return color;
         }
 
-        private static int fogColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+        private int fogColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
             if ("NONE".equals(view.relationshipId())) {
                 return ATLAS_FOG_COLOR;
             }
@@ -815,20 +817,28 @@ public final class TerritoryInfluenceMap extends UiSurface {
             };
         }
 
-        private static int territoryFillColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+        private int territoryFillColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
             if (!"NONE".equals(view.relationshipId())) {
-                return emblemTerritoryColor(view.emblem().toEmblem());
+                return emblemTerritoryColor(view);
             }
             return GuildEngineTheme.PANEL;
         }
 
-        private static int territoryBorderColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
-            int color = emblemTerritoryColor(view.emblem().toEmblem());
+        private int territoryBorderColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+            int color = emblemTerritoryColor(view);
             return switch (view.relationshipId()) {
                 case "ALLIED" -> blend(color, GuildEngineTheme.GOLD_MUTED, 0.35F);
                 case "FOREIGN" -> blend(color, GuildEngineTheme.DANGER, 0.30F);
                 default -> color;
             };
+        }
+
+        private int emblemTerritoryColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+            String key = view.organizationName() + '|' + view.emblem().encodedEmblem();
+            return territoryColorCache.computeIfAbsent(
+                    key,
+                    ignored -> opaque(view.emblem().toEmblem().backgroundColor().argb())
+            );
         }
     }
 
@@ -873,9 +883,6 @@ public final class TerritoryInfluenceMap extends UiSurface {
         }
     }
 
-    private static int emblemTerritoryColor(OrganizationEmblem emblem) {
-        return opaque(emblem.backgroundColor().argb());
-    }
 
     private static int blend(int bottom, int top, float amount) {
         float acceptedAmount = Math.max(0.0F, Math.min(1.0F, amount));

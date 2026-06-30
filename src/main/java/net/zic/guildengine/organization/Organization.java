@@ -24,6 +24,7 @@ public final class Organization {
     public static final String OWNER_ROLE_ID = "owner";
     public static final String MEMBER_ROLE_ID = "member";
     public static final int SAVED_CUSTOM_ROLE_PRIORITY = 25;
+    private static final int MAX_ACTIVITY_LOG_ENTRIES = 300;
 
     private static final Codec<UUID> UUID_CODEC =
             Codec.STRING.xmap(UUID::fromString, UUID::toString);
@@ -148,6 +149,7 @@ public final class Organization {
         for (OrganizationActivityLogEntry entry : savedActivityLog) {
             activityLog.put(entry.id(), entry);
         }
+        trimActivityLog();
 
         ensureDefaultRoles();
 
@@ -292,6 +294,7 @@ public final class Organization {
 
     public void addActivityLogEntry(OrganizationActivityLogEntry entry) {
         activityLog.put(entry.id(), entry);
+        trimActivityLog();
     }
 
     public OrganizationChatMessage chatMessage(UUID messageId) {
@@ -582,6 +585,14 @@ public final class Organization {
 
     public void rename(String newName) {
         this.name = newName;
+    }
+
+    private void trimActivityLog() {
+        var iterator = activityLog.keySet().iterator();
+        while (activityLog.size() > MAX_ACTIVITY_LOG_ENTRIES && iterator.hasNext()) {
+            iterator.next();
+            iterator.remove();
+        }
     }
 
     private void trimChatHistory(int historyLimit) {

@@ -37,9 +37,7 @@ public final class OrganizationManager {
     }
 
     public List<Organization> findPendingInvitations(UUID playerId) {
-        return data.organizations().stream()
-                .filter(organization -> organization.hasPendingInvite(playerId))
-                .toList();
+        return data.findOrganizationsWithPendingInvitation(playerId);
     }
 
     public CreationStatus createOrganization(UUID ownerId, String ownerName, String requestedName) {

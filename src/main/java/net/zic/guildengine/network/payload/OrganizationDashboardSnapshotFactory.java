@@ -34,6 +34,7 @@ import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.treasury.TreasuryCategoryCatalog;
 import net.zic.guildengine.treasury.TreasuryCategoryDefinition;
 import net.zic.guildengine.treasury.TreasuryManager;
+import net.zic.guildengine.util.GuildEngineProfiler;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.ArrayList;
@@ -79,13 +80,15 @@ public final class OrganizationDashboardSnapshotFactory {
             ServerPlayer player,
             String initialPanelId
     ) {
+        String panelId = normalizePanelId(initialPanelId);
         return createFor(
                 player,
                 true,
-                initialPanelId == null ? "dashboard" : initialPanelId,
+                panelId,
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
                 DEFAULT_TERRITORY_MAP_RADIUS,
+                panelId.equals("territory"),
                 true
         );
     }
@@ -103,14 +106,15 @@ public final class OrganizationDashboardSnapshotFactory {
     }
 
     public static OrganizationDashboardPayload syncForPanel(ServerPlayer player, String panelId) {
+        String normalizedPanelId = normalizePanelId(panelId);
         return createFor(
                 player,
                 false,
-                panelId == null || panelId.isBlank() ? "dashboard" : panelId,
+                normalizedPanelId,
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
                 DEFAULT_TERRITORY_MAP_RADIUS,
-                false,
+                normalizedPanelId.equals("territory"),
                 true
         );
     }
@@ -159,6 +163,32 @@ public final class OrganizationDashboardSnapshotFactory {
     }
 
     private static OrganizationDashboardPayload createFor(
+            ServerPlayer player,
+            boolean openScreen,
+            String initialPanelId,
+            int requestedMapCenterChunkX,
+            int requestedMapCenterChunkZ,
+            int requestedMapRadius,
+            boolean includeTerritoryMap,
+            boolean panelSpecific
+    ) {
+        String panelId = normalizePanelId(initialPanelId);
+        return GuildEngineProfiler.measure(
+                "dashboard_payload." + (openScreen ? "open." : "sync.") + panelId,
+                () -> createForUnprofiled(
+                        player,
+                        openScreen,
+                        panelId,
+                        requestedMapCenterChunkX,
+                        requestedMapCenterChunkZ,
+                        requestedMapRadius,
+                        includeTerritoryMap,
+                        panelSpecific
+                )
+        );
+    }
+
+    private static OrganizationDashboardPayload createForUnprofiled(
             ServerPlayer player,
             boolean openScreen,
             String initialPanelId,
@@ -228,18 +258,21 @@ public final class OrganizationDashboardSnapshotFactory {
         int territoryMapRadius = clampTerritoryMapRadius(requestedMapRadius);
         List<TerritoryMapChunkView> territoryMapChunks = List.of();
 
-        String panelId = initialPanelId == null ? "dashboard" : initialPanelId;
-        boolean includeMembers = !panelSpecific || panelId.equals("members");
+        String panelId = normalizePanelId(initialPanelId);
+        boolean includeMembers = !panelSpecific || panelId.equals("members") || panelId.equals("create_mission");
         boolean includeInvitations = !panelSpecific || panelId.equals("dashboard") || panelId.equals("invitations");
         boolean includeRecruitment = !panelSpecific || panelId.equals("recruit");
         boolean includeRoles = !panelSpecific || panelId.equals("roles") || panelId.equals("create_mission");
         boolean includeChat = !panelSpecific || panelId.equals("chat");
         boolean includeActivity = !panelSpecific || panelId.equals("activity");
         boolean includeTreasury = !panelSpecific || panelId.equals("treasury") || panelId.equals("create_mission");
-        boolean includeMissions = !panelSpecific || panelId.equals("missions");
+        boolean includeMissions = !panelSpecific || panelId.equals("missions") || panelId.equals("create_mission");
         boolean includeAlliances = !panelSpecific || panelId.equals("alliances");
         boolean includeTerritory = !panelSpecific || panelId.equals("territory");
         boolean includeInfluence = result.isPresent() && (!panelSpecific || panelId.equals("territory"));
+        if (panelSpecific && !panelId.equals("territory")) {
+            includeTerritoryMap = false;
+        }
 
         if (result.isPresent()) {
             Organization organization = result.get();
@@ -526,13 +559,16 @@ public final class OrganizationDashboardSnapshotFactory {
             }
 
             if (includeTerritoryMap) {
-                territoryMapChunks = createTerritoryMap(
-                        player,
-                        territoryManager,
-                        manager,
-                        territoryMapCenterChunkX,
-                        territoryMapCenterChunkZ,
-                        territoryMapRadius
+                territoryMapChunks = GuildEngineProfiler.measure(
+                        "territory_map_payload",
+                        () -> createTerritoryMap(
+                                player,
+                                territoryManager,
+                                manager,
+                                territoryMapCenterChunkX,
+                                territoryMapCenterChunkZ,
+                                territoryMapRadius
+                        )
                 );
             }
         }
@@ -879,6 +915,18 @@ public final class OrganizationDashboardSnapshotFactory {
                 MIN_TERRITORY_MAP_RADIUS,
                 Math.min(MAX_TERRITORY_MAP_RADIUS, radius)
         );
+    }
+
+    private static String normalizePanelId(String panelId) {
+        if (panelId == null || panelId.isBlank()) {
+            return "dashboard";
+        }
+        return switch (panelId) {
+            case "dashboard", "members", "recruit", "invitations", "roles",
+                    "emblem", "chat", "activity", "treasury", "missions", "create_mission",
+                    "alliances", "territory", "settings" -> panelId;
+            default -> "dashboard";
+        };
     }
 
     private static int createFeatureFlags() {

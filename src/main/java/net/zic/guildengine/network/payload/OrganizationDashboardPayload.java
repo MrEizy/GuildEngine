@@ -367,14 +367,14 @@ public record OrganizationDashboardPayload(
             return retainingTerritoryMapFrom(previous);
         }
 
-        boolean updateMembers = initialPanelId.equals("members");
-        boolean updateInvitations = initialPanelId.equals("invitations");
+        boolean updateMembers = initialPanelId.equals("members") || initialPanelId.equals("create_mission");
+        boolean updateInvitations = initialPanelId.equals("invitations") || initialPanelId.equals("dashboard");
         boolean updateRecruitment = initialPanelId.equals("recruit");
         boolean updateRoles = initialPanelId.equals("roles") || initialPanelId.equals("create_mission");
         boolean updateChat = initialPanelId.equals("chat");
         boolean updateActivity = initialPanelId.equals("activity");
         boolean updateTreasury = initialPanelId.equals("treasury") || initialPanelId.equals("create_mission");
-        boolean updateMissions = initialPanelId.equals("missions");
+        boolean updateMissions = initialPanelId.equals("missions") || initialPanelId.equals("create_mission");
         boolean updateAlliances = initialPanelId.equals("alliances");
         boolean updateTerritory = initialPanelId.equals("territory");
 

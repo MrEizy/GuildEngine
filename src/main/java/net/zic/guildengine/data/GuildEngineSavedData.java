@@ -14,11 +14,13 @@ import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.territory.TerritoryAnchor;
 import net.zic.guildengine.territory.TerritoryInfluenceIndex;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,16 +57,24 @@ public final class GuildEngineSavedData extends SavedData {
     private final Map<UUID, AllianceRequest> allianceRequests;
     private final Map<UUID, OrganizationAlliance> alliances;
     private final Map<UUID, TerritoryAnchor> territoryAnchors;
+    private final Map<UUID, UUID> organizationIdsByMember;
+    private final Map<String, UUID> organizationIdsByLowerName;
+    private final Map<UUID, List<UUID>> organizationIdsByPendingInvite;
     private final TerritoryInfluenceIndex territoryInfluenceIndex;
     private final Map<UUID, Long> missionExpirationSweepWindows;
+    private boolean organizationLookupIndexesDirty;
 
     public GuildEngineSavedData() {
         this.organizations = new LinkedHashMap<>();
         this.allianceRequests = new LinkedHashMap<>();
         this.alliances = new LinkedHashMap<>();
         this.territoryAnchors = new LinkedHashMap<>();
+        this.organizationIdsByMember = new HashMap<>();
+        this.organizationIdsByLowerName = new HashMap<>();
+        this.organizationIdsByPendingInvite = new HashMap<>();
         this.territoryInfluenceIndex = new TerritoryInfluenceIndex(List.of());
         this.missionExpirationSweepWindows = new HashMap<>();
+        this.organizationLookupIndexesDirty = true;
     }
 
     private GuildEngineSavedData(
@@ -77,6 +87,9 @@ public final class GuildEngineSavedData extends SavedData {
         this.allianceRequests = new LinkedHashMap<>();
         this.alliances = new LinkedHashMap<>();
         this.territoryAnchors = new LinkedHashMap<>();
+        this.organizationIdsByMember = new HashMap<>();
+        this.organizationIdsByLowerName = new HashMap<>();
+        this.organizationIdsByPendingInvite = new HashMap<>();
 
         for (Organization organization : savedOrganizations) {
             organizations.put(organization.id(), organization);
@@ -108,6 +121,8 @@ public final class GuildEngineSavedData extends SavedData {
 
         this.territoryInfluenceIndex = new TerritoryInfluenceIndex(territoryAnchors.values());
         this.missionExpirationSweepWindows = new HashMap<>();
+        this.organizationLookupIndexesDirty = true;
+        rebuildOrganizationLookupIndexes();
     }
 
     public static GuildEngineSavedData get(MinecraftServer server) {
@@ -135,15 +150,32 @@ public final class GuildEngineSavedData extends SavedData {
     }
 
     public Optional<Organization> findByName(String name) {
-        return organizations.values().stream()
-                .filter(organization -> organization.name().equalsIgnoreCase(name))
-                .findFirst();
+        ensureOrganizationLookupIndexes();
+        UUID organizationId = organizationIdsByLowerName.get(normalizedName(name));
+        return organizationId == null ? Optional.empty() : Optional.ofNullable(organizations.get(organizationId));
     }
 
     public Optional<Organization> findByMember(UUID playerId) {
-        return organizations.values().stream()
-                .filter(organization -> organization.containsMember(playerId))
-                .findFirst();
+        ensureOrganizationLookupIndexes();
+        UUID organizationId = organizationIdsByMember.get(playerId);
+        return organizationId == null ? Optional.empty() : Optional.ofNullable(organizations.get(organizationId));
+    }
+
+    public List<Organization> findOrganizationsWithPendingInvitation(UUID playerId) {
+        ensureOrganizationLookupIndexes();
+        List<UUID> organizationIds = organizationIdsByPendingInvite.get(playerId);
+        if (organizationIds == null || organizationIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<Organization> matches = new ArrayList<>(organizationIds.size());
+        for (UUID organizationId : organizationIds) {
+            Organization organization = organizations.get(organizationId);
+            if (organization != null) {
+                matches.add(organization);
+            }
+        }
+        return List.copyOf(matches);
     }
 
     public boolean hasOrganizationNamed(String name) {
@@ -190,6 +222,7 @@ public final class GuildEngineSavedData extends SavedData {
 
     public void addOrganization(Organization organization) {
         organizations.put(organization.id(), organization);
+        organizationLookupIndexesDirty = true;
         setDirty();
     }
 
@@ -214,6 +247,7 @@ public final class GuildEngineSavedData extends SavedData {
             territoryInfluenceIndex.rebuild(territoryAnchors.values());
         }
         missionExpirationSweepWindows.remove(organizationId);
+        organizationLookupIndexesDirty = true;
 
         if (changed) {
             setDirty();
@@ -282,6 +316,43 @@ public final class GuildEngineSavedData extends SavedData {
 
     public void markChanged() {
         setDirty();
+    }
+
+    public void markOrganizationLookupChanged() {
+        organizationLookupIndexesDirty = true;
+        setDirty();
+    }
+
+    private void ensureOrganizationLookupIndexes() {
+        if (organizationLookupIndexesDirty) {
+            rebuildOrganizationLookupIndexes();
+        }
+    }
+
+    private void rebuildOrganizationLookupIndexes() {
+        organizationIdsByMember.clear();
+        organizationIdsByLowerName.clear();
+        organizationIdsByPendingInvite.clear();
+
+        for (Organization organization : organizations.values()) {
+            organizationIdsByLowerName.put(normalizedName(organization.name()), organization.id());
+
+            organization.members().forEach(member ->
+                    organizationIdsByMember.put(member.playerId(), organization.id())
+            );
+
+            organization.invitations().forEach(invitation ->
+                    organizationIdsByPendingInvite
+                            .computeIfAbsent(invitation.playerId(), ignored -> new ArrayList<>())
+                            .add(organization.id())
+            );
+        }
+
+        organizationLookupIndexesDirty = false;
+    }
+
+    private static String normalizedName(String name) {
+        return name == null ? "" : name.strip().toLowerCase(Locale.ROOT);
     }
 
     private boolean validOrganizationPair(UUID firstId, UUID secondId) {

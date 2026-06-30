@@ -11,6 +11,7 @@ import java.util.Map;
 public final class TerritoryInfluenceIndex {
 
     private static final int BUCKET_SIZE_CHUNKS = 16;
+    private static final int MAXIMUM_RADIUS_CHUNKS = maximumRadiusChunks();
 
     private final Map<String, Map<Long, List<TerritoryAnchor>>> anchorsByDimensionAndBucket = new HashMap<>();
 
@@ -71,11 +72,10 @@ public final class TerritoryInfluenceIndex {
             return List.of();
         }
 
-        int maximumRadius = maximumRadiusChunks();
-        int minimumBucketX = bucketCoordinate(chunk.x() - maximumRadius);
-        int maximumBucketX = bucketCoordinate(chunk.x() + maximumRadius);
-        int minimumBucketZ = bucketCoordinate(chunk.z() - maximumRadius);
-        int maximumBucketZ = bucketCoordinate(chunk.z() + maximumRadius);
+        int minimumBucketX = bucketCoordinate(chunk.x() - MAXIMUM_RADIUS_CHUNKS);
+        int maximumBucketX = bucketCoordinate(chunk.x() + MAXIMUM_RADIUS_CHUNKS);
+        int minimumBucketZ = bucketCoordinate(chunk.z() - MAXIMUM_RADIUS_CHUNKS);
+        int maximumBucketZ = bucketCoordinate(chunk.z() + MAXIMUM_RADIUS_CHUNKS);
         List<TerritoryAnchor> matches = new ArrayList<>();
 
         for (int bucketX = minimumBucketX; bucketX <= maximumBucketX; bucketX++) {
