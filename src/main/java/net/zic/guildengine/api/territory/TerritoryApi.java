@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class TerritoryApi {
 
-    public static final int DEFAULT_MAP_SAMPLES_PER_CHUNK = 8;
+    public static final int DEFAULT_MAP_SAMPLES_PER_CHUNK = 4;
 
     private static final List<TerritoryIntegrationListener> LISTENERS =
             new CopyOnWriteArrayList<>();
@@ -186,7 +186,7 @@ public final class TerritoryApi {
             return TerritoryMapTerrainSample.unloaded();
         }
 
-        int acceptedSamples = Math.max(1, Math.min(16, samplesPerChunk));
+        int acceptedSamples = Math.max(1, Math.min(8, samplesPerChunk));
         int centerX = (chunkX << 4) + 8;
         int centerZ = (chunkZ << 4) + 8;
         TerrainPoint center = sampleTerrainPoint(level, centerX, centerZ);
@@ -326,8 +326,7 @@ public final class TerritoryApi {
 
         if (id.contains("water") || surfaceY < seaLevel - 2) return 0x376E9D;
         if (id.contains("lava")) return 0xD66A25;
-        if (id.contains("snow") || id.contains("ice")) return 0xDDEAF0;
-
+        if (id.contains("powder_snow") || id.contains("snow") || id.contains("ice")) return 0xDDEAF0;
         if (id.contains("red_sand") || id.contains("red_sandstone")) return 0xB85E32;
         if (id.contains("orange_terracotta")) return 0xA65330;
         if (id.contains("red_terracotta")) return 0x8D3E35;
@@ -336,7 +335,6 @@ public final class TerritoryApi {
         if (id.contains("white_terracotta")) return 0xC89B7C;
         if (id.contains("light_gray_terracotta")) return 0x8D7567;
         if (id.contains("terracotta")) return 0x9B6042;
-
         if (id.contains("sand") || id.contains("sandstone")) return 0xD6C487;
         if (id.contains("gravel")) return 0x817C72;
         if (id.contains("stone") || id.contains("deepslate") || id.contains("ore")) return 0x737066;

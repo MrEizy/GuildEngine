@@ -32,10 +32,13 @@ public final class TerritoryInfluenceMap extends UiSurface {
     private static final int GRID_LEFT = 9;
     private static final int GRID_TOP = 14;
     private static final int INFO_LEFT = 226;
+    private static final int ATLAS_EMPTY_COLOR = 0xFF151B24;
+    private static final int ATLAS_FOG_COLOR = 0xFF26313B;
 
     private final OrganizationDashboardPayload payload;
     private final Consumer<String> selectedAnchorChanged;
     private final Consumer<TerritoryMapViewState> mapViewRequested;
+    private final Consumer<OrganizationDashboardPayload.TerritoryMapChunkView> hoveredCellChanged;
     private final List<MapHotspot> hotspots = new ArrayList<>();
     private final int chunkPixelSize;
     private final TerritoryAtlasCanvas atlasCanvas;
@@ -47,8 +50,10 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
     private String selectedAnchorId;
     private boolean draggingMap;
+    private boolean draggedBeyondClickThreshold;
     private double accumulatedDragX;
     private double accumulatedDragY;
+    private long lastHoveredCellKey = Long.MIN_VALUE;
 
     public TerritoryInfluenceMap(
             UIFrame frame,
@@ -59,7 +64,8 @@ public final class TerritoryInfluenceMap extends UiSurface {
             OrganizationDashboardPayload payload,
             String selectedAnchorId,
             Consumer<String> selectedAnchorChanged,
-            Consumer<TerritoryMapViewState> mapViewRequested
+            Consumer<TerritoryMapViewState> mapViewRequested,
+            Consumer<OrganizationDashboardPayload.TerritoryMapChunkView> hoveredCellChanged
     ) {
         super(frame, x, y, width, height, GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
 
@@ -67,6 +73,7 @@ public final class TerritoryInfluenceMap extends UiSurface {
         this.selectedAnchorId = selectedAnchorId == null ? "" : selectedAnchorId;
         this.selectedAnchorChanged = selectedAnchorChanged;
         this.mapViewRequested = mapViewRequested;
+        this.hoveredCellChanged = hoveredCellChanged == null ? ignored -> { } : hoveredCellChanged;
 
         int radius = payload.territoryMapRadius();
         int gridChunks = radius * 2 + 1;
@@ -169,56 +176,11 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
     @Override
     public void renderTick(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        for (MapHotspot hotspot : hotspots) {
-            if (!hotspot.isHovered()) {
-                continue;
-            }
+        OrganizationDashboardPayload.TerritoryMapChunkView hovered = hoveredCell();
+        updateHoveredCellCallback(hovered);
 
-            OrganizationDashboardPayload.TerritoryMapChunkView view = hotspot.view();
-            TerritoryAtlasTerrainCache.Terrain terrain = TerritoryAtlasTerrainCache.resolve(
-                    payload.territoryMapDimensionId(),
-                    view
-            );
-            hoverTitle.setText(Component.translatable("gui.guildengine.territory.map.chunk", view.chunkX(), view.chunkZ()));
-
-            if ("NONE".equals(view.relationshipId())) {
-                hoverRelationship.setText(Component.translatable("gui.guildengine.territory.map.uninfluenced"));
-                hoverRelationship.setTextColor(GuildEngineTheme.TEXT_MUTED);
-            } else {
-                hoverRelationship.setText(Component.translatable(
-                        "gui.guildengine.territory.map.relationship",
-                        Component.translatable(relationTranslationKey(view.relationshipId())),
-                        view.organizationName()
-                ));
-                hoverRelationship.setTextColor(relationColor(view.relationshipId()));
-            }
-
-            if (view.anchorChunk()) {
-                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.anchor", view.anchorName(), view.tier()));
-                hoverStandard.setTextColor(GuildEngineTheme.GOLD);
-            } else if (view.influenceCount() > 1) {
-                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.overlap", view.influenceCount()));
-                hoverStandard.setTextColor(GuildEngineTheme.GOLD_MUTED);
-            } else if (view.playerChunk()) {
-                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.player_here"));
-                hoverStandard.setTextColor(GuildEngineTheme.JADE);
-            } else if (terrain.loaded() || !terrain.blockId().isBlank()) {
-                hoverStandard.setText(Component.translatable(
-                        "gui.guildengine.territory.map.surface",
-                        shortBlockId(terrain.blockId()),
-                        terrain.height()
-                ));
-                hoverStandard.setTextColor(terrain.loaded() ? GuildEngineTheme.TEXT_MUTED : GuildEngineTheme.GOLD_MUTED);
-            } else {
-                hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.unloaded_surface"));
-                hoverStandard.setTextColor(GuildEngineTheme.TEXT_MUTED);
-            }
-
-            hoverCoordinates.setText(view.playerChunk()
-                    ? Component.translatable("gui.guildengine.territory.map.current_chunk")
-                    : Component.translatable("gui.guildengine.territory.map.view",
-                            Component.translatable(zoomTranslationKey(payload.territoryMapRadius()))));
-
+        if (hovered != null) {
+            updateHoverTexts(hovered);
             return;
         }
 
@@ -237,11 +199,60 @@ public final class TerritoryInfluenceMap extends UiSurface {
         hoverCoordinates.setTextColor(GuildEngineTheme.GOLD_MUTED);
     }
 
+    private void updateHoverTexts(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+        TerritoryAtlasTerrainCache.Terrain terrain = TerritoryAtlasTerrainCache.resolve(
+                payload.territoryMapDimensionId(),
+                view
+        );
+        hoverTitle.setText(Component.translatable("gui.guildengine.territory.map.chunk", view.chunkX(), view.chunkZ()));
+
+        if ("NONE".equals(view.relationshipId())) {
+            hoverRelationship.setText(Component.translatable("gui.guildengine.territory.map.uninfluenced"));
+            hoverRelationship.setTextColor(GuildEngineTheme.TEXT_MUTED);
+        } else {
+            hoverRelationship.setText(Component.translatable(
+                    "gui.guildengine.territory.map.relationship",
+                    Component.translatable(relationTranslationKey(view.relationshipId())),
+                    view.organizationName()
+            ));
+            hoverRelationship.setTextColor(relationColor(view.relationshipId()));
+        }
+
+        if (view.anchorChunk()) {
+            hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.anchor", view.anchorName(), view.tier()));
+            hoverStandard.setTextColor(GuildEngineTheme.GOLD);
+        } else if (view.influenceCount() > 1) {
+            hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.overlap", view.influenceCount()));
+            hoverStandard.setTextColor(GuildEngineTheme.GOLD_MUTED);
+        } else if (view.playerChunk()) {
+            hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.player_here"));
+            hoverStandard.setTextColor(GuildEngineTheme.JADE);
+        } else if (terrain.loaded() || !terrain.blockId().isBlank()) {
+            hoverStandard.setText(Component.translatable(
+                    "gui.guildengine.territory.map.surface",
+                    shortBlockId(terrain.blockId()),
+                    terrain.height()
+            ));
+            hoverStandard.setTextColor(terrain.loaded() ? GuildEngineTheme.TEXT_MUTED : GuildEngineTheme.GOLD_MUTED);
+        } else {
+            hoverStandard.setText(Component.translatable("gui.guildengine.territory.map.unloaded_surface"));
+            hoverStandard.setTextColor(GuildEngineTheme.TEXT_MUTED);
+        }
+
+        hoverCoordinates.setText(view.playerChunk()
+                ? Component.translatable("gui.guildengine.territory.map.current_chunk")
+                : Component.translatable("gui.guildengine.territory.map.view",
+                Component.translatable(zoomTranslationKey(payload.territoryMapRadius()))));
+        hoverCoordinates.setTextColor(view.playerChunk() ? GuildEngineTheme.JADE : GuildEngineTheme.GOLD_MUTED);
+    }
+
     private void onMouseDown(EasyEvent event) {
         if (event instanceof EasyMouseEvent mouseEvent && targetsMap(mouseEvent.getTarget())) {
             draggingMap = true;
+            draggedBeyondClickThreshold = false;
             accumulatedDragX = 0.0D;
             accumulatedDragY = 0.0D;
+            atlasCanvas.setDragOffset(0, 0);
         }
     }
 
@@ -249,18 +260,34 @@ public final class TerritoryInfluenceMap extends UiSurface {
         if (!draggingMap || !(event instanceof EasyMouseEvent mouseEvent)) {
             return;
         }
+
         accumulatedDragX += mouseEvent.getDragX();
         accumulatedDragY += mouseEvent.getDragY();
+
+        if (Math.abs(accumulatedDragX) > 3.0D || Math.abs(accumulatedDragY) > 3.0D) {
+            draggedBeyondClickThreshold = true;
+        }
+
+        int cell = Math.max(1, chunkPixelSize);
+        int visualX = (int) Math.round(accumulatedDragX) % cell;
+        int visualY = (int) Math.round(accumulatedDragY) % cell;
+        atlasCanvas.setDragOffset(visualX, visualY);
     }
 
     private void onMouseUp(EasyEvent event) {
         if (!draggingMap) {
             return;
         }
-        draggingMap = false;
 
-        int chunkX = (int) Math.round(-accumulatedDragX / chunkPixelSize);
-        int chunkZ = (int) Math.round(-accumulatedDragY / chunkPixelSize);
+        boolean shouldSelect = !draggedBeyondClickThreshold;
+        draggingMap = false;
+        atlasCanvas.setDragOffset(0, 0);
+
+        int chunkX = (int) (-accumulatedDragX / chunkPixelSize);
+        int chunkZ = (int) (-accumulatedDragY / chunkPixelSize);
+        accumulatedDragX = 0.0D;
+        accumulatedDragY = 0.0D;
+
         if (chunkX != 0 || chunkZ != 0) {
             request(
                     payload.territoryMapCenterChunkX() + chunkX,
@@ -268,6 +295,11 @@ public final class TerritoryInfluenceMap extends UiSurface {
                     payload.territoryMapRadius(),
                     false
             );
+            return;
+        }
+
+        if (shouldSelect && event instanceof EasyMouseEvent mouseEvent && targetsMap(mouseEvent.getTarget())) {
+            selectHoveredStandard();
         }
     }
 
@@ -277,10 +309,35 @@ public final class TerritoryInfluenceMap extends UiSurface {
         }
 
         if (mouseEvent.getScrollY() > 0.0D) {
-            zoomIn();
+            zoomTowardCursor(payload.territoryMapRadius() - 1);
         } else if (mouseEvent.getScrollY() < 0.0D) {
-            zoomOut();
+            zoomTowardCursor(payload.territoryMapRadius() + 1);
         }
+    }
+
+    private void selectHoveredStandard() {
+        OrganizationDashboardPayload.TerritoryMapChunkView hovered = hoveredCell();
+        if (hovered != null) {
+            selectCellAnchor(hovered);
+        }
+    }
+
+    private OrganizationDashboardPayload.TerritoryMapChunkView hoveredCell() {
+        for (MapHotspot hotspot : hotspots) {
+            if (hotspot.isHovered()) {
+                return hotspot.view();
+            }
+        }
+        return null;
+    }
+
+    private void updateHoveredCellCallback(OrganizationDashboardPayload.TerritoryMapChunkView hovered) {
+        long key = hovered == null ? Long.MIN_VALUE + 1 : chunkKey(hovered.chunkX(), hovered.chunkZ());
+        if (key == lastHoveredCellKey) {
+            return;
+        }
+        lastHoveredCellKey = key;
+        hoveredCellChanged.accept(hovered);
     }
 
     private boolean targetsMap(RenderableElement target) {
@@ -295,7 +352,7 @@ public final class TerritoryInfluenceMap extends UiSurface {
     }
 
     private void selectCellAnchor(OrganizationDashboardPayload.TerritoryMapChunkView cell) {
-        if (!cell.anchorChunk() || !"MEMBER".equals(cell.relationshipId()) || cell.anchorId().isBlank()) {
+        if (!cell.anchorChunk() || cell.anchorId().isBlank()) {
             return;
         }
 
@@ -310,6 +367,28 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
     private void zoomOut() {
         request(payload.territoryMapCenterChunkX(), payload.territoryMapCenterChunkZ(), payload.territoryMapRadius() + 1, false);
+    }
+
+    private void zoomTowardCursor(int requestedRadius) {
+        int newRadius = Math.max(
+                OrganizationDashboardPayload.MIN_TERRITORY_MAP_RADIUS,
+                Math.min(OrganizationDashboardPayload.MAX_TERRITORY_MAP_RADIUS, requestedRadius)
+        );
+        int oldRadius = payload.territoryMapRadius();
+        if (newRadius == oldRadius) {
+            return;
+        }
+
+        OrganizationDashboardPayload.TerritoryMapChunkView hovered = hoveredCell();
+        if (hovered == null || oldRadius <= 0) {
+            request(payload.territoryMapCenterChunkX(), payload.territoryMapCenterChunkZ(), newRadius, false);
+            return;
+        }
+
+        double scale = newRadius / (double) oldRadius;
+        int centerX = hovered.chunkX() - (int) Math.round((hovered.chunkX() - payload.territoryMapCenterChunkX()) * scale);
+        int centerZ = hovered.chunkZ() - (int) Math.round((hovered.chunkZ() - payload.territoryMapCenterChunkZ()) * scale);
+        request(centerX, centerZ, newRadius, false);
     }
 
     private void pan(int directionX, int directionZ) {
@@ -393,6 +472,10 @@ public final class TerritoryInfluenceMap extends UiSurface {
         return colon >= 0 ? dimensionId.substring(colon + 1) : dimensionId;
     }
 
+    private static long chunkKey(int chunkX, int chunkZ) {
+        return ((long) chunkX << 32) ^ (chunkZ & 0xFFFFFFFFL);
+    }
+
     private static String shortBlockId(String blockId) {
         if (blockId == null || blockId.isBlank()) {
             return "unknown";
@@ -407,6 +490,8 @@ public final class TerritoryInfluenceMap extends UiSurface {
         private final Map<Long, OrganizationDashboardPayload.TerritoryMapChunkView> chunks = new HashMap<>();
         private final int chunkPixelSize;
         private String selectedAnchorId;
+        private int dragOffsetX;
+        private int dragOffsetY;
 
         private TerritoryAtlasCanvas(
                 UIFrame frame,
@@ -433,9 +518,14 @@ public final class TerritoryInfluenceMap extends UiSurface {
             this.selectedAnchorId = selectedAnchorId == null ? "" : selectedAnchorId;
         }
 
+        private void setDragOffset(int dragOffsetX, int dragOffsetY) {
+            this.dragOffsetX = dragOffsetX;
+            this.dragOffsetY = dragOffsetY;
+        }
+
         @Override
         public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fill(0, 0, getWidth(), getHeight(), 0xFF11100D);
+            graphics.fill(0, 0, getWidth(), getHeight(), ATLAS_EMPTY_COLOR);
 
             for (OrganizationDashboardPayload.TerritoryMapChunkView view : payload.territoryMapChunks()) {
                 drawTerrainChunk(graphics, view);
@@ -466,26 +556,43 @@ public final class TerritoryInfluenceMap extends UiSurface {
             );
             int relativeX = view.chunkX() - payload.territoryMapCenterChunkX() + payload.territoryMapRadius();
             int relativeZ = view.chunkZ() - payload.territoryMapCenterChunkZ() + payload.territoryMapRadius();
-            int x0 = relativeX * chunkPixelSize;
-            int z0 = relativeZ * chunkPixelSize;
+            int x0 = relativeX * chunkPixelSize + dragOffsetX;
+            int z0 = relativeZ * chunkPixelSize + dragOffsetY;
             int x1 = x0 + chunkPixelSize;
             int z1 = z0 + chunkPixelSize;
-            List<Integer> pixels = terrain.pixels();
-            int sampleCount = sampleCount(pixels.size());
 
-            if (sampleCount <= 1) {
-                graphics.fill(x0, z0, x1, z1, displayTerrainColor(terrain.color(), terrain.loaded(), view));
+            if (!intersectsCanvas(x0, z0, x1, z1)) {
                 return;
             }
 
-            for (int sampleZ = 0; sampleZ < sampleCount; sampleZ++) {
-                for (int sampleX = 0; sampleX < sampleCount; sampleX++) {
-                    int index = sampleZ * sampleCount + sampleX;
-                    int sx0 = x0 + sampleX * chunkPixelSize / sampleCount;
-                    int sz0 = z0 + sampleZ * chunkPixelSize / sampleCount;
-                    int sx1 = x0 + (sampleX + 1) * chunkPixelSize / sampleCount;
-                    int sz1 = z0 + (sampleZ + 1) * chunkPixelSize / sampleCount;
-                    graphics.fill(
+            List<Integer> pixels = terrain.pixels();
+
+            if (!terrain.loaded() && (!hasVisibleTerrainPixels(pixels) || (terrain.color() & 0x00FFFFFF) == 0)) {
+                drawFoggedChunk(graphics, x0, z0, x1, z1, view);
+                return;
+            }
+
+            int storedSampleCount = sampleCount(pixels.size());
+            int renderSampleCount = Math.min(storedSampleCount, Math.max(1, chunkPixelSize / 2));
+
+            if (storedSampleCount <= 1 || renderSampleCount <= 1) {
+                fillClipped(graphics, x0, z0, x1, z1, displayTerrainColor(terrain.color(), terrain.loaded(), view));
+                return;
+            }
+
+            for (int sampleZ = 0; sampleZ < renderSampleCount; sampleZ++) {
+                for (int sampleX = 0; sampleX < renderSampleCount; sampleX++) {
+                    int sourceX = sampleX * storedSampleCount / renderSampleCount;
+                    int sourceZ = sampleZ * storedSampleCount / renderSampleCount;
+                    int index = sourceZ * storedSampleCount + sourceX;
+
+                    int sx0 = x0 + sampleX * chunkPixelSize / renderSampleCount;
+                    int sz0 = z0 + sampleZ * chunkPixelSize / renderSampleCount;
+                    int sx1 = x0 + (sampleX + 1) * chunkPixelSize / renderSampleCount;
+                    int sz1 = z0 + (sampleZ + 1) * chunkPixelSize / renderSampleCount;
+
+                    fillClipped(
+                            graphics,
                             sx0,
                             sz0,
                             Math.max(sx0 + 1, sx1),
@@ -524,22 +631,26 @@ public final class TerritoryInfluenceMap extends UiSurface {
         ) {
             int relativeX = view.chunkX() - payload.territoryMapCenterChunkX() + payload.territoryMapRadius();
             int relativeZ = view.chunkZ() - payload.territoryMapCenterChunkZ() + payload.territoryMapRadius();
-            int x0 = relativeX * chunkPixelSize;
-            int z0 = relativeZ * chunkPixelSize;
+            int x0 = relativeX * chunkPixelSize + dragOffsetX;
+            int z0 = relativeZ * chunkPixelSize + dragOffsetY;
             int x1 = x0 + chunkPixelSize;
             int z1 = z0 + chunkPixelSize;
 
+            if (!intersectsCanvas(x0, z0, x1, z1)) {
+                return;
+            }
+
             if (edgeVisible(view, chunkAt(view.chunkX() - 1, view.chunkZ()), selectedOnly)) {
-                graphics.fill(x0, z0, x0 + thickness, z1, color);
+                fillClipped(graphics, x0, z0, x0 + thickness, z1, color);
             }
             if (edgeVisible(view, chunkAt(view.chunkX() + 1, view.chunkZ()), selectedOnly)) {
-                graphics.fill(x1 - thickness, z0, x1, z1, color);
+                fillClipped(graphics, x1 - thickness, z0, x1, z1, color);
             }
             if (edgeVisible(view, chunkAt(view.chunkX(), view.chunkZ() - 1), selectedOnly)) {
-                graphics.fill(x0, z0, x1, z0 + thickness, color);
+                fillClipped(graphics, x0, z0, x1, z0 + thickness, color);
             }
             if (edgeVisible(view, chunkAt(view.chunkX(), view.chunkZ() + 1), selectedOnly)) {
-                graphics.fill(x0, z1 - thickness, x1, z1, color);
+                fillClipped(graphics, x0, z1 - thickness, x1, z1, color);
             }
         }
 
@@ -558,29 +669,74 @@ public final class TerritoryInfluenceMap extends UiSurface {
         private void drawMarkers(GuiGraphicsExtractor graphics, OrganizationDashboardPayload.TerritoryMapChunkView view) {
             int relativeX = view.chunkX() - payload.territoryMapCenterChunkX() + payload.territoryMapRadius();
             int relativeZ = view.chunkZ() - payload.territoryMapCenterChunkZ() + payload.territoryMapRadius();
-            int x0 = relativeX * chunkPixelSize;
-            int z0 = relativeZ * chunkPixelSize;
+            int x0 = relativeX * chunkPixelSize + dragOffsetX;
+            int z0 = relativeZ * chunkPixelSize + dragOffsetY;
+
+            if (!intersectsCanvas(x0, z0, x0 + chunkPixelSize, z0 + chunkPixelSize)) {
+                return;
+            }
 
             if (view.anchorChunk()) {
                 int markerSize = Math.max(6, Math.min(chunkPixelSize - 3, 15));
                 int markerX = x0 + Math.max(1, (chunkPixelSize - markerSize) / 2);
                 int markerZ = z0 + Math.max(1, (chunkPixelSize - markerSize) / 2);
-                EmblemDisplay.drawMarker(graphics, view.emblem().toEmblem(), markerX, markerZ, markerSize);
+
+                if (markerX >= 0 && markerZ >= 0 && markerX + markerSize <= getWidth() && markerZ + markerSize <= getHeight()) {
+                    EmblemDisplay.drawMarker(graphics, view.emblem().toEmblem(), markerX, markerZ, markerSize);
+                }
             }
 
             if (view.influenceCount() > 1) {
                 int color = GuildEngineTheme.GOLD_MUTED;
-                graphics.fill(x0 + 2, z0 + 2, x0 + Math.min(8, chunkPixelSize - 2), z0 + 3, color);
-                graphics.fill(x0 + 2, z0 + 2, x0 + 3, z0 + Math.min(8, chunkPixelSize - 2), color);
+                fillClipped(graphics, x0 + 2, z0 + 2, x0 + Math.min(8, chunkPixelSize - 2), z0 + 3, color);
+                fillClipped(graphics, x0 + 2, z0 + 2, x0 + 3, z0 + Math.min(8, chunkPixelSize - 2), color);
             }
 
             if (view.playerChunk()) {
                 int centerX = x0 + chunkPixelSize / 2;
                 int centerZ = z0 + chunkPixelSize / 2;
-                graphics.fill(centerX - 1, centerZ - 5, centerX + 2, centerZ + 6, GuildEngineTheme.JADE);
-                graphics.fill(centerX - 5, centerZ - 1, centerX + 6, centerZ + 2, GuildEngineTheme.JADE);
-                graphics.fill(centerX - 2, centerZ - 2, centerX + 3, centerZ + 3, 0xFFFFFFFF);
+                fillClipped(graphics, centerX - 1, centerZ - 5, centerX + 2, centerZ + 6, GuildEngineTheme.JADE);
+                fillClipped(graphics, centerX - 5, centerZ - 1, centerX + 6, centerZ + 2, GuildEngineTheme.JADE);
+                fillClipped(graphics, centerX - 2, centerZ - 2, centerX + 3, centerZ + 3, 0xFFFFFFFF);
             }
+        }
+
+        private void drawFoggedChunk(
+                GuiGraphicsExtractor graphics,
+                int x0,
+                int z0,
+                int x1,
+                int z1,
+                OrganizationDashboardPayload.TerritoryMapChunkView view
+        ) {
+            int color = fogColor(view);
+
+            fillClipped(graphics, x0, z0, x1, z1, color);
+
+            for (int y = z0; y < z1; y += 5) {
+                fillClipped(graphics, x0, y, x1, Math.min(y + 1, z1), 0x16000000);
+            }
+
+            for (int x = x0; x < x1; x += 5) {
+                fillClipped(graphics, x, z0, Math.min(x + 1, x1), z1, 0x10000000);
+            }
+        }
+
+        private boolean intersectsCanvas(int x0, int y0, int x1, int y1) {
+            return x1 > 0 && y1 > 0 && x0 < getWidth() && y0 < getHeight();
+        }
+
+        private void fillClipped(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int color) {
+            int clippedX0 = Math.max(0, x0);
+            int clippedY0 = Math.max(0, y0);
+            int clippedX1 = Math.min(getWidth(), x1);
+            int clippedY1 = Math.min(getHeight(), y1);
+
+            if (clippedX1 <= clippedX0 || clippedY1 <= clippedY0) {
+                return;
+            }
+
+            graphics.fill(clippedX0, clippedY0, clippedX1, clippedY1, color);
         }
 
         private OrganizationDashboardPayload.TerritoryMapChunkView chunkAt(int chunkX, int chunkZ) {
@@ -594,6 +750,20 @@ public final class TerritoryInfluenceMap extends UiSurface {
         private static int sampleCount(int pixelCount) {
             int sampleCount = (int) Math.sqrt(pixelCount);
             return sampleCount > 0 && sampleCount * sampleCount == pixelCount ? sampleCount : 1;
+        }
+
+        private static boolean hasVisibleTerrainPixels(List<Integer> pixels) {
+            if (pixels == null || pixels.isEmpty()) {
+                return false;
+            }
+
+            for (int color : pixels) {
+                if ((color & 0x00FFFFFF) != 0) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static boolean sameTerritoryArea(
@@ -623,6 +793,14 @@ public final class TerritoryInfluenceMap extends UiSurface {
                 color = blend(color, GuildEngineTheme.GOLD, 0.08F);
             }
             return color;
+        }
+
+        private static int fogColor(OrganizationDashboardPayload.TerritoryMapChunkView view) {
+            if ("NONE".equals(view.relationshipId())) {
+                return ATLAS_FOG_COLOR;
+            }
+
+            return blend(ATLAS_FOG_COLOR, territoryBorderColor(view), 0.28F);
         }
 
         private static float territoryFillAmount(OrganizationDashboardPayload.TerritoryMapChunkView view) {

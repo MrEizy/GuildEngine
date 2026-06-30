@@ -1034,8 +1034,21 @@ public record OrganizationDashboardPayload(
                 boolean terrainLoaded,
                 boolean playerChunk
         ) {
+            return empty(chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, List.of(), playerChunk);
+        }
+
+        public static TerritoryMapChunkView empty(
+                int chunkX,
+                int chunkZ,
+                int terrainColor,
+                int terrainHeight,
+                String terrainBlockId,
+                boolean terrainLoaded,
+                List<Integer> terrainPixels,
+                boolean playerChunk
+        ) {
             return new TerritoryMapChunkView(
-                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, List.of(),
+                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, terrainPixels,
                     "NONE", "", "", "", false, 0, 0, playerChunk, EmblemView.defaultView()
             );
         }

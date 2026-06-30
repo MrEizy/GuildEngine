@@ -2,6 +2,8 @@ package net.zic.guildengine.client.ui.container;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
@@ -23,9 +25,11 @@ public final class TerritoryPanel extends UiSurface {
     private final Consumer<TerritoryMapViewState> mapViewRequested;
     private final Consumer<OrganizationDashboardPayload.TerritoryAnchorView> renameRequested;
     private final RenderableElement detailHost;
+    private final RenderableElement locationHost;
     private final TerritoryInfluenceMap influenceMap;
 
     private String selectedAnchorId;
+    private OrganizationDashboardPayload.TerritoryMapChunkView hoveredMapCell;
 
     public TerritoryPanel(
             UIFrame frame,
@@ -45,6 +49,7 @@ public final class TerritoryPanel extends UiSurface {
         this.mapViewRequested = mapViewRequested;
         this.renameRequested = renameRequested;
         this.detailHost = new RenderableElement(frame, 0, 0);
+        this.locationHost = new RenderableElement(frame, 0, 0);
         this.selectedAnchorId = chooseInitialAnchor(initialSelectedAnchorId);
 
         if (!payload.featureEnabled(OrganizationDashboardPayload.FEATURE_TERRITORY)) {
@@ -55,11 +60,12 @@ public final class TerritoryPanel extends UiSurface {
             return;
         }
 
-        buildCurrentLocationCard(frame, payload);
+        addChild(locationHost);
+        rebuildLocationCard();
 
         influenceMap = new TerritoryInfluenceMap(
                 frame, 18, 12, 400, 231, payload, selectedAnchorId,
-                this::selectAnchor, this.mapViewRequested
+                this::selectAnchor, this.mapViewRequested, this::setHoveredMapCell
         );
         addChild(influenceMap);
 
@@ -103,7 +109,181 @@ public final class TerritoryPanel extends UiSurface {
         if (influenceMap != null) {
             influenceMap.setSelectedAnchorId(selectedAnchorId);
         }
+        rebuildLocationCard();
         rebuildDetailCard();
+    }
+
+    private void setHoveredMapCell(OrganizationDashboardPayload.TerritoryMapChunkView cell) {
+        if (sameHoveredCell(hoveredMapCell, cell)) {
+            return;
+        }
+        hoveredMapCell = cell;
+        rebuildLocationCard();
+    }
+
+    private boolean sameHoveredCell(
+            OrganizationDashboardPayload.TerritoryMapChunkView left,
+            OrganizationDashboardPayload.TerritoryMapChunkView right
+    ) {
+        if (left == right) {
+            return true;
+        }
+        if (left == null || right == null) {
+            return false;
+        }
+        return left.chunkX() == right.chunkX() && left.chunkZ() == right.chunkZ();
+    }
+
+    private void rebuildLocationCard() {
+        locationHost.removeChildren();
+
+        UiSurface card = new UiSurface(frame, 421, 9, 195, 67,
+                GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
+
+        if (canShareCoordinates()) {
+            card.addChild(new UiButton(frame, 139, 6, 47, 16,
+                    Component.translatable("gui.guildengine.territory.share"), this::shareVisibleCoordinates));
+        }
+
+        if (hoveredMapCell != null) {
+            buildMapCursorCard(card, hoveredMapCell);
+            locationHost.addChild(card);
+            return;
+        }
+
+        OrganizationDashboardPayload.TerritoryAnchorView selected = selectedAnchor();
+        if (selected != null) {
+            buildSelectedLocationCard(card, selected);
+            locationHost.addChild(card);
+            return;
+        }
+
+        buildCurrentLocationCard(card);
+        locationHost.addChild(card);
+    }
+
+    private void buildMapCursorCard(UiSurface card, OrganizationDashboardPayload.TerritoryMapChunkView cell) {
+        card.addChild(new UiText(frame, 9, 8, 128, 10,
+                Component.translatable("gui.guildengine.territory.map_cursor"),
+                GuildEngineTheme.TEXT_MUTED, 0.74f));
+        card.addChild(new UiText(frame, 9, 24, 177, 11,
+                Component.translatable("gui.guildengine.territory.map.chunk", cell.chunkX(), cell.chunkZ()),
+                GuildEngineTheme.TEXT_PRIMARY, 0.78f));
+
+        if ("NONE".equals(cell.relationshipId())) {
+            card.addChild(new UiText(frame, 9, 39, 177, 10,
+                    Component.translatable("gui.guildengine.territory.map.uninfluenced"),
+                    GuildEngineTheme.TEXT_MUTED, 0.72f));
+            card.addChild(new UiText(frame, 9, 52, 177, 10,
+                    Component.translatable("gui.guildengine.territory.block_coordinates", blockX(cell), blockZ(cell)),
+                    GuildEngineTheme.TEXT_MUTED, 0.67f));
+            return;
+        }
+
+        card.addChild(new UiText(frame, 9, 38, 177, 10,
+                Component.translatable(relationshipTranslationKey(cell.relationshipId())),
+                relationColor(cell.relationshipId()), 0.72f));
+        card.addChild(new UiText(frame, 9, 51, 177, 10,
+                Component.translatable("gui.guildengine.territory.cursor_anchor", cell.anchorName(), cell.tier()),
+                GuildEngineTheme.TEXT_MUTED, 0.66f));
+    }
+
+    private void buildSelectedLocationCard(UiSurface card, OrganizationDashboardPayload.TerritoryAnchorView selected) {
+        card.addChild(new UiText(frame, 9, 8, 128, 10,
+                Component.translatable("gui.guildengine.territory.selected_standard"),
+                GuildEngineTheme.TEXT_MUTED, 0.74f));
+        card.addChild(new UiText(frame, 9, 24, 177, 11,
+                Component.literal(selected.displayName()), GuildEngineTheme.TEXT_PRIMARY, 0.78f));
+        card.addChild(new UiText(frame, 9, 38, 177, 10,
+                Component.translatable("gui.guildengine.territory.coordinates",
+                        shortDimension(selected.dimensionId()), selected.x(), selected.z()),
+                GuildEngineTheme.TEXT_MUTED, 0.68f));
+        card.addChild(new UiText(frame, 9, 52, 177, 10,
+                Component.translatable("gui.guildengine.territory.tier_chunks", selected.tier(), selected.coveredChunks()),
+                GuildEngineTheme.JADE, 0.68f));
+    }
+
+    private void buildCurrentLocationCard(UiSurface card) {
+        card.addChild(new UiText(frame, 9, 8, 128, 10,
+                Component.translatable("gui.guildengine.territory.current_location"),
+                GuildEngineTheme.TEXT_MUTED, 0.74f));
+
+        if (!payload.hasCurrentTerritoryInfluence()) {
+            card.addChild(new UiText(frame, 9, 28, 177, 24,
+                    Component.translatable("gui.guildengine.territory.outside_influence"),
+                    GuildEngineTheme.TEXT_PRIMARY, 0.82f));
+            return;
+        }
+
+        OrganizationDashboardPayload.TerritoryInfluenceView influence = payload.currentTerritoryInfluence();
+        card.addChild(new UiText(frame, 9, 24, 177, 11,
+                Component.translatable(relationshipTranslationKey(influence.relationshipId())),
+                relationColor(influence.relationshipId()), 0.78f));
+        card.addChild(new UiText(frame, 9, 38, 177, 10,
+                Component.literal(influence.organizationName()), GuildEngineTheme.TEXT_PRIMARY, 0.74f));
+        card.addChild(new UiText(frame, 9, 52, 177, 10,
+                Component.translatable("gui.guildengine.territory.anchor_distance",
+                        influence.anchorName(), influence.tier(), influence.distanceBlocks()),
+                GuildEngineTheme.TEXT_MUTED, 0.67f));
+    }
+
+    private OrganizationDashboardPayload.TerritoryAnchorView selectedAnchor() {
+        return payload.territoryAnchors().stream()
+                .filter(anchor -> anchor.anchorId().equals(selectedAnchorId))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean canShareCoordinates() {
+        return payload.hasOrganization() && payload.featureEnabled(OrganizationDashboardPayload.FEATURE_CHAT);
+    }
+
+    private void shareVisibleCoordinates() {
+        String message = coordinateShareMessage();
+        if (!message.isBlank()) {
+            ClientPacketDistributor.sendToServer(DashboardActionPayload.sendChatMessage(message));
+        }
+    }
+
+    private String coordinateShareMessage() {
+        if (hoveredMapCell != null) {
+            int x = blockX(hoveredMapCell);
+            int z = blockZ(hoveredMapCell);
+            if (hoveredMapCell.anchorChunk() && !hoveredMapCell.anchorName().isBlank()) {
+                return limitChatMessage("Atlas: " + hoveredMapCell.anchorName() + " at "
+                        + shortDimension(payload.territoryMapDimensionId()) + " " + x + ", " + z);
+            }
+            return limitChatMessage("Atlas: " + shortDimension(payload.territoryMapDimensionId())
+                    + " chunk " + hoveredMapCell.chunkX() + ", " + hoveredMapCell.chunkZ()
+                    + " near " + x + ", " + z);
+        }
+
+        OrganizationDashboardPayload.TerritoryAnchorView selected = selectedAnchor();
+        if (selected != null) {
+            return limitChatMessage("Atlas: " + selected.displayName() + " at "
+                    + shortDimension(selected.dimensionId()) + " " + selected.x() + ", " + selected.z());
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) {
+            return "";
+        }
+
+        BlockPos position = minecraft.player.blockPosition();
+        return limitChatMessage("Atlas: my location " + shortDimension(payload.territoryMapDimensionId())
+                + " " + position.getX() + ", " + position.getY() + ", " + position.getZ());
+    }
+
+    private static String limitChatMessage(String message) {
+        return message.length() <= 120 ? message : message.substring(0, 120);
+    }
+
+    private static int blockX(OrganizationDashboardPayload.TerritoryMapChunkView cell) {
+        return (cell.chunkX() << 4) + 8;
+    }
+
+    private static int blockZ(OrganizationDashboardPayload.TerritoryMapChunkView cell) {
+        return (cell.chunkZ() << 4) + 8;
     }
 
     private void rebuildDetailCard() {
@@ -152,35 +332,6 @@ public final class TerritoryPanel extends UiSurface {
         upgrade.setDisabled(!mayManage || selected.tier() >= 4);
         card.addChild(upgrade);
         detailHost.addChild(card);
-    }
-
-    private void buildCurrentLocationCard(UIFrame frame, OrganizationDashboardPayload payload) {
-        UiSurface card = new UiSurface(frame, 421, 9, 195, 67,
-                GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
-
-        card.addChild(new UiText(frame, 9, 8, 177, 10,
-                Component.translatable("gui.guildengine.territory.current_location"),
-                GuildEngineTheme.TEXT_MUTED, 0.74f));
-
-        if (!payload.hasCurrentTerritoryInfluence()) {
-            card.addChild(new UiText(frame, 9, 28, 177, 24,
-                    Component.translatable("gui.guildengine.territory.outside_influence"),
-                    GuildEngineTheme.TEXT_PRIMARY, 0.82f));
-            addChild(card);
-            return;
-        }
-
-        OrganizationDashboardPayload.TerritoryInfluenceView influence = payload.currentTerritoryInfluence();
-        card.addChild(new UiText(frame, 9, 24, 177, 11,
-                Component.translatable(relationshipTranslationKey(influence.relationshipId())),
-                relationColor(influence.relationshipId()), 0.78f));
-        card.addChild(new UiText(frame, 9, 38, 177, 10,
-                Component.literal(influence.organizationName()), GuildEngineTheme.TEXT_PRIMARY, 0.74f));
-        card.addChild(new UiText(frame, 9, 52, 177, 10,
-                Component.translatable("gui.guildengine.territory.anchor_distance",
-                        influence.anchorName(), influence.tier(), influence.distanceBlocks()),
-                GuildEngineTheme.TEXT_MUTED, 0.67f));
-        addChild(card);
     }
 
     private static String relationshipTranslationKey(String relationshipId) {

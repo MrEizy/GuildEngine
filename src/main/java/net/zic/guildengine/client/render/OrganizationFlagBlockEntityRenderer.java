@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.zic.guildengine.ClientConfig;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
@@ -18,6 +19,7 @@ import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
 import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.territory.TerritoryTier;
+import org.jetbrains.annotations.NotNull;
 
 
 public final class OrganizationFlagBlockEntityRenderer implements
@@ -30,7 +32,7 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static final float FRONT_Z = 7.16F / 16.0F;
     private static final float BACK_Z = 8.84F / 16.0F;
-    private static final int CURTAIN_SEGMENTS = 24;
+    private static final int CURTAIN_SEGMENTS = 32;
 
     public OrganizationFlagBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -48,6 +50,33 @@ public final class OrganizationFlagBlockEntityRenderer implements
     @Override
     public boolean shouldRenderOffScreen() {
         return true;
+    }
+
+    @Override
+    public @NotNull AABB getRenderBoundingBox(OrganizationFlagBlockEntity blockEntity) {
+        int radiusChunks = TerritoryTier.fromLevel(blockEntity.tierLevel()).radiusChunks();
+        BlockPos position = blockEntity.getBlockPos();
+
+        int centerChunkX = position.getX() >> 4;
+        int centerChunkZ = position.getZ() >> 4;
+
+        int minimumX = (centerChunkX - radiusChunks) << 4;
+        int maximumX = (centerChunkX + radiusChunks + 1) << 4;
+        int minimumZ = (centerChunkZ - radiusChunks) << 4;
+        int maximumZ = (centerChunkZ + radiusChunks + 1) << 4;
+
+        Level level = blockEntity.getLevel();
+        int minimumY = level == null ? position.getY() - 4 : level.getMinY();
+        int maximumY = level == null ? position.getY() + 384 : level.getMaxY();
+
+        return new AABB(
+                minimumX,
+                minimumY,
+                minimumZ,
+                maximumX,
+                maximumY,
+                maximumZ
+        );
     }
 
     @Override
@@ -211,8 +240,15 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static int alphaAt(float fraction) {
         float clamped = Math.max(0.0F, Math.min(1.0F, fraction));
-        float fade = 1.0F - clamped;
-        return Math.max(28, Math.round(176.0F * fade * fade));
+
+        if (clamped < 0.35F) {
+            float local = clamped / 0.35F;
+            return Math.round(226.0F - 54.0F * local);
+        }
+
+        float local = (clamped - 0.35F) / 0.65F;
+        float fade = (float) Math.pow(1.0F - local, 3.15D);
+        return Math.round(172.0F * fade);
     }
 
     private static int emblemTerritoryColor(OrganizationEmblem emblem) {

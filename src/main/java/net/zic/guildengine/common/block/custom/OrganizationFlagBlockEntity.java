@@ -13,12 +13,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.zic.guildengine.common.block.ModBlockEntities;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.organization.OrganizationManager;
 import net.zic.guildengine.api.territory.TerritoryApi;
 import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.territory.TerritoryAnchor;
+import net.zic.guildengine.territory.TerritoryTier;
 
 import java.util.UUID;
 
@@ -54,6 +56,7 @@ public final class OrganizationFlagBlockEntity extends BlockEntity {
     public OrganizationEmblem emblem() {
         return emblem;
     }
+
 
     public void bind(TerritoryAnchor anchor) {
         bind(anchor, emblem);

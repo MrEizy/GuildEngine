@@ -807,7 +807,8 @@ public final class OrganizationDashboardSnapshotFactory {
                 TerritoryMapTerrainSample terrain = TerritoryApi.sampleTerrainForMap(
                         serverLevel,
                         chunkX,
-                        chunkZ
+                        chunkZ,
+                        mapSamplesPerChunk(radius)
                 );
 
                 List<TerritoryInfluenceContext> influences = influenceQuery.findInfluencesAt(
@@ -822,6 +823,7 @@ public final class OrganizationDashboardSnapshotFactory {
                             terrain.height(),
                             terrain.surfaceBlockId(),
                             terrain.loaded(),
+                            terrain.pixelColors(),
                             playerChunk
                     ));
                     continue;
@@ -860,6 +862,16 @@ public final class OrganizationDashboardSnapshotFactory {
         }
 
         return List.copyOf(cells);
+    }
+
+    private static int mapSamplesPerChunk(int radius) {
+        if (radius <= 6) {
+            return 6;
+        }
+        if (radius <= 9) {
+            return 4;
+        }
+        return 3;
     }
 
     private static int clampTerritoryMapRadius(int radius) {
