@@ -17,6 +17,7 @@ import net.zic.guildengine.mission.MissionStatus;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRoleText;
+import net.zic.guildengine.network.payload.dashboard.DashboardPanelId;
 
 import java.util.List;
 
@@ -367,16 +368,17 @@ public record OrganizationDashboardPayload(
             return retainingTerritoryMapFrom(previous);
         }
 
-        boolean updateMembers = initialPanelId.equals("members") || initialPanelId.equals("create_mission");
-        boolean updateInvitations = initialPanelId.equals("invitations") || initialPanelId.equals("dashboard");
-        boolean updateRecruitment = initialPanelId.equals("recruit");
-        boolean updateRoles = initialPanelId.equals("roles") || initialPanelId.equals("create_mission");
-        boolean updateChat = initialPanelId.equals("chat");
-        boolean updateActivity = initialPanelId.equals("activity");
-        boolean updateTreasury = initialPanelId.equals("treasury") || initialPanelId.equals("create_mission");
-        boolean updateMissions = initialPanelId.equals("missions") || initialPanelId.equals("create_mission");
-        boolean updateAlliances = initialPanelId.equals("alliances");
-        boolean updateTerritory = initialPanelId.equals("territory");
+        String panelId = DashboardPanelId.normalize(initialPanelId);
+        boolean updateMembers = DashboardPanelId.includesMembers(panelId);
+        boolean updateInvitations = DashboardPanelId.includesInvitations(panelId);
+        boolean updateRecruitment = DashboardPanelId.includesRecruitment(panelId);
+        boolean updateRoles = DashboardPanelId.includesRoles(panelId);
+        boolean updateChat = DashboardPanelId.includesChat(panelId);
+        boolean updateActivity = DashboardPanelId.includesActivity(panelId);
+        boolean updateTreasury = DashboardPanelId.includesTreasury(panelId);
+        boolean updateMissions = DashboardPanelId.includesMissions(panelId);
+        boolean updateAlliances = DashboardPanelId.includesAlliances(panelId);
+        boolean updateTerritory = DashboardPanelId.includesTerritory(panelId);
 
         return new OrganizationDashboardPayload(
                 openScreen,

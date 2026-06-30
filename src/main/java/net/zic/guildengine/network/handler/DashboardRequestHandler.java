@@ -5,6 +5,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
+import net.zic.guildengine.network.payload.dashboard.DashboardPanelId;
 
 public final class DashboardRequestHandler {
 
@@ -39,16 +40,7 @@ public final class DashboardRequestHandler {
     }
 
     private static String normalizeInitialPanelId(String requestedPanelId) {
-        if (requestedPanelId == null) {
-            return "dashboard";
-        }
-
-        return switch (requestedPanelId) {
-            case "dashboard", "members", "recruit", "invitations", "roles",
-                    "emblem", "chat", "activity", "treasury", "missions", "create_mission", "alliances",
-                    "territory", "settings" -> requestedPanelId;
-            default -> "dashboard";
-        };
+        return DashboardPanelId.normalize(requestedPanelId);
     }
 
     public static void handleTerritoryMapRequest(

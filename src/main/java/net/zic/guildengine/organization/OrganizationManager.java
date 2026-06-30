@@ -3,6 +3,7 @@ package net.zic.guildengine.organization;
 import net.minecraft.server.MinecraftServer;
 import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.emblem.OrganizationEmblem;
+import net.zic.guildengine.organization.service.OrganizationLookupService;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,12 +11,12 @@ import java.util.UUID;
 
 public final class OrganizationManager {
 
-    private final GuildEngineSavedData data;
+    private final OrganizationLookupService lookup;
     private final OrganizationMembershipService membership;
     private final OrganizationGovernanceService governance;
 
     private OrganizationManager(MinecraftServer server, GuildEngineSavedData data) {
-        this.data = data;
+        this.lookup = new OrganizationLookupService(data);
         this.membership = new OrganizationMembershipService(server, data);
         this.governance = new OrganizationGovernanceService(server, data);
     }
@@ -25,19 +26,19 @@ public final class OrganizationManager {
     }
 
     public Optional<Organization> findOrganizationForPlayer(UUID playerId) {
-        return data.findByMember(playerId);
+        return lookup.byMember(playerId);
     }
 
     public Optional<Organization> findOrganizationById(UUID organizationId) {
-        return data.findById(organizationId);
+        return lookup.byId(organizationId);
     }
 
     public Optional<Organization> findOrganizationByName(String name) {
-        return data.findByName(name.strip());
+        return lookup.byName(name);
     }
 
     public List<Organization> findPendingInvitations(UUID playerId) {
-        return data.findOrganizationsWithPendingInvitation(playerId);
+        return lookup.pendingInvitationsFor(playerId);
     }
 
     public CreationStatus createOrganization(UUID ownerId, String ownerName, String requestedName) {

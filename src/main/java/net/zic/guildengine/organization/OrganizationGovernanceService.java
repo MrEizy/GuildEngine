@@ -8,6 +8,7 @@ import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.territory.TerritoryManager;
+import net.zic.guildengine.organization.service.OrganizationPermissionService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -171,7 +172,7 @@ public final class OrganizationGovernanceService {
 
         Organization organization = result.get();
 
-        if (!canCreateIntermediateRole(organization, senderId)) {
+        if (!OrganizationPermissionService.canCreateIntermediateRole(organization, senderId)) {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
@@ -230,7 +231,7 @@ public final class OrganizationGovernanceService {
                 return CustomRoleStatus.NO_PERMISSION;
             }
         } else if (!organization.isCustomRole(roleId)
-                || !canManageIntermediateRole(organization, senderId, editedRole)) {
+                || !OrganizationPermissionService.canManageIntermediateRole(organization, senderId, editedRole)) {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
@@ -281,7 +282,7 @@ public final class OrganizationGovernanceService {
             return CustomRoleStatus.INVALID_ROLE;
         }
 
-        if (!canManageIntermediateRole(organization, senderId, editedRole)) {
+        if (!OrganizationPermissionService.canManageIntermediateRole(organization, senderId, editedRole)) {
             return CustomRoleStatus.NO_PERMISSION;
         }
 
@@ -299,33 +300,6 @@ public final class OrganizationGovernanceService {
         data.markChanged();
 
         return CustomRoleStatus.SUCCESS;
-    }
-
-    private boolean canCreateIntermediateRole(Organization organization, UUID senderId) {
-        if (organization.isOwner(senderId)) {
-            return true;
-        }
-
-        OrganizationRole senderRole = organization.getMemberRole(senderId);
-
-        return organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)
-                && OrganizationRoleHierarchy.authority(senderRole)
-                > OrganizationRoleHierarchy.newIntermediateRoleAuthority();
-    }
-
-    private boolean canManageIntermediateRole(
-            Organization organization,
-            UUID senderId,
-            OrganizationRole editedRole
-    ) {
-        if (organization.isOwner(senderId)) {
-            return true;
-        }
-
-        OrganizationRole senderRole = organization.getMemberRole(senderId);
-
-        return organization.hasPermission(senderId, OrganizationPermission.MANAGE_ROLES)
-                && OrganizationRoleHierarchy.outranks(senderRole, editedRole);
     }
 
     public SettingsChangeStatus setFriendlyFire(

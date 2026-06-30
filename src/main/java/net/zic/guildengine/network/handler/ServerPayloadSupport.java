@@ -51,12 +51,20 @@ public final class ServerPayloadSupport {
         }
     }
 
+    public static GuildCommandResult success(String translationKey, Object... arguments) {
+        return GuildCommandResult.success(translationKey, arguments);
+    }
+
+    public static GuildCommandResult failure(String translationKey, Object... arguments) {
+        return GuildCommandResult.failure(translationKey, arguments);
+    }
+
     public static void notice(ServerPlayer player, String translationKey, Object... arguments) {
-        player.sendSystemMessage(Component.translatable(translationKey, arguments));
+        GuildCommandResult.info(Component.translatable(translationKey, arguments)).sendTo(player);
     }
 
     public static void notice(ServerPlayer player, Component message) {
-        player.sendSystemMessage(message);
+        GuildCommandResult.info(message).sendTo(player);
     }
 
     public static String singular() {

@@ -9,6 +9,7 @@ import net.zic.guildengine.territory.TerritoryManager;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.preset.OrganizationPreset;
+import net.zic.guildengine.organization.service.OrganizationPermissionService;
 
 import java.util.List;
 import java.util.Optional;
@@ -426,7 +427,7 @@ public final class OrganizationMembershipService {
             return KickStatus.TARGET_NOT_IN_ORGANIZATION;
         }
 
-        if (!canManageMember(organization, senderId, targetId)) {
+        if (!OrganizationPermissionService.canManageMember(organization, senderId, targetId)) {
             return KickStatus.NO_PERMISSION;
         }
 
@@ -488,25 +489,6 @@ public final class OrganizationMembershipService {
                 data.markChanged();
             }
         }
-    }
-
-    private boolean canManageMember(
-            Organization organization,
-            UUID senderId,
-            UUID targetId
-    ) {
-        if (organization.isOwner(senderId)) {
-            return true;
-        }
-
-        OrganizationRole senderRole = organization.getMemberRole(senderId);
-        OrganizationRole targetRole = organization.getMemberRole(targetId);
-
-        if (senderRole == null || targetRole == null) {
-            return false;
-        }
-
-        return OrganizationRoleHierarchy.outranks(senderRole, targetRole);
     }
 
     private void clearInvitationsFor(UUID playerId) {
