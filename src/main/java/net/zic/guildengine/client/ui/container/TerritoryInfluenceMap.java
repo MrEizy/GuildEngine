@@ -16,8 +16,6 @@ import net.zic.guildengine.client.ui.element.UiButton;
 import net.zic.guildengine.client.ui.element.UiSurface;
 import net.zic.guildengine.client.ui.element.UiText;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
-import net.zic.guildengine.emblem.EmblemLayer;
-import net.zic.guildengine.emblem.EmblemSymbol;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 
 import java.util.ArrayList;
@@ -431,7 +429,7 @@ public final class TerritoryInfluenceMap extends UiSurface {
             if (view.anchorId().equals(selectedAnchorId) && view.anchorChunk()) {
                 border = GuildEngineTheme.GOLD;
             } else if (view.anchorChunk()) {
-                border = emblemMainColor(view.emblem().toEmblem());
+                border = emblemTerritoryColor(view.emblem().toEmblem());
             } else if (view.playerChunk()) {
                 border = GuildEngineTheme.JADE;
             }
@@ -455,21 +453,15 @@ public final class TerritoryInfluenceMap extends UiSurface {
 
         private static int influenceOverlay(OrganizationDashboardPayload.TerritoryMapChunkView view) {
             return switch (view.relationshipId()) {
-                case "MEMBER" -> emblemMainColor(view.emblem().toEmblem());
+                case "MEMBER" -> emblemTerritoryColor(view.emblem().toEmblem());
                 case "ALLIED" -> GuildEngineTheme.GOLD_MUTED;
                 case "FOREIGN" -> GuildEngineTheme.DANGER;
                 default -> GuildEngineTheme.PANEL;
             };
         }
 
-        private static int emblemMainColor(OrganizationEmblem emblem) {
-            for (EmblemLayer layer : emblem.layers()) {
-                if (layer.symbol() != EmblemSymbol.NONE) {
-                    return opaque(layer.color().argb());
-                }
-            }
-
-            return opaque(emblem.borderColor().argb());
+        private static int emblemTerritoryColor(OrganizationEmblem emblem) {
+            return opaque(emblem.backgroundColor().argb());
         }
 
         private static int blend(int bottom, int top, float amount) {

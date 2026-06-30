@@ -16,8 +16,6 @@ import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
 import net.zic.guildengine.common.block.custom.OrganizationFlagBlockEntity;
-import net.zic.guildengine.emblem.EmblemLayer;
-import net.zic.guildengine.emblem.EmblemSymbol;
 import net.zic.guildengine.emblem.OrganizationEmblem;
 import net.zic.guildengine.territory.TerritoryTier;
 
@@ -42,8 +40,14 @@ public final class OrganizationFlagBlockEntityRenderer implements
         return new OrganizationFlagRenderState();
     }
 
+    @Override
     public int getViewDistance() {
-        return 256;
+        return 1024;
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
     }
 
     @Override
@@ -169,7 +173,7 @@ public final class OrganizationFlagBlockEntityRenderer implements
         float maxZ = ((centerChunkZ + radiusChunks + 1) << 4) - state.blockZ;
         float bottomY = state.minimumY - state.blockY;
         float topY = state.maximumY - state.blockY;
-        int baseColor = emblemMainColor(emblem);
+        int baseColor = emblemTerritoryColor(emblem);
 
         drawVerticalGradientWall(pose, buffer, minX, minZ, maxX, minZ, bottomY, topY, baseColor);
         drawVerticalGradientWall(pose, buffer, maxX, minZ, maxX, maxZ, bottomY, topY, baseColor);
@@ -210,14 +214,8 @@ public final class OrganizationFlagBlockEntityRenderer implements
         return Math.max(10, Math.round(104.0F * fade * fade));
     }
 
-    private static int emblemMainColor(OrganizationEmblem emblem) {
-        for (EmblemLayer layer : emblem.layers()) {
-            if (layer.symbol() != EmblemSymbol.NONE) {
-                return layer.color().argb();
-            }
-        }
-
-        return emblem.borderColor().argb();
+    private static int emblemTerritoryColor(OrganizationEmblem emblem) {
+        return emblem.backgroundColor().argb();
     }
 
     private static int withAlpha(int color, int alpha) {
