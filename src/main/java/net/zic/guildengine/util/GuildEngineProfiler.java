@@ -1,7 +1,7 @@
 package net.zic.guildengine.util;
 
-import net.zic.guildengine.config.Config;
 import net.zic.guildengine.GuildEngine;
+import net.zic.guildengine.config.Config;
 
 import java.util.Comparator;
 import java.util.List;

@@ -75,7 +75,7 @@ public final class TerritoryPanel extends DashboardPanel {
             return;
         }
 
-        addChild(new GEText(frame, 421, 86, 195, 10,
+        addChild(new GEText(frame, 421, 83, 195, 10,
                 Component.translatable(
                         "gui.guildengine.territory.your_standards",
                         payload.territoryAnchors().size(), payload.maximumTerritoryFlags()
@@ -83,7 +83,7 @@ public final class TerritoryPanel extends DashboardPanel {
                 GuildEngineTheme.TEXT_MUTED, 0.76f));
 
         addChild(new ScrollableTerritoryAnchorList(
-                frame, 421, 101, 195, 58, payload, selectedAnchorId, this::selectAnchor));
+                frame, 421, 96, 195, 86, payload, selectedAnchorId, this::selectAnchor));
         addChild(detailHost);
         rebuildDetailCard();
     }
@@ -287,7 +287,7 @@ public final class TerritoryPanel extends DashboardPanel {
 
     private void rebuildDetailCard() {
         detailHost.removeChildren();
-        GEPanel card = new GEPanel(frame, 421, 166, 195, 77,
+        GEPanel card = new GEPanel(frame, 421, 188, 195, 55,
                 GuildEngineTheme.PANEL_RAISED, GuildEngineTheme.BORDER);
 
         OrganizationDashboardPayload.TerritoryAnchorView selected = payload.territoryAnchors().stream()
@@ -296,7 +296,7 @@ public final class TerritoryPanel extends DashboardPanel {
                 .orElse(null);
 
         if (selected == null) {
-            card.addChild(new GEText(frame, 10, 15, 174, 25,
+            card.addChild(new GEText(frame, 10, 12, 174, 25,
                     Component.translatable(payload.territoryAnchors().isEmpty()
                             ? "gui.guildengine.territory.place_flag"
                             : "gui.guildengine.territory.select_standard"),
@@ -311,17 +311,17 @@ public final class TerritoryPanel extends DashboardPanel {
                 Component.translatable("gui.guildengine.territory.coordinates",
                         shortDimension(selected.dimensionId()), selected.x(), selected.z()),
                 GuildEngineTheme.TEXT_MUTED, 0.68f));
-        card.addChild(new GEText(frame, 9, 33, 177, 10,
+        card.addChild(new GEText(frame, 9, 31, 177, 10,
                 Component.translatable("gui.guildengine.territory.tier_chunks", selected.tier(), selected.coveredChunks()),
                 GuildEngineTheme.JADE, 0.72f));
 
         boolean mayManage = payload.viewerHasPermission(OrganizationPermission.CLAIM_TERRITORY);
-        GEButton rename = new GEButton(frame, 9, 51, 82, 18,
+        GEButton rename = new GEButton(frame, 9, 35, 82, 16,
                 Component.translatable("gui.guildengine.rename"), () -> renameRequested.accept(selected));
         rename.setDisabled(!mayManage);
         card.addChild(rename);
 
-        GEButton upgrade = new GEButton(frame, 101, 51, 85, 18,
+        GEButton upgrade = new GEButton(frame, 101, 35, 85, 16,
                 Component.translatable(selected.tier() >= 4
                         ? "gui.guildengine.territory.max_tier"
                         : "gui.guildengine.territory.upgrade"),

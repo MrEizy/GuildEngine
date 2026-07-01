@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 
 public final class ScrollableTerritoryAnchorList extends GEScrollList {
 
-    private static final int VISIBLE_ROWS = 1;
+    private static final int VISIBLE_ROWS = 2;
 
     private final OrganizationDashboardPayload payload;
     private final Consumer<String> selectedAnchorChanged;

@@ -65,13 +65,13 @@ public abstract class GEScrollList extends GEPanel {
         return Component.translatable("gui.guildengine.pagination", startInclusive + 1, endExclusive, total);
     }
 
-    protected final GEText addTitle(int x, int y, int width, Component title) {
+    public final GEText addTitle(int x, int y, int width, Component title) {
         GEText text = new GEText(frame, x, y, width, 11, title, GuildEngineTheme.TEXT_MUTED, 0.74f);
         addChild(text);
         return text;
     }
 
-    protected final GEText addRangeText(int x, int y, int width, int height, float scale) {
+    public final GEText addRangeText(int x, int y, int width, int height, float scale) {
         rangeText = new GEText(frame, x, y, width, height, "", GuildEngineTheme.TEXT_MUTED, scale);
         addChild(rangeText);
         return rangeText;
@@ -81,14 +81,14 @@ public abstract class GEScrollList extends GEPanel {
         this.emptyTextY = emptyTextY;
     }
 
-    protected final void addScrollButtons(int upX, int upY, int buttonWidth, int buttonHeight, int downX, int downY) {
+    public final void addScrollButtons(int upX, int upY, int buttonWidth, int buttonHeight, int downX, int downY) {
         addChild(new GEButton(frame, upX, upY, buttonWidth, buttonHeight,
                 Component.translatable("gui.guildengine.control.up"), this::scrollUp));
         addChild(new GEButton(frame, downX, downY, buttonWidth, buttonHeight,
                 Component.translatable("gui.guildengine.control.down"), this::scrollDown));
     }
 
-    protected final void rebuildRows() {
+    public final void rebuildRows() {
         clampScrollOffset();
         rowsHost.removeChildren();
 

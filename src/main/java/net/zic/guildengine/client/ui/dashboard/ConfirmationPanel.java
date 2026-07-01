@@ -4,7 +4,6 @@ import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.ConfirmationAction;
-import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.widgets.GEConfirmDialog;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;

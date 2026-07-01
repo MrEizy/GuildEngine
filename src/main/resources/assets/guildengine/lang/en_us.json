@@ -996,5 +996,6 @@
   "tooltip.guildengine.organization_token.bound_to": "Bearer: %s",
   "tooltip.guildengine.organization_token.organization": "Organization: %s",
   "tooltip.guildengine.organization_token.rank": "Rank: %s",
-  "tooltip.guildengine.organization_token.unbound": "Unbound organization token"
+  "tooltip.guildengine.organization_token.unbound": "Unbound organization token",
+  "gui.guildengine.members.empty": "No members to show."
 }
