@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.zic.guildengine.content.block.ModBlockEntities;
 import net.zic.guildengine.content.block.ModBlocks;
 import net.zic.guildengine.content.item.ModItems;
+import net.zic.guildengine.content.commands.GuildEngineCommands;
 import net.zic.guildengine.config.Config;
 import net.zic.guildengine.service.OrganizationCombatEvents;
 import net.zic.guildengine.service.OrganizationFlagProtectionEvents;
@@ -35,6 +36,7 @@ public class GuildEngine {
         modEventBus.addListener(GuildEngineNetwork::registerPayloads);
 
         NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.addListener(GuildEngineCommands::register);
         NeoForge.EVENT_BUS.addListener(OrganizationCombatEvents::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(OrganizationFlagProtectionEvents::onBreakBlock);
         NeoForge.EVENT_BUS.addListener(OrganizationFlagProtectionEvents::onPlaceBlock);
