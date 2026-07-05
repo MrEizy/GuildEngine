@@ -16,6 +16,9 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.organization.OrganizationPermission;
 
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+
 import net.zic.guildengine.client.ui.widgets.GEPanel;
 
 public final class EmblemBuilderPanel extends DashboardPanel {
@@ -202,13 +205,18 @@ public final class EmblemBuilderPanel extends DashboardPanel {
 
         addSliderRow(234, 143, "gui.guildengine.emblem.layer_x",
                 layer.offsetX(), EmblemLayer.MIN_OFFSET, EmblemLayer.MAX_OFFSET, EmblemLayer.OFFSET_STEP,
-                signed(layer.offsetX()), value -> update(draft.withLayerOffsetX(selectedLayerIndex, value)));
+                EmblemBuilderPanel::signed,
+                value -> updateLive(draft.withLayerOffsetX(selectedLayerIndex, value)));
+
         addSliderRow(428, 143, "gui.guildengine.emblem.layer_y",
                 layer.offsetY(), EmblemLayer.MIN_OFFSET, EmblemLayer.MAX_OFFSET, EmblemLayer.OFFSET_STEP,
-                signed(layer.offsetY()), value -> update(draft.withLayerOffsetY(selectedLayerIndex, value)));
+                EmblemBuilderPanel::signed,
+                value -> updateLive(draft.withLayerOffsetY(selectedLayerIndex, value)));
+
         addSliderRow(234, 185, "gui.guildengine.emblem.layer_scale",
                 layer.scale(), EmblemLayer.MIN_SCALE, EmblemLayer.MAX_SCALE, EmblemLayer.SCALE_STEP,
-                layer.scale() + "%", value -> update(draft.withLayerScale(selectedLayerIndex, value)));
+                value -> value + "%",
+                value -> updateLive(draft.withLayerScale(selectedLayerIndex, value)));
 
         GEButton lower = new GEButton(frame, 428, 196, 55, 20,
                 Component.translatable("gui.guildengine.emblem.lower_layer"), this::lowerLayer);
@@ -306,25 +314,52 @@ public final class EmblemBuilderPanel extends DashboardPanel {
             int minimum,
             int maximum,
             int step,
-            String displayValue,
-            java.util.function.IntConsumer changed
+            IntFunction<String> displayValue,
+            IntConsumer changed
     ) {
-        controlsHost.addChild(new GEText(frame, x, y, 162, 10,
+        GEText label = new GEText(frame, x, y, 162, 10,
                 Component.translatable("gui.guildengine.emblem.value",
-                        Component.translatable(labelKey), displayValue),
-                GuildEngineTheme.TEXT_MUTED, 0.68f));
+                        Component.translatable(labelKey),
+                        displayValue.apply(value)),
+                GuildEngineTheme.TEXT_MUTED, 0.68f);
+
+        controlsHost.addChild(label);
+
         GEStepSlider slider = new GEStepSlider(
-                frame, x, y + 12, 170, value, minimum, maximum, step, changed
+                frame,
+                x,
+                y + 12,
+                170,
+                value,
+                minimum,
+                maximum,
+                step,
+                next -> {
+                    changed.accept(next);
+                    label.setText(Component.translatable(
+                            "gui.guildengine.emblem.value",
+                            Component.translatable(labelKey),
+                            displayValue.apply(next)
+                    ));
+                }
         );
+
         slider.setActive(editable);
         controlsHost.addChild(slider);
     }
+
 
     private void update(OrganizationEmblem updated) {
         draft = updated;
         selectedLayerIndex = Math.max(0, Math.min(selectedLayerIndex, draft.layers().size() - 1));
         preview.setEmblem(draft);
         rebuildControls();
+    }
+
+    private void updateLive(OrganizationEmblem updated) {
+        draft = updated;
+        selectedLayerIndex = Math.max(0, Math.min(selectedLayerIndex, draft.layers().size() - 1));
+        preview.setEmblem(draft);
     }
 
     private static String signed(int value) {

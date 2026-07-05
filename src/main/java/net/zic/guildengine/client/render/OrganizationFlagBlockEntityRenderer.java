@@ -34,8 +34,8 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static final int CURTAIN_SEGMENTS = 32;
 
-    private static final float CORNER_SEAM_WIDTH = 0.55F;
-    private static final float CORNER_SEAM_INSET = 0.035F;
+    private static final float CORNER_SEAM_WIDTH = 0.35F;
+    private static final float CORNER_SEAM_INSET = 0.025F;
     private static final float CORNER_SEAM_DARKEN_FACTOR = 0.56F;
     private static final float CORNER_SEAM_ALPHA_MULTIPLIER = 1.08F;
 
