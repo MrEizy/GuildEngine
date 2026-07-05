@@ -12,15 +12,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.client.render.emblem.EmblemPrimitive;
 import net.zic.guildengine.client.render.emblem.EmblemRasterizer;
 import net.zic.guildengine.client.render.emblem.EmblemRenderPlan;
+import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.content.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.features.territory.TerritoryTier;
 import org.jetbrains.annotations.NotNull;
-
 
 public final class OrganizationFlagBlockEntityRenderer implements
         BlockEntityRenderer<OrganizationFlagBlockEntity, OrganizationFlagRenderState> {
@@ -32,7 +31,13 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static final float FRONT_Z = 7.16F / 16.0F;
     private static final float BACK_Z = 8.84F / 16.0F;
+
     private static final int CURTAIN_SEGMENTS = 32;
+
+    private static final float CORNER_SEAM_WIDTH = 0.55F;
+    private static final float CORNER_SEAM_INSET = 0.035F;
+    private static final float CORNER_SEAM_DARKEN_FACTOR = 0.56F;
+    private static final float CORNER_SEAM_ALPHA_MULTIPLIER = 1.08F;
 
     public OrganizationFlagBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -196,10 +201,10 @@ public final class OrganizationFlagBlockEntityRenderer implements
         int centerChunkX = state.blockX >> 4;
         int centerChunkZ = state.blockZ >> 4;
 
-        float minX = ((centerChunkX - radiusChunks) << 4) - state.blockX;
-        float maxX = ((centerChunkX + radiusChunks + 1) << 4) - state.blockX;
-        float minZ = ((centerChunkZ - radiusChunks) << 4) - state.blockZ;
-        float maxZ = ((centerChunkZ + radiusChunks + 1) << 4) - state.blockZ;
+        float minX = (((centerChunkX - radiusChunks) << 4) - state.blockX) + 0.035F;
+        float maxX = (((centerChunkX + radiusChunks + 1) << 4) - state.blockX) - 0.035F;
+        float minZ = (((centerChunkZ - radiusChunks) << 4) - state.blockZ) + 0.035F;
+        float maxZ = (((centerChunkZ + radiusChunks + 1) << 4) - state.blockZ) - 0.035F;
         float bottomY = state.minimumY - state.blockY;
         float topY = state.maximumY - state.blockY;
         int baseColor = emblemTerritoryColor(emblem);
@@ -208,6 +213,56 @@ public final class OrganizationFlagBlockEntityRenderer implements
         drawVerticalGradientWall(pose, buffer, maxX, minZ, maxX, maxZ, bottomY, topY, baseColor);
         drawVerticalGradientWall(pose, buffer, maxX, maxZ, minX, maxZ, bottomY, topY, baseColor);
         drawVerticalGradientWall(pose, buffer, minX, maxZ, minX, minZ, bottomY, topY, baseColor);
+
+        drawCornerSeam(pose, buffer, minX, minZ, 1.0F, 1.0F, bottomY, topY, baseColor);
+        drawCornerSeam(pose, buffer, maxX, minZ, -1.0F, 1.0F, bottomY, topY, baseColor);
+        drawCornerSeam(pose, buffer, maxX, maxZ, -1.0F, -1.0F, bottomY, topY, baseColor);
+        drawCornerSeam(pose, buffer, minX, maxZ, 1.0F, -1.0F, bottomY, topY, baseColor);
+    }
+
+    private static void drawCornerSeam(
+            PoseStack.Pose pose,
+            VertexConsumer buffer,
+            float cornerX,
+            float cornerZ,
+            float insideXDirection,
+            float insideZDirection,
+            float bottomY,
+            float topY,
+            int baseColor
+    ) {
+        int seamColor = darkenRgb(baseColor, CORNER_SEAM_DARKEN_FACTOR);
+
+        float insetX = cornerX + insideXDirection * CORNER_SEAM_INSET;
+        float insetZ = cornerZ + insideZDirection * CORNER_SEAM_INSET;
+        float endX = cornerX + insideXDirection * CORNER_SEAM_WIDTH;
+        float endZ = cornerZ + insideZDirection * CORNER_SEAM_WIDTH;
+
+        drawVerticalGradientWall(
+                pose,
+                buffer,
+                cornerX,
+                insetZ,
+                endX,
+                insetZ,
+                bottomY,
+                topY,
+                seamColor,
+                CORNER_SEAM_ALPHA_MULTIPLIER
+        );
+
+        drawVerticalGradientWall(
+                pose,
+                buffer,
+                insetX,
+                cornerZ,
+                insetX,
+                endZ,
+                bottomY,
+                topY,
+                seamColor,
+                CORNER_SEAM_ALPHA_MULTIPLIER
+        );
     }
 
     private static void drawVerticalGradientWall(
@@ -221,6 +276,32 @@ public final class OrganizationFlagBlockEntityRenderer implements
             float topY,
             int baseColor
     ) {
+        drawVerticalGradientWall(
+                pose,
+                buffer,
+                x1,
+                z1,
+                x2,
+                z2,
+                bottomY,
+                topY,
+                baseColor,
+                1.0F
+        );
+    }
+
+    private static void drawVerticalGradientWall(
+            PoseStack.Pose pose,
+            VertexConsumer buffer,
+            float x1,
+            float z1,
+            float x2,
+            float z2,
+            float bottomY,
+            float topY,
+            int baseColor,
+            float alphaMultiplier
+    ) {
         float height = Math.max(1.0F, topY - bottomY);
 
         for (int segment = 0; segment < CURTAIN_SEGMENTS; segment++) {
@@ -228,14 +309,18 @@ public final class OrganizationFlagBlockEntityRenderer implements
             float upperFraction = (segment + 1) / (float) CURTAIN_SEGMENTS;
             float y1 = bottomY + height * lowerFraction;
             float y2 = bottomY + height * upperFraction;
-            int lowerColor = withAlpha(baseColor, alphaAt(lowerFraction));
-            int upperColor = withAlpha(baseColor, alphaAt(upperFraction));
+            int lowerColor = withAlpha(baseColor, scaledAlphaAt(lowerFraction, alphaMultiplier));
+            int upperColor = withAlpha(baseColor, scaledAlphaAt(upperFraction, alphaMultiplier));
 
             vertex(pose, buffer, x1, y1, z1, lowerColor);
             vertex(pose, buffer, x2, y1, z2, lowerColor);
             vertex(pose, buffer, x2, y2, z2, upperColor);
             vertex(pose, buffer, x1, y2, z1, upperColor);
         }
+    }
+
+    private static int scaledAlphaAt(float fraction, float multiplier) {
+        return Math.max(0, Math.min(255, Math.round(alphaAt(fraction) * multiplier)));
     }
 
     private static int alphaAt(float fraction) {
@@ -253,6 +338,17 @@ public final class OrganizationFlagBlockEntityRenderer implements
 
     private static int emblemTerritoryColor(OrganizationEmblem emblem) {
         return emblem.backgroundColor().argb();
+    }
+
+    private static int darkenRgb(int color, float factor) {
+        int red = Math.round(((color >> 16) & 0xFF) * factor);
+        int green = Math.round(((color >> 8) & 0xFF) * factor);
+        int blue = Math.round((color & 0xFF) * factor);
+
+        return (color & 0xFF000000)
+                | ((red & 0xFF) << 16)
+                | ((green & 0xFF) << 8)
+                | (blue & 0xFF);
     }
 
     private static int withAlpha(int color, int alpha) {
