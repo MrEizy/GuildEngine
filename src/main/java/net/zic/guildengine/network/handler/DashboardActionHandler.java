@@ -3,12 +3,16 @@ package net.zic.guildengine.network.handler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.zic.guildengine.content.item.ModItems;
 import net.zic.guildengine.features.alliance.AllianceManager;
 import net.zic.guildengine.network.OrganizationDashboardSync;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationManager;
+import net.zic.guildengine.organization.OrganizationPermission;
+import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.organization.tier.OrganizationTierManager;
 import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.features.treasury.TreasuryManager;
@@ -19,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.tryParseUuid;
+import static net.zic.guildengine.network.payload.DashboardActionPayload.requestTerritoryStandard;
 
 public final class DashboardActionHandler {
 
@@ -150,8 +155,8 @@ public final class DashboardActionHandler {
             case DashboardActionPayload.UPGRADE_ORGANIZATION_TIER ->
                     FeatureDashboardActions.upgradeOrganizationTier(player, tierManager);
 
-            case DashboardActionPayload.ISSUE_ORGANIZATION_TOKEN ->
-                    OrganizationDashboardActions.issueOrganizationToken(player, manager);
+            case DashboardActionPayload.REQUEST_TERRITORY_STANDARD ->
+                    requestTerritoryStandard(player, manager);
 
             default -> player.sendSystemMessage(
                     Component.translatable("message.guildengine.dashboard.unknown_action")
@@ -285,6 +290,46 @@ public final class DashboardActionHandler {
             default -> {
             }
         }
+    }
+
+    private static void requestTerritoryStandard(
+            ServerPlayer player,
+            OrganizationManager manager
+    ) {
+        Optional<Organization> organization = manager.findOrganizationForPlayer(player.getUUID());
+
+        if (organization.isEmpty()) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.standard.no_organization"
+            ));
+            return;
+        }
+
+        OrganizationRole role = organization.get().getMemberRole(player.getUUID());
+
+        if (role == null || !role.hasPermission(OrganizationPermission.CLAIM_TERRITORY)) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.standard.no_permission"
+            ));
+            return;
+        }
+
+        if (player.getInventory().countItem(ModItems.ORGANIZATION_FLAG.get()) > 0) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.standard.already_have"
+            ));
+            return;
+        }
+
+        ItemStack stack = new ItemStack(ModItems.ORGANIZATION_FLAG.get());
+
+        if (!player.addItem(stack)) {
+            player.drop(stack, false);
+        }
+
+        player.sendSystemMessage(Component.translatable(
+                "message.guildengine.territory.standard.received"
+        ));
     }
 
 }

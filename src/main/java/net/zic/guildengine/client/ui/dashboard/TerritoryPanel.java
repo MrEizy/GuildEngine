@@ -75,7 +75,22 @@ public final class TerritoryPanel extends DashboardPanel {
             return;
         }
 
-        addChild(new GEText(frame, 421, 83, 195, 10,
+        GEButton getStandard = new GEButton(
+                frame,
+                421,
+                78,
+                195,
+                18,
+                Component.translatable(getStandardButtonKey()),
+                () -> ClientPacketDistributor.sendToServer(
+                        DashboardActionPayload.requestTerritoryStandard()
+                )
+        );
+
+        getStandard.setDisabled(!canRequestTerritoryStandard());
+        addChild(getStandard);
+
+        addChild(new GEText(frame, 421, 101, 195, 10,
                 Component.translatable(
                         "gui.guildengine.territory.your_standards",
                         payload.territoryAnchors().size(), payload.maximumTerritoryFlags()
@@ -83,7 +98,8 @@ public final class TerritoryPanel extends DashboardPanel {
                 GuildEngineTheme.TEXT_MUTED, 0.76f));
 
         addChild(new ScrollableTerritoryAnchorList(
-                frame, 421, 96, 195, 86, payload, selectedAnchorId, this::selectAnchor));
+                frame, 421, 113, 195, 69, payload, selectedAnchorId, this::selectAnchor));
+
         addChild(detailHost);
         rebuildDetailCard();
     }
@@ -231,6 +247,24 @@ public final class TerritoryPanel extends DashboardPanel {
                 .filter(anchor -> anchor.anchorId().equals(selectedAnchorId))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private boolean canRequestTerritoryStandard() {
+        return payload.hasOrganization()
+                && payload.viewerHasPermission(OrganizationPermission.CLAIM_TERRITORY)
+                && payload.territoryAnchors().size() < payload.maximumTerritoryFlags();
+    }
+
+    private String getStandardButtonKey() {
+        if (!payload.viewerHasPermission(OrganizationPermission.CLAIM_TERRITORY)) {
+            return "gui.guildengine.territory.get_standard.no_permission";
+        }
+
+        if (payload.territoryAnchors().size() >= payload.maximumTerritoryFlags()) {
+            return "gui.guildengine.territory.get_standard.limit";
+        }
+
+        return "gui.guildengine.territory.get_standard";
     }
 
     private boolean canShareCoordinates() {

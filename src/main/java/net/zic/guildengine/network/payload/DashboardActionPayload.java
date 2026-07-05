@@ -48,7 +48,7 @@ public record DashboardActionPayload(
     public static final String DEPOSIT_TREASURY_STACK = "deposit_treasury_stack";
     public static final String WITHDRAW_TREASURY_STACK = "withdraw_treasury_stack";
     public static final String UPGRADE_ORGANIZATION_TIER = "upgrade_organization_tier";
-    public static final String ISSUE_ORGANIZATION_TOKEN = "issue_organization_token";
+    public static final String REQUEST_TERRITORY_STANDARD = "request_territory_standard";
 
     public static final Type<DashboardActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(
@@ -260,8 +260,8 @@ public record DashboardActionPayload(
         return simple(UPGRADE_ORGANIZATION_TIER, "", "", false);
     }
 
-    public static DashboardActionPayload issueOrganizationToken() {
-        return simple(ISSUE_ORGANIZATION_TOKEN, "", "", false);
+    public static DashboardActionPayload requestTerritoryStandard() {
+        return simple(REQUEST_TERRITORY_STANDARD, "", "", false);
     }
 
     @Override

@@ -29,27 +29,13 @@ public final class OrganizationHeroPanel extends GEPanel {
         );
 
         if (payload.hasOrganization()) {
-            boolean tokensEnabled = payload.featureEnabled(OrganizationDashboardPayload.FEATURE_EMBLEMS);
-            addChild(new EmblemDisplay(frame, 18, tokensEnabled ? 10 : 22, 62, payload.emblem()));
-
-            if (tokensEnabled) {
-                addChild(new GEButton(
-                        frame,
-                        18,
-                        78,
-                        62,
-                        18,
-                        Component.translatable("gui.guildengine.hero.issue_token"),
-                        () -> ClientPacketDistributor.sendToServer(DashboardActionPayload.issueOrganizationToken())
-                ));
-            }
-
+            addChild(new EmblemDisplay(frame, 16, 10, 86, payload.emblem()));
             buildAffiliatedContent(frame, payload);
             return;
         }
 
         addChild(new GEPanel(
-                frame, 18, 22, 62, 62,
+                frame, 16, 10, 86, 86,
                 GuildEngineTheme.PANEL, GuildEngineTheme.BORDER
         ));
         buildUnaffiliatedContent(frame, payload);
@@ -57,7 +43,7 @@ public final class OrganizationHeroPanel extends GEPanel {
 
     private void buildAffiliatedContent(UIFrame frame, OrganizationDashboardPayload payload) {
         addChild(new GEText(
-                frame, 96, 24, 270, 18,
+                frame, 118, 24, 270, 18,
                 Component.literal(payload.organizationName()),
                 GuildEngineTheme.GOLD, 1.55f
         ));
@@ -66,12 +52,12 @@ public final class OrganizationHeroPanel extends GEPanel {
                 ? Component.translatable("gui.guildengine.hero.default_motto")
                 : Component.literal(payload.motto());
         addChild(new GEText(
-                frame, 96, 50, 275, 14,
+                frame, 118, 50, 275, 14,
                 motto, GuildEngineTheme.TEXT_MUTED, 0.9f
         ));
 
         addChild(new GEText(
-                frame, 96, 72, 275, 12,
+                frame, 118, 72, 275, 12,
                 Component.translatable(
                         "gui.guildengine.hero.tier_standing",
                         payload.singularName(),
@@ -122,12 +108,12 @@ public final class OrganizationHeroPanel extends GEPanel {
 
     private void buildUnaffiliatedContent(UIFrame frame, OrganizationDashboardPayload payload) {
         addChild(new GEText(
-                frame, 96, 26, 295, 18,
+                frame, 118, 26, 295, 18,
                 Component.translatable("gui.guildengine.hero.no_affiliation", payload.singularName()),
                 GuildEngineTheme.TEXT_PRIMARY, 1.35f
         ));
         addChild(new GEText(
-                frame, 96, 54, 300, 14,
+                frame, 118, 54, 300, 14,
                 Component.translatable("gui.guildengine.hero.accept_invitation"),
                 GuildEngineTheme.TEXT_MUTED, 0.9f
         ));

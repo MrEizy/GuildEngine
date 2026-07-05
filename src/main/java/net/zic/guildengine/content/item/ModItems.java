@@ -6,7 +6,6 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.zic.guildengine.GuildEngine;
 import net.zic.guildengine.content.block.ModBlocks;
-import net.zic.guildengine.content.item.custom.OrganizationTokenItem;
 
 public class ModItems {
 
@@ -15,9 +14,6 @@ public class ModItems {
 
     public static final DeferredItem<BlockItem> ORGANIZATION_FLAG =
             ITEMS.registerSimpleBlockItem(ModBlocks.ORGANIZATION_FLAG);
-
-    public static final DeferredItem<OrganizationTokenItem> ORGANIZATION_TOKEN =
-            ITEMS.registerItem("organization_token", OrganizationTokenItem::new);
 
     private ModItems() {
     }

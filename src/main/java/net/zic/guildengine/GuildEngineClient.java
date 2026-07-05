@@ -17,7 +17,6 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import net.neoforged.neoforge.common.NeoForge;
 import net.zic.guildengine.client.input.GuildEngineInputHandler;
 import net.zic.guildengine.client.render.OrganizationFlagBlockEntityRenderer;
-import net.zic.guildengine.client.render.item.OrganizationTokenSpecialRenderer;
 import net.zic.guildengine.content.block.ModBlockEntities;
 import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.network.handler.GuildEngineClientPayloadHandler;
@@ -32,7 +31,6 @@ public class GuildEngineClient {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modEventBus.addListener(this::registerClientPayloadHandlers);
         modEventBus.addListener(this::registerEntityRenderers);
-        modEventBus.addListener(this::registerSpecialModelRenderers);
         modEventBus.addListener(GuildEngineInputHandler::registerBindings);
         NeoForge.EVENT_BUS.addListener(GuildEngineInputHandler::onClientTick);
 
@@ -46,13 +44,6 @@ public class GuildEngineClient {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.ORGANIZATION_FLAG.get(),
                 OrganizationFlagBlockEntityRenderer::new
-        );
-    }
-
-    private void registerSpecialModelRenderers(RegisterSpecialModelRendererEvent event) {
-        event.register(
-                Identifier.fromNamespaceAndPath(GuildEngine.MODID, "organization_token"),
-                OrganizationTokenSpecialRenderer.Unbaked.CODEC
         );
     }
 
