@@ -9,12 +9,19 @@ import java.util.Map;
 
 public final class TerritoryMapTileCache {
 
-    private static final long LOD_BLEND_NANOS = 220_000_000L;
+    private static final long LOD_BLEND_NANOS = 140_000_000L;
+    private static final int MAX_RENDER_STATES = 16384;
     private static final int[] SAMPLE_LEVELS = {16, 8, 4, 2, 1};
     private static final Map<TerritoryMapTileKey, TerritoryMapTile> CACHE = new LinkedHashMap<>(512, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<TerritoryMapTileKey, TerritoryMapTile> eldest) {
             return size() > maximumTiles();
+        }
+    };
+    private static final Map<CellKey, RenderState> RENDER_STATES = new LinkedHashMap<>(1024, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<CellKey, RenderState> eldest) {
+            return size() > MAX_RENDER_STATES;
         }
     };
 
@@ -79,36 +86,85 @@ public final class TerritoryMapTileCache {
             int preferredSamples
     ) {
         synchronized (CACHE) {
-            TerritoryMapTileCell primary = null;
-            TerritoryMapTileCell fallback = null;
-            for (int samples : orderedLevels(preferredSamples)) {
-                TerritoryMapTile tile = tile(dimensionId, chunkX, chunkZ, samples, false);
-                TerritoryMapTileCell candidate = tile == null ? null : tile.cell(chunkX, chunkZ);
-                if (candidate == null) {
-                    continue;
-                }
-                if (primary == null) {
-                    primary = candidate;
-                } else if (candidate.samplesPerChunk() != primary.samplesPerChunk()) {
-                    fallback = candidate;
-                    break;
-                }
-            }
+            int preferred = nearestLevel(preferredSamples);
+            CellKey key = new CellKey(dimensionId, chunkX, chunkZ);
+            RenderState state = RENDER_STATES.get(key);
+            TerritoryMapTileCell exact = cellAtLevel(dimensionId, chunkX, chunkZ, preferred);
+            TerritoryMapTileCell active = state == null
+                    ? null
+                    : cellAtLevel(dimensionId, chunkX, chunkZ, state.activeSamples);
+            TerritoryMapTileCell desired = exact != null
+                    ? exact
+                    : active != null
+                    ? active
+                    : closestCell(dimensionId, chunkX, chunkZ, preferred);
 
-            if (primary == null) {
+            if (desired == null) {
                 misses++;
+                RENDER_STATES.remove(key);
                 return TerritoryMapTileSelection.empty();
             }
 
             hits++;
-            float blend = 1.0F;
-            if (fallback != null && ClientConfig.TERRITORY_MAP_SMOOTH_LOD.get()
-                && ClientConfig.TERRITORY_MAP_QUALITY.get().smoothLod()) {
-                blend = Math.max(0.0F, Math.min(
-                        1.0F,
-                        (System.nanoTime() - primary.receivedNanos()) / (float) LOD_BLEND_NANOS
-                ));
+            long now = System.nanoTime();
+            if (state == null) {
+                state = new RenderState(desired.samplesPerChunk());
+                RENDER_STATES.put(key, state);
+            } else if (state.activeSamples != desired.samplesPerChunk()) {
+                TerritoryMapTileCell previous = cellAtLevel(
+                        dimensionId,
+                        chunkX,
+                        chunkZ,
+                        state.activeSamples
+                );
+                if (smoothLod()
+                        && previous != null
+                        && desired.samplesPerChunk() > previous.samplesPerChunk()) {
+                    state.previousSamples = previous.samplesPerChunk();
+                    state.activeSamples = desired.samplesPerChunk();
+                    state.transitionStartNanos = now;
+                } else {
+                    state.activeSamples = desired.samplesPerChunk();
+                    state.previousSamples = 0;
+                    state.transitionStartNanos = 0L;
+                }
             }
+
+            TerritoryMapTileCell primary = cellAtLevel(
+                    dimensionId,
+                    chunkX,
+                    chunkZ,
+                    state.activeSamples
+            );
+            if (primary == null) {
+                primary = desired;
+                state.activeSamples = desired.samplesPerChunk();
+                state.previousSamples = 0;
+                state.transitionStartNanos = 0L;
+            }
+
+            TerritoryMapTileCell fallback = null;
+            float blend = 1.0F;
+            if (state.transitionStartNanos != 0L) {
+                fallback = cellAtLevel(
+                        dimensionId,
+                        chunkX,
+                        chunkZ,
+                        state.previousSamples
+                );
+                float progress = Math.max(0.0F, Math.min(
+                        1.0F,
+                        (now - state.transitionStartNanos) / (float) LOD_BLEND_NANOS
+                ));
+                if (fallback == null || progress >= 1.0F) {
+                    fallback = null;
+                    state.previousSamples = 0;
+                    state.transitionStartNanos = 0L;
+                } else {
+                    blend = progress;
+                }
+            }
+
             return new TerritoryMapTileSelection(primary, fallback, blend);
         }
     }
@@ -140,12 +196,14 @@ public final class TerritoryMapTileCache {
     public static void invalidateDimension(String dimensionId) {
         synchronized (CACHE) {
             CACHE.keySet().removeIf(key -> key.dimensionId().equals(dimensionId));
+            RENDER_STATES.keySet().removeIf(key -> key.dimensionId().equals(dimensionId));
         }
     }
 
     public static void clear() {
         synchronized (CACHE) {
             CACHE.clear();
+            RENDER_STATES.clear();
             hits = 0L;
             misses = 0L;
         }
@@ -167,6 +225,31 @@ public final class TerritoryMapTileCache {
             CACHE.put(key, tile);
         }
         return tile;
+    }
+
+    private static TerritoryMapTileCell cellAtLevel(
+            String dimensionId,
+            int chunkX,
+            int chunkZ,
+            int samples
+    ) {
+        TerritoryMapTile tile = tile(dimensionId, chunkX, chunkZ, samples, false);
+        return tile == null ? null : tile.cell(chunkX, chunkZ);
+    }
+
+    private static TerritoryMapTileCell closestCell(
+            String dimensionId,
+            int chunkX,
+            int chunkZ,
+            int preferredSamples
+    ) {
+        for (int samples : orderedLevels(preferredSamples)) {
+            TerritoryMapTileCell candidate = cellAtLevel(dimensionId, chunkX, chunkZ, samples);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private static int[] orderedLevels(int preferredSamples) {
@@ -200,12 +283,31 @@ public final class TerritoryMapTileCache {
         );
     }
 
+    private static boolean smoothLod() {
+        return ClientConfig.TERRITORY_MAP_SMOOTH_LOD.get()
+                && ClientConfig.TERRITORY_MAP_QUALITY.get().smoothLod();
+    }
+
     private static boolean hasTerrain(TerritoryAtlasTerrainCache.Terrain terrain) {
         return terrain != null
                 && (terrain.loaded()
                 || terrain.color() != 0
                 || !terrain.blockId().isBlank()
                 || !terrain.pixels().isEmpty());
+    }
+
+    private record CellKey(String dimensionId, int chunkX, int chunkZ) {
+    }
+
+    private static final class RenderState {
+
+        private int activeSamples;
+        private int previousSamples;
+        private long transitionStartNanos;
+
+        private RenderState(int activeSamples) {
+            this.activeSamples = activeSamples;
+        }
     }
 
     public record Snapshot(int tiles, int maximumTiles, long hits, long misses) {

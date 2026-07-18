@@ -470,7 +470,9 @@ public final class TerritoryInfluenceMap extends GEPanel {
     }
 
     private void updateTooltip(OrganizationDashboardPayload.TerritoryMapChunkView hovered) {
-        long key = hovered == null ? Long.MIN_VALUE + 1 : chunkKey(hovered.chunkX(), hovered.chunkZ());
+        int blockX = hovered == null ? 0 : hoveredBlockX();
+        int blockZ = hovered == null ? 0 : hoveredBlockZ();
+        long key = hovered == null ? Long.MIN_VALUE + 1 : chunkKey(blockX, blockZ);
         if (key == lastHoveredCellKey) {
             return;
         }
@@ -491,19 +493,25 @@ public final class TerritoryInfluenceMap extends GEPanel {
                 GuildEngineTheme.BORDER
         );
         tooltip.addChild(new GEText(frame, 7, 6, TOOLTIP_WIDTH - 14, 10,
-                Component.translatable("gui.guildengine.territory.map.chunk", hovered.chunkX(), hovered.chunkZ()),
-                GuildEngineTheme.TEXT_PRIMARY, 0.68f));
+                Component.translatable(
+                        "gui.guildengine.territory.map.block_coordinates",
+                        blockX,
+                        blockZ
+                ), GuildEngineTheme.TEXT_PRIMARY, 0.68f));
         tooltip.addChild(new GEText(frame, 7, 19, TOOLTIP_WIDTH - 14, 10,
-                tooltipOwner(hovered), tooltipOwnerColor(hovered), 0.62f));
+                Component.translatable(
+                        "gui.guildengine.territory.map.chunk_local_coordinates",
+                        hovered.chunkX(),
+                        hovered.chunkZ(),
+                        Math.floorMod(blockX, 16),
+                        Math.floorMod(blockZ, 16)
+                ), GuildEngineTheme.GOLD_MUTED, 0.54f));
         tooltip.addChild(new GEText(frame, 7, 32, TOOLTIP_WIDTH - 14, 10,
+                tooltipOwner(hovered), tooltipOwnerColor(hovered), 0.62f));
+        tooltip.addChild(new GEText(frame, 7, 44, TOOLTIP_WIDTH - 14, 10,
                 tooltipInfluence(hovered), hovered.contested()
                         ? GuildEngineTheme.GOLD
                         : GuildEngineTheme.TEXT_MUTED, 0.58f));
-        tooltip.addChild(new GEText(frame, 7, 44, TOOLTIP_WIDTH - 14, 9,
-                Component.translatable("gui.guildengine.territory.map.block_coordinates",
-                        (hovered.chunkX() << 4) + 8,
-                        (hovered.chunkZ() << 4) + 8),
-                GuildEngineTheme.GOLD_MUTED, 0.54f));
         tooltipHost.addChild(tooltip);
     }
 
@@ -1047,6 +1055,14 @@ public final class TerritoryInfluenceMap extends GEPanel {
                         )
                 )
         );
+    }
+
+    private int hoveredBlockX() {
+        return mapCanvas.viewport().blockXAtPixel(cursorLocalX - canvasLeft);
+    }
+
+    private int hoveredBlockZ() {
+        return mapCanvas.viewport().blockZAtPixel(cursorLocalY - canvasTop);
     }
 
     private OrganizationDashboardPayload.TerritoryMapChunkView hoveredCell() {

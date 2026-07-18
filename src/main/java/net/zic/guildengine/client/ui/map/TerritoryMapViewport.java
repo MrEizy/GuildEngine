@@ -254,12 +254,20 @@ public final class TerritoryMapViewport {
                 + (pixelY - height / 2.0D - dragOffsetY) / pixelsPerChunk();
     }
 
+    public int blockXAtPixel(int pixelX) {
+        return (int) Math.floor(chunkCoordinateXAtPixel(pixelX) * 16.0D);
+    }
+
+    public int blockZAtPixel(int pixelY) {
+        return (int) Math.floor(chunkCoordinateZAtPixel(pixelY) * 16.0D);
+    }
+
     public int chunkXAtPixel(int pixelX) {
-        return (int) Math.floor(chunkCoordinateXAtPixel(pixelX));
+        return Math.floorDiv(blockXAtPixel(pixelX), 16);
     }
 
     public int chunkZAtPixel(int pixelY) {
-        return (int) Math.floor(chunkCoordinateZAtPixel(pixelY));
+        return Math.floorDiv(blockZAtPixel(pixelY), 16);
     }
 
     public int minimumVisibleChunkX() {

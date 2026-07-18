@@ -100,6 +100,15 @@ public final class TerritoryMapCanvas extends RenderableElement {
     }
 
     @Override
+    public RenderableElement getHighestPriorityChildWithBoundedPoint(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY
+    ) {
+        return null;
+    }
+
+    @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         long frameStart = System.nanoTime();
         Map<String, Long> layerTimes = new LinkedHashMap<>();
