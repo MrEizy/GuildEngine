@@ -6,6 +6,8 @@ public record TerritoryMapTileCell(
         int chunkX,
         int chunkZ,
         boolean explored,
+        int samplesPerChunk,
+        long receivedNanos,
         TerritoryAtlasTerrainCache.Terrain terrain
 ) {
 }

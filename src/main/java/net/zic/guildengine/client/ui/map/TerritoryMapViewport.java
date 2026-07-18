@@ -1,21 +1,25 @@
 package net.zic.guildengine.client.ui.map;
 
+import net.zic.guildengine.config.ClientConfig;
+
 public final class TerritoryMapViewport {
+
+    private static final long ZOOM_TRANSITION_NANOS = 140_000_000L;
 
     private int centerChunkX;
     private int centerChunkZ;
     private final int radius;
     private final int width;
     private final int height;
-    private final int chunkPixelSize;
-    private final int gridSize;
-    private final int gridOffsetX;
-    private final int gridOffsetY;
 
     private int previewCenterChunkX;
     private int previewCenterChunkZ;
     private int dragOffsetX;
     private int dragOffsetY;
+    private int zoomLevel;
+    private double transitionStartPixels;
+    private double transitionTargetPixels;
+    private long transitionStartNanos;
 
     public TerritoryMapViewport(
             int centerChunkX,
@@ -24,19 +28,27 @@ public final class TerritoryMapViewport {
             int width,
             int height
     ) {
+        this(centerChunkX, centerChunkZ, radius, TerritoryMapZoom.levelForRadius(radius), width, height);
+    }
+
+    public TerritoryMapViewport(
+            int centerChunkX,
+            int centerChunkZ,
+            int radius,
+            int zoomLevel,
+            int width,
+            int height
+    ) {
         this.centerChunkX = centerChunkX;
         this.centerChunkZ = centerChunkZ;
         this.previewCenterChunkX = centerChunkX;
         this.previewCenterChunkZ = centerChunkZ;
-        this.radius = Math.max(0, radius);
+        this.radius = Math.max(3, radius);
         this.width = Math.max(1, width);
         this.height = Math.max(1, height);
-
-        int diameter = this.radius * 2 + 1;
-        this.chunkPixelSize = Math.max(5, Math.min(this.width, this.height) / Math.max(1, diameter));
-        this.gridSize = chunkPixelSize * diameter;
-        this.gridOffsetX = (this.width - gridSize) / 2;
-        this.gridOffsetY = (this.height - gridSize) / 2;
+        this.zoomLevel = TerritoryMapZoom.clampLevel(zoomLevel);
+        this.transitionStartPixels = TerritoryMapZoom.pixelsPerChunk(this.zoomLevel);
+        this.transitionTargetPixels = this.transitionStartPixels;
     }
 
     public int centerChunkX() {
@@ -59,6 +71,10 @@ public final class TerritoryMapViewport {
         return radius;
     }
 
+    public int zoomLevel() {
+        return zoomLevel;
+    }
+
     public int width() {
         return width;
     }
@@ -67,20 +83,36 @@ public final class TerritoryMapViewport {
         return height;
     }
 
+    public double pixelsPerChunk() {
+        if (!(ClientConfig.TERRITORY_MAP_SMOOTH_LOD.get()
+                && ClientConfig.TERRITORY_MAP_QUALITY.get().smoothLod())
+                || transitionStartNanos == 0L) {
+            return transitionTargetPixels;
+        }
+        double progress = Math.min(1.0D, (System.nanoTime() - transitionStartNanos) / (double) ZOOM_TRANSITION_NANOS);
+        if (progress >= 1.0D) {
+            transitionStartNanos = 0L;
+            transitionStartPixels = transitionTargetPixels;
+            return transitionTargetPixels;
+        }
+        double eased = 1.0D - Math.pow(1.0D - progress, 3.0D);
+        return transitionStartPixels + (transitionTargetPixels - transitionStartPixels) * eased;
+    }
+
     public int chunkPixelSize() {
-        return chunkPixelSize;
+        return Math.max(1, (int) Math.round(pixelsPerChunk()));
     }
 
     public int gridSize() {
-        return gridSize;
+        return (int) Math.round(pixelsPerChunk() * (radius * 2 + 1));
     }
 
     public int gridOffsetX() {
-        return gridOffsetX;
+        return (width - gridSize()) / 2;
     }
 
     public int gridOffsetY() {
-        return gridOffsetY;
+        return (height - gridSize()) / 2;
     }
 
     public int dragOffsetX() {
@@ -100,34 +132,74 @@ public final class TerritoryMapViewport {
         this.dragOffsetY = 0;
     }
 
+    public void setZoomLevel(int zoomLevel) {
+        int accepted = TerritoryMapZoom.clampLevel(zoomLevel);
+        if (accepted == this.zoomLevel) {
+            return;
+        }
+        this.transitionStartPixels = pixelsPerChunk();
+        this.zoomLevel = accepted;
+        this.transitionTargetPixels = TerritoryMapZoom.pixelsPerChunk(accepted);
+        this.transitionStartNanos = System.nanoTime();
+    }
+
     public void setDragOffset(int dragOffsetX, int dragOffsetY) {
-        int chunkShiftX = dragOffsetX / chunkPixelSize;
-        int chunkShiftY = dragOffsetY / chunkPixelSize;
+        double pixels = Math.max(1.0D, pixelsPerChunk());
+        int chunkShiftX = wholeChunkShift(dragOffsetX, pixels);
+        int chunkShiftY = wholeChunkShift(dragOffsetY, pixels);
 
         this.previewCenterChunkX = centerChunkX - chunkShiftX;
         this.previewCenterChunkZ = centerChunkZ - chunkShiftY;
-        this.dragOffsetX = dragOffsetX - chunkShiftX * chunkPixelSize;
-        this.dragOffsetY = dragOffsetY - chunkShiftY * chunkPixelSize;
+        this.dragOffsetX = (int) Math.round(dragOffsetX - chunkShiftX * pixels);
+        this.dragOffsetY = (int) Math.round(dragOffsetY - chunkShiftY * pixels);
     }
 
     public int chunkLeft(int chunkX) {
-        return gridOffsetX
-                + (chunkX - previewCenterChunkX + radius) * chunkPixelSize
-                + dragOffsetX;
+        return (int) Math.floor(
+                width / 2.0D
+                        + (chunkX - previewCenterChunkX - 0.5D) * pixelsPerChunk()
+                        + dragOffsetX
+        );
     }
 
     public int chunkTop(int chunkZ) {
-        return gridOffsetY
-                + (chunkZ - previewCenterChunkZ + radius) * chunkPixelSize
-                + dragOffsetY;
+        return (int) Math.floor(
+                height / 2.0D
+                        + (chunkZ - previewCenterChunkZ - 0.5D) * pixelsPerChunk()
+                        + dragOffsetY
+        );
+    }
+
+    public int chunkRight(int chunkX) {
+        return (int) Math.ceil(
+                width / 2.0D
+                        + (chunkX - previewCenterChunkX + 0.5D) * pixelsPerChunk()
+                        + dragOffsetX
+        );
+    }
+
+    public int chunkBottom(int chunkZ) {
+        return (int) Math.ceil(
+                height / 2.0D
+                        + (chunkZ - previewCenterChunkZ + 0.5D) * pixelsPerChunk()
+                        + dragOffsetY
+        );
     }
 
     public int chunkCenterX(int chunkX) {
-        return chunkLeft(chunkX) + chunkPixelSize / 2;
+        return (int) Math.round(
+                width / 2.0D
+                        + (chunkX - previewCenterChunkX) * pixelsPerChunk()
+                        + dragOffsetX
+        );
     }
 
     public int chunkCenterY(int chunkZ) {
-        return chunkTop(chunkZ) + chunkPixelSize / 2;
+        return (int) Math.round(
+                height / 2.0D
+                        + (chunkZ - previewCenterChunkZ) * pixelsPerChunk()
+                        + dragOffsetY
+        );
     }
 
     public int blockPixelX(int blockX) {
@@ -139,19 +211,17 @@ public final class TerritoryMapViewport {
     }
 
     public int blockPixelX(double blockX) {
-        double chunkCoordinate = blockX / 16.0D;
         return (int) Math.round(
-                gridOffsetX
-                        + (chunkCoordinate - previewCenterChunkX + radius) * chunkPixelSize
+                width / 2.0D
+                        + (blockX / 16.0D - previewCenterChunkX - 0.5D) * pixelsPerChunk()
                         + dragOffsetX
         );
     }
 
     public int blockPixelY(double blockZ) {
-        double chunkCoordinate = blockZ / 16.0D;
         return (int) Math.round(
-                gridOffsetY
-                        + (chunkCoordinate - previewCenterChunkZ + radius) * chunkPixelSize
+                height / 2.0D
+                        + (blockZ / 16.0D - previewCenterChunkZ - 0.5D) * pixelsPerChunk()
                         + dragOffsetY
         );
     }
@@ -175,15 +245,13 @@ public final class TerritoryMapViewport {
     }
 
     public double chunkCoordinateXAtPixel(double pixelX) {
-        return previewCenterChunkX
-                - radius
-                + (pixelX - gridOffsetX - dragOffsetX) / chunkPixelSize;
+        return previewCenterChunkX + 0.5D
+                + (pixelX - width / 2.0D - dragOffsetX) / pixelsPerChunk();
     }
 
     public double chunkCoordinateZAtPixel(double pixelY) {
-        return previewCenterChunkZ
-                - radius
-                + (pixelY - gridOffsetY - dragOffsetY) / chunkPixelSize;
+        return previewCenterChunkZ + 0.5D
+                + (pixelY - height / 2.0D - dragOffsetY) / pixelsPerChunk();
     }
 
     public int chunkXAtPixel(int pixelX) {
@@ -195,22 +263,27 @@ public final class TerritoryMapViewport {
     }
 
     public int minimumVisibleChunkX() {
-        return previewCenterChunkX - radius - 3;
+        return (int) Math.floor(chunkCoordinateXAtPixel(0.0D)) - 2;
     }
 
     public int maximumVisibleChunkX() {
-        return previewCenterChunkX + radius + 3;
+        return (int) Math.ceil(chunkCoordinateXAtPixel(width)) + 2;
     }
 
     public int minimumVisibleChunkZ() {
-        return previewCenterChunkZ - radius - 3;
+        return (int) Math.floor(chunkCoordinateZAtPixel(0.0D)) - 2;
     }
 
     public int maximumVisibleChunkZ() {
-        return previewCenterChunkZ + radius + 3;
+        return (int) Math.ceil(chunkCoordinateZAtPixel(height)) + 2;
     }
 
     public boolean intersects(int left, int top, int right, int bottom) {
         return right > 0 && bottom > 0 && left < width && top < height;
+    }
+
+    private static int wholeChunkShift(int offset, double pixelsPerChunk) {
+        double magnitude = Math.floor(Math.abs(offset) / pixelsPerChunk);
+        return (int) Math.copySign(magnitude, offset);
     }
 }

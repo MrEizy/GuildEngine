@@ -442,12 +442,12 @@ public final class Config {
         TERRITORY_MAP_MAX_RADIUS_CHUNKS = builder
                 .comment("Maximum territory atlas radius accepted from dashboard map requests.")
                 .translation("config.guildengine.server.territoryMapMaxRadiusChunks")
-                .defineInRange("mapMaxRadiusChunks", 8, 3, 16);
+                .defineInRange("mapMaxRadiusChunks", 32, 3, 32);
 
         TERRITORY_MAP_MAX_CHUNKS_PER_REQUEST = builder
                 .comment("Maximum chunks sampled for one territory atlas payload. The requested radius is reduced when needed.")
                 .translation("config.guildengine.server.territoryMapMaxChunksPerRequest")
-                .defineInRange("mapMaxChunksPerRequest", 289, 49, 1089);
+                .defineInRange("mapMaxChunksPerRequest", 4225, 49, 4225);
 
         TERRITORY_MAP_SAMPLES_PER_CHUNK = builder
                 .comment("Maximum terrain samples per chunk used for territory atlas terrain shading.")

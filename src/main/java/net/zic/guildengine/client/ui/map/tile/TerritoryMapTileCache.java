@@ -1,6 +1,7 @@
 package net.zic.guildengine.client.ui.map.tile;
 
 import net.zic.guildengine.client.ui.TerritoryAtlasTerrainCache;
+import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.LinkedHashMap;
@@ -8,13 +9,17 @@ import java.util.Map;
 
 public final class TerritoryMapTileCache {
 
-    private static final int MAX_TILES = 256;
-    private static final Map<TerritoryMapTileKey, TerritoryMapTile> CACHE = new LinkedHashMap<>(MAX_TILES, 0.75F, true) {
+    private static final long LOD_BLEND_NANOS = 220_000_000L;
+    private static final int[] SAMPLE_LEVELS = {16, 8, 4, 2, 1};
+    private static final Map<TerritoryMapTileKey, TerritoryMapTile> CACHE = new LinkedHashMap<>(512, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<TerritoryMapTileKey, TerritoryMapTile> eldest) {
-            return size() > MAX_TILES;
+            return size() > maximumTiles();
         }
     };
+
+    private static long hits;
+    private static long misses;
 
     private TerritoryMapTileCache() {
     }
@@ -24,9 +29,17 @@ public final class TerritoryMapTileCache {
             return;
         }
 
+        long receivedNanos = System.nanoTime();
         synchronized (CACHE) {
             for (OrganizationDashboardPayload.TerritoryMapChunkView chunk : payload.territoryMapChunks()) {
-                TerritoryMapTile tile = tile(payload.territoryMapDimensionId(), chunk.chunkX(), chunk.chunkZ(), true);
+                int samples = TerritoryAtlasTerrainCache.sampleCount(chunk.terrainPixels().size());
+                TerritoryMapTile tile = tile(
+                        payload.territoryMapDimensionId(),
+                        chunk.chunkX(),
+                        chunk.chunkZ(),
+                        samples,
+                        true
+                );
                 TerritoryMapTileCell previous = tile.cell(chunk.chunkX(), chunk.chunkZ());
                 TerritoryAtlasTerrainCache.Terrain terrain = null;
 
@@ -41,28 +54,87 @@ public final class TerritoryMapTileCache {
                         chunk.chunkX(),
                         chunk.chunkZ(),
                         chunk.explored(),
+                        samples,
+                        receivedNanos,
                         terrain
                 ));
             }
         }
     }
 
-    public static TerritoryMapTile tile(String dimensionId, int tileX, int tileZ) {
+    public static TerritoryMapTile tile(String dimensionId, int tileX, int tileZ, int samplesPerChunk) {
         synchronized (CACHE) {
-            return CACHE.get(new TerritoryMapTileKey(dimensionId, tileX, tileZ));
+            return CACHE.get(new TerritoryMapTileKey(dimensionId, tileX, tileZ, samplesPerChunk));
         }
     }
 
     public static TerritoryMapTileCell cell(String dimensionId, int chunkX, int chunkZ) {
+        return selection(dimensionId, chunkX, chunkZ, 16).primary();
+    }
+
+    public static TerritoryMapTileSelection selection(
+            String dimensionId,
+            int chunkX,
+            int chunkZ,
+            int preferredSamples
+    ) {
         synchronized (CACHE) {
-            TerritoryMapTile tile = tile(dimensionId, chunkX, chunkZ, false);
-            return tile == null ? null : tile.cell(chunkX, chunkZ);
+            TerritoryMapTileCell primary = null;
+            TerritoryMapTileCell fallback = null;
+            for (int samples : orderedLevels(preferredSamples)) {
+                TerritoryMapTile tile = tile(dimensionId, chunkX, chunkZ, samples, false);
+                TerritoryMapTileCell candidate = tile == null ? null : tile.cell(chunkX, chunkZ);
+                if (candidate == null) {
+                    continue;
+                }
+                if (primary == null) {
+                    primary = candidate;
+                } else if (candidate.samplesPerChunk() != primary.samplesPerChunk()) {
+                    fallback = candidate;
+                    break;
+                }
+            }
+
+            if (primary == null) {
+                misses++;
+                return TerritoryMapTileSelection.empty();
+            }
+
+            hits++;
+            float blend = 1.0F;
+            if (fallback != null && ClientConfig.TERRITORY_MAP_SMOOTH_LOD.get()
+                && ClientConfig.TERRITORY_MAP_QUALITY.get().smoothLod()) {
+                blend = Math.max(0.0F, Math.min(
+                        1.0F,
+                        (System.nanoTime() - primary.receivedNanos()) / (float) LOD_BLEND_NANOS
+                ));
+            }
+            return new TerritoryMapTileSelection(primary, fallback, blend);
         }
     }
 
     public static boolean explored(String dimensionId, int chunkX, int chunkZ) {
-        TerritoryMapTileCell cell = cell(dimensionId, chunkX, chunkZ);
+        TerritoryMapTileCell cell = selection(dimensionId, chunkX, chunkZ, 4).primary();
         return cell != null && cell.explored();
+    }
+
+    public static Snapshot snapshot() {
+        synchronized (CACHE) {
+            return new Snapshot(CACHE.size(), maximumTiles(), hits, misses);
+        }
+    }
+
+    public static void trimToLimit() {
+        synchronized (CACHE) {
+            while (CACHE.size() > maximumTiles()) {
+                var iterator = CACHE.keySet().iterator();
+                if (!iterator.hasNext()) {
+                    return;
+                }
+                iterator.next();
+                iterator.remove();
+            }
+        }
     }
 
     public static void invalidateDimension(String dimensionId) {
@@ -74,13 +146,21 @@ public final class TerritoryMapTileCache {
     public static void clear() {
         synchronized (CACHE) {
             CACHE.clear();
+            hits = 0L;
+            misses = 0L;
         }
     }
 
-    private static TerritoryMapTile tile(String dimensionId, int chunkX, int chunkZ, boolean create) {
+    private static TerritoryMapTile tile(
+            String dimensionId,
+            int chunkX,
+            int chunkZ,
+            int samplesPerChunk,
+            boolean create
+    ) {
         int tileX = Math.floorDiv(chunkX, TerritoryMapTile.SIZE_CHUNKS);
         int tileZ = Math.floorDiv(chunkZ, TerritoryMapTile.SIZE_CHUNKS);
-        TerritoryMapTileKey key = new TerritoryMapTileKey(dimensionId, tileX, tileZ);
+        TerritoryMapTileKey key = new TerritoryMapTileKey(dimensionId, tileX, tileZ, samplesPerChunk);
         TerritoryMapTile tile = CACHE.get(key);
         if (tile == null && create) {
             tile = new TerritoryMapTile(key);
@@ -89,11 +169,49 @@ public final class TerritoryMapTileCache {
         return tile;
     }
 
+    private static int[] orderedLevels(int preferredSamples) {
+        int preferred = nearestLevel(preferredSamples);
+        return switch (preferred) {
+            case 16 -> new int[]{16, 8, 4, 2, 1};
+            case 8 -> new int[]{8, 16, 4, 2, 1};
+            case 4 -> new int[]{4, 8, 2, 16, 1};
+            case 2 -> new int[]{2, 4, 1, 8, 16};
+            default -> new int[]{1, 2, 4, 8, 16};
+        };
+    }
+
+    private static int nearestLevel(int samples) {
+        int nearest = SAMPLE_LEVELS[0];
+        int difference = Math.abs(samples - nearest);
+        for (int level : SAMPLE_LEVELS) {
+            int current = Math.abs(samples - level);
+            if (current < difference) {
+                nearest = level;
+                difference = current;
+            }
+        }
+        return nearest;
+    }
+
+    private static int maximumTiles() {
+        return Math.min(
+                ClientConfig.TERRITORY_MAP_QUALITY.get().recommendedTileCapacity(),
+                ClientConfig.TERRITORY_MAP_TILE_CACHE_ENTRIES.get()
+        );
+    }
+
     private static boolean hasTerrain(TerritoryAtlasTerrainCache.Terrain terrain) {
         return terrain != null
                 && (terrain.loaded()
                 || terrain.color() != 0
                 || !terrain.blockId().isBlank()
                 || !terrain.pixels().isEmpty());
+    }
+
+    public record Snapshot(int tiles, int maximumTiles, long hits, long misses) {
+        public double hitRate() {
+            long total = hits + misses;
+            return total == 0L ? 0.0D : hits * 100.0D / total;
+        }
     }
 }

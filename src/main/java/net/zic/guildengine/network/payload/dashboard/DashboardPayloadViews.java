@@ -280,6 +280,7 @@ public final class DashboardPayloadViews {
                         chunkX == anchorChunkX && chunkZ == anchorChunkZ,
                         context.tier(),
                         influences.size(),
+                        influences.stream().map(TerritoryInfluenceContext::organizationId).distinct().count() > 1L,
                         influenceStrength(chunkX, chunkZ, anchorChunkX, anchorChunkZ, context.radiusChunks()),
                         playerChunk,
                         controllingEmblem
@@ -348,13 +349,13 @@ public final class DashboardPayloadViews {
     }
 
     private static int mapSamplesPerChunk(int radius) {
-        if (radius <= 4) {
+        if (radius <= 6) {
             return GuildEngineGuardrails.territoryMapSamplesPerChunk(16);
         }
-        if (radius <= 6) {
+        if (radius <= 12) {
             return GuildEngineGuardrails.territoryMapSamplesPerChunk(8);
         }
-        if (radius <= 9) {
+        if (radius <= 22) {
             return GuildEngineGuardrails.territoryMapSamplesPerChunk(4);
         }
         return GuildEngineGuardrails.territoryMapSamplesPerChunk(2);

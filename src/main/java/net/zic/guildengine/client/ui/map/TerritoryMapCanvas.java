@@ -8,6 +8,9 @@ import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public final class TerritoryMapCanvas extends RenderableElement {
 
     private final TerritoryMapRenderContext context;
@@ -30,6 +33,7 @@ public final class TerritoryMapCanvas extends RenderableElement {
                 payload.territoryMapCenterChunkX(),
                 payload.territoryMapCenterChunkZ(),
                 payload.territoryMapRadius(),
+                viewState.zoomLevel(),
                 width,
                 height
         );
@@ -59,6 +63,14 @@ public final class TerritoryMapCanvas extends RenderableElement {
         context.setMode(mode);
     }
 
+    public void applyPreset(TerritoryMapMode mode) {
+        context.applyPreset(mode);
+    }
+
+    public void setLayerEnabled(TerritoryMapLayerType layer, boolean enabled) {
+        context.setLayerEnabled(layer, enabled);
+    }
+
     public void setShowWaypoints(boolean visible) {
         context.setShowWaypoints(visible);
     }
@@ -69,6 +81,10 @@ public final class TerritoryMapCanvas extends RenderableElement {
 
     public void setCenter(int centerChunkX, int centerChunkZ) {
         context.viewport().setCenter(centerChunkX, centerChunkZ);
+    }
+
+    public void setZoomLevel(int zoomLevel) {
+        context.viewport().setZoomLevel(zoomLevel);
     }
 
     public void setDragOffset(int dragOffsetX, int dragOffsetY) {
@@ -85,15 +101,20 @@ public final class TerritoryMapCanvas extends RenderableElement {
 
     @Override
     public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        long frameStart = System.nanoTime();
+        Map<String, Long> layerTimes = new LinkedHashMap<>();
         graphics.fill(0, 0, getWidth(), getHeight(), 0xFF111821);
 
         for (TerritoryMapLayer layer : TerritoryMapLayerRegistry.layers()) {
+            long layerStart = System.nanoTime();
             try {
                 if (layer.visible(context)) {
                     layer.render(graphics, context);
                 }
             } catch (RuntimeException exception) {
                 GuildEngine.LOGGER.error("Territory map layer failed: {}", layer.getClass().getName(), exception);
+            } finally {
+                layerTimes.put(layer.getClass().getSimpleName(), System.nanoTime() - layerStart);
             }
         }
 
@@ -104,6 +125,7 @@ public final class TerritoryMapCanvas extends RenderableElement {
         graphics.fill(0, getHeight() - 1, getWidth(), getHeight(), GuildEngineTheme.BORDER_BRIGHT);
         graphics.fill(0, 0, 1, getHeight(), GuildEngineTheme.BORDER_BRIGHT);
         graphics.fill(getWidth() - 1, 0, getWidth(), getHeight(), GuildEngineTheme.BORDER_BRIGHT);
+        TerritoryMapPerformanceTracker.recordFrame(System.nanoTime() - frameStart, layerTimes);
     }
 
     private void drawCursor(
@@ -119,12 +141,13 @@ public final class TerritoryMapCanvas extends RenderableElement {
         TerritoryMapViewport viewport = context.viewport();
         int left = viewport.chunkLeft(chunk.chunkX());
         int top = viewport.chunkTop(chunk.chunkZ());
-        int right = left + viewport.chunkPixelSize();
-        int bottom = top + viewport.chunkPixelSize();
+        int right = viewport.chunkRight(chunk.chunkX());
+        int bottom = viewport.chunkBottom(chunk.chunkZ());
+        int acceptedThickness = Math.max(1, Math.min(thickness, Math.max(1, Math.min(right - left, bottom - top) / 3)));
 
-        context.fillClipped(graphics, left, top, right, top + thickness, color);
-        context.fillClipped(graphics, left, bottom - thickness, right, bottom, color);
-        context.fillClipped(graphics, left, top, left + thickness, bottom, color);
-        context.fillClipped(graphics, right - thickness, top, right, bottom, color);
+        context.fillClipped(graphics, left, top, right, top + acceptedThickness, color);
+        context.fillClipped(graphics, left, bottom - acceptedThickness, right, bottom, color);
+        context.fillClipped(graphics, left, top, left + acceptedThickness, bottom, color);
+        context.fillClipped(graphics, right - acceptedThickness, top, right, bottom, color);
     }
 }

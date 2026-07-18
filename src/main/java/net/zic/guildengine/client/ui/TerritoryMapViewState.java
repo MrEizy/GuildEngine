@@ -1,5 +1,6 @@
 package net.zic.guildengine.client.ui;
 
+import net.zic.guildengine.client.ui.map.TerritoryMapZoom;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 public record TerritoryMapViewState(
@@ -7,6 +8,7 @@ public record TerritoryMapViewState(
         int centerChunkX,
         int centerChunkZ,
         int radius,
+        int zoomLevel,
         boolean followingPlayer,
         String modeId,
         boolean showWaypoints,
@@ -19,7 +21,18 @@ public record TerritoryMapViewState(
             int radius,
             boolean followingPlayer
     ) {
-        this("", centerChunkX, centerChunkZ, radius, followingPlayer, "political", true, true, 0L);
+        this(
+                "",
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                TerritoryMapZoom.levelForRadius(radius),
+                followingPlayer,
+                "political",
+                true,
+                true,
+                0L
+        );
     }
 
     public TerritoryMapViewState(
@@ -32,11 +45,24 @@ public record TerritoryMapViewState(
             boolean showWaypoints,
             boolean showPois
     ) {
-        this(dimensionId, centerChunkX, centerChunkZ, radius, followingPlayer, modeId, showWaypoints, showPois, 0L);
+        this(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                TerritoryMapZoom.levelForRadius(radius),
+                followingPlayer,
+                modeId,
+                showWaypoints,
+                showPois,
+                0L
+        );
     }
 
     public TerritoryMapViewState {
         dimensionId = dimensionId == null ? "" : dimensionId;
+        radius = Math.max(3, radius);
+        zoomLevel = TerritoryMapZoom.clampLevel(zoomLevel);
         modeId = modeId == null || modeId.isBlank() ? "political" : modeId;
         requestId = Math.max(0L, requestId);
     }
@@ -50,6 +76,7 @@ public record TerritoryMapViewState(
                 payload.territoryMapCenterChunkX(),
                 payload.territoryMapCenterChunkZ(),
                 payload.territoryMapRadius(),
+                TerritoryMapZoom.levelForRadius(payload.territoryMapRadius()),
                 followingPlayer,
                 "political",
                 true,
@@ -75,11 +102,11 @@ public record TerritoryMapViewState(
     }
 
     public TerritoryMapViewState centeredOn(int chunkX, int chunkZ) {
-        return copy(dimensionId, chunkX, chunkZ, radius, false, modeId, showWaypoints, showPois, requestId);
+        return copy(dimensionId, chunkX, chunkZ, radius, zoomLevel, false, modeId, showWaypoints, showPois, requestId);
     }
 
     public TerritoryMapViewState centredOnPlayer(int chunkX, int chunkZ) {
-        return copy(dimensionId, chunkX, chunkZ, radius, true, modeId, showWaypoints, showPois, requestId);
+        return copy(dimensionId, chunkX, chunkZ, radius, zoomLevel, true, modeId, showWaypoints, showPois, requestId);
     }
 
     public TerritoryMapViewState panned(int changeX, int changeZ) {
@@ -88,6 +115,7 @@ public record TerritoryMapViewState(
                 centerChunkX + changeX,
                 centerChunkZ + changeZ,
                 radius,
+                zoomLevel,
                 false,
                 modeId,
                 showWaypoints,
@@ -96,8 +124,34 @@ public record TerritoryMapViewState(
         );
     }
 
-    public TerritoryMapViewState zoomed(int nextRadius) {
-        return copy(dimensionId, centerChunkX, centerChunkZ, nextRadius, followingPlayer, modeId, showWaypoints, showPois, requestId);
+    public TerritoryMapViewState zoomed(int nextRadius, int nextZoomLevel) {
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                nextRadius,
+                nextZoomLevel,
+                followingPlayer,
+                modeId,
+                showWaypoints,
+                showPois,
+                requestId
+        );
+    }
+
+    public TerritoryMapViewState withZoomLevel(int nextZoomLevel) {
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                nextZoomLevel,
+                followingPlayer,
+                modeId,
+                showWaypoints,
+                showPois,
+                requestId
+        );
     }
 
     public TerritoryMapViewState inDimension(
@@ -105,6 +159,7 @@ public record TerritoryMapViewState(
             int nextCenterChunkX,
             int nextCenterChunkZ,
             int nextRadius,
+            int nextZoomLevel,
             boolean nextFollowingPlayer
     ) {
         return copy(
@@ -112,6 +167,7 @@ public record TerritoryMapViewState(
                 nextCenterChunkX,
                 nextCenterChunkZ,
                 nextRadius,
+                nextZoomLevel,
                 nextFollowingPlayer,
                 modeId,
                 showWaypoints,
@@ -121,19 +177,63 @@ public record TerritoryMapViewState(
     }
 
     public TerritoryMapViewState withMode(String nextModeId) {
-        return copy(dimensionId, centerChunkX, centerChunkZ, radius, followingPlayer, nextModeId, showWaypoints, showPois, requestId);
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                zoomLevel,
+                followingPlayer,
+                nextModeId,
+                showWaypoints,
+                showPois,
+                requestId
+        );
     }
 
     public TerritoryMapViewState withWaypoints(boolean visible) {
-        return copy(dimensionId, centerChunkX, centerChunkZ, radius, followingPlayer, modeId, visible, showPois, requestId);
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                zoomLevel,
+                followingPlayer,
+                modeId,
+                visible,
+                showPois,
+                requestId
+        );
     }
 
     public TerritoryMapViewState withPois(boolean visible) {
-        return copy(dimensionId, centerChunkX, centerChunkZ, radius, followingPlayer, modeId, showWaypoints, visible, requestId);
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                zoomLevel,
+                followingPlayer,
+                modeId,
+                showWaypoints,
+                visible,
+                requestId
+        );
     }
 
     public TerritoryMapViewState withRequestId(long nextRequestId) {
-        return copy(dimensionId, centerChunkX, centerChunkZ, radius, followingPlayer, modeId, showWaypoints, showPois, nextRequestId);
+        return copy(
+                dimensionId,
+                centerChunkX,
+                centerChunkZ,
+                radius,
+                zoomLevel,
+                followingPlayer,
+                modeId,
+                showWaypoints,
+                showPois,
+                nextRequestId
+        );
     }
 
     private static TerritoryMapViewState copy(
@@ -141,6 +241,7 @@ public record TerritoryMapViewState(
             int centerChunkX,
             int centerChunkZ,
             int radius,
+            int zoomLevel,
             boolean followingPlayer,
             String modeId,
             boolean showWaypoints,
@@ -152,6 +253,7 @@ public record TerritoryMapViewState(
                 centerChunkX,
                 centerChunkZ,
                 radius,
+                zoomLevel,
                 followingPlayer,
                 modeId,
                 showWaypoints,

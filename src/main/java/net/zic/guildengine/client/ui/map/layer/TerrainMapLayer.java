@@ -4,12 +4,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.zic.guildengine.client.ui.TerritoryAtlasTerrainCache;
 import net.zic.guildengine.client.ui.map.TerritoryMapColors;
 import net.zic.guildengine.client.ui.map.TerritoryMapLayer;
-import net.zic.guildengine.client.ui.map.TerritoryMapMode;
+import net.zic.guildengine.client.ui.map.TerritoryMapLayerType;
 import net.zic.guildengine.client.ui.map.TerritoryMapRenderContext;
 import net.zic.guildengine.client.ui.map.TerritoryMapViewport;
-import net.zic.guildengine.client.ui.map.tile.TerritoryMapTile;
-import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCache;
 import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCell;
+import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileSelection;
 
 import java.util.List;
 
@@ -25,61 +24,77 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
     }
 
     @Override
+    public boolean visible(TerritoryMapRenderContext context) {
+        return context.layerEnabled(TerritoryMapLayerType.TERRAIN)
+                || context.layerEnabled(TerritoryMapLayerType.FOG);
+    }
+
+    @Override
     public void render(GuiGraphicsExtractor graphics, TerritoryMapRenderContext context) {
         TerritoryMapViewport viewport = context.viewport();
-        int minimumTileX = Math.floorDiv(viewport.minimumVisibleChunkX(), TerritoryMapTile.SIZE_CHUNKS);
-        int maximumTileX = Math.floorDiv(viewport.maximumVisibleChunkX(), TerritoryMapTile.SIZE_CHUNKS);
-        int minimumTileZ = Math.floorDiv(viewport.minimumVisibleChunkZ(), TerritoryMapTile.SIZE_CHUNKS);
-        int maximumTileZ = Math.floorDiv(viewport.maximumVisibleChunkZ(), TerritoryMapTile.SIZE_CHUNKS);
-
-        for (int tileZ = minimumTileZ; tileZ <= maximumTileZ; tileZ++) {
-            for (int tileX = minimumTileX; tileX <= maximumTileX; tileX++) {
-                renderTile(graphics, context, tileX, tileZ);
+        for (int chunkZ = viewport.minimumVisibleChunkZ(); chunkZ <= viewport.maximumVisibleChunkZ(); chunkZ++) {
+            for (int chunkX = viewport.minimumVisibleChunkX(); chunkX <= viewport.maximumVisibleChunkX(); chunkX++) {
+                renderChunk(graphics, context, chunkX, chunkZ);
             }
         }
     }
 
-    private void renderTile(
+    private void renderChunk(
             GuiGraphicsExtractor graphics,
             TerritoryMapRenderContext context,
-            int tileX,
-            int tileZ
+            int chunkX,
+            int chunkZ
     ) {
         TerritoryMapViewport viewport = context.viewport();
-        TerritoryMapTile tile = TerritoryMapTileCache.tile(
-                context.payload().territoryMapDimensionId(),
-                tileX,
-                tileZ
-        );
-        int minimumChunkX = tileX * TerritoryMapTile.SIZE_CHUNKS;
-        int minimumChunkZ = tileZ * TerritoryMapTile.SIZE_CHUNKS;
+        int left = viewport.chunkLeft(chunkX);
+        int top = viewport.chunkTop(chunkZ);
+        int right = viewport.chunkRight(chunkX);
+        int bottom = viewport.chunkBottom(chunkZ);
+        if (!viewport.intersects(left, top, right, bottom)) {
+            return;
+        }
 
-        for (int localZ = 0; localZ < TerritoryMapTile.SIZE_CHUNKS; localZ++) {
-            for (int localX = 0; localX < TerritoryMapTile.SIZE_CHUNKS; localX++) {
-                int chunkX = minimumChunkX + localX;
-                int chunkZ = minimumChunkZ + localZ;
-                int left = viewport.chunkLeft(chunkX);
-                int top = viewport.chunkTop(chunkZ);
-                int size = viewport.chunkPixelSize();
-                int right = left + size;
-                int bottom = top + size;
+        TerritoryMapTileSelection selection = context.tileSelection(chunkX, chunkZ);
+        TerritoryMapTileCell primary = selection.primary();
+        boolean fogEnabled = context.layerEnabled(TerritoryMapLayerType.FOG);
+        boolean terrainEnabled = context.layerEnabled(TerritoryMapLayerType.TERRAIN);
 
-                if (!viewport.intersects(left, top, right, bottom)) {
-                    continue;
-                }
-
-                TerritoryMapTileCell cell = tile == null ? null : tile.cell(chunkX, chunkZ);
-                if (cell == null || !cell.explored()) {
-                    drawUnexploredFog(graphics, context, chunkX, chunkZ, left, top, right, bottom);
-                } else if (cell.terrain() == null) {
-                    drawChartedFog(graphics, context, chunkX, chunkZ, left, top, right, bottom);
-                } else {
-                    drawTerrain(graphics, context, chunkX, chunkZ, left, top, right, bottom, size, cell.terrain());
-                }
-
-                context.fillClipped(graphics, left, top, right, top + 1, 0x18000000);
-                context.fillClipped(graphics, left, top, left + 1, bottom, 0x14000000);
+        if (primary == null || !primary.explored()) {
+            if (fogEnabled) {
+                drawUnexploredFog(graphics, context, chunkX, chunkZ, left, top, right, bottom);
             }
+            return;
+        }
+
+        if (!terrainEnabled) {
+            context.fillClipped(graphics, left, top, right, bottom, EMPTY_COLOR);
+            return;
+        }
+
+        if (primary.terrain() == null) {
+            if (fogEnabled) {
+                drawChartedFog(graphics, context, chunkX, chunkZ, left, top, right, bottom);
+            }
+            return;
+        }
+
+        TerritoryMapTileCell fallback = selection.fallback();
+        if (fallback != null && fallback.terrain() != null && selection.blend() < 1.0F) {
+            drawTerrain(graphics, context, chunkX, chunkZ, left, top, right, bottom, fallback.terrain(), 255);
+            drawTerrain(
+                    graphics,
+                    context,
+                    chunkX,
+                    chunkZ,
+                    left,
+                    top,
+                    right,
+                    bottom,
+                    primary.terrain(),
+                    Math.max(0, Math.min(255, Math.round(selection.blend() * 255.0F)))
+            );
+        } else {
+            drawTerrain(graphics, context, chunkX, chunkZ, left, top, right, bottom, primary.terrain(), 255);
         }
     }
 
@@ -92,8 +107,8 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
             int top,
             int right,
             int bottom,
-            int size,
-            TerritoryAtlasTerrainCache.Terrain terrain
+            TerritoryAtlasTerrainCache.Terrain terrain,
+            int opacity
     ) {
         List<Integer> pixels = terrain.pixels();
 
@@ -103,14 +118,21 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
                 if (!terrain.loaded()) {
                     color = TerritoryMapColors.darken(color, 34);
                 }
-                context.fillClipped(graphics, left, top, right, bottom, modeAdjusted(color, context.mode()));
-            } else {
+                context.fillClipped(
+                        graphics,
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        TerritoryMapColors.withAlpha(modeAdjusted(color, context), opacity)
+                );
+            } else if (context.layerEnabled(TerritoryMapLayerType.FOG)) {
                 drawChartedFog(graphics, context, chunkX, chunkZ, left, top, right, bottom);
             }
             return;
         }
 
-        drawSamples(graphics, context, left, top, size, terrain, pixels);
+        drawSamples(graphics, context, left, top, right, bottom, terrain, pixels, opacity);
     }
 
     private void drawSamples(
@@ -118,20 +140,24 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
             TerritoryMapRenderContext context,
             int left,
             int top,
-            int size,
+            int right,
+            int bottom,
             TerritoryAtlasTerrainCache.Terrain terrain,
-            List<Integer> pixels
+            List<Integer> pixels,
+            int opacity
     ) {
-        int samples = sampleCount(pixels.size());
+        int samples = TerritoryAtlasTerrainCache.sampleCount(pixels.size());
+        int width = Math.max(1, right - left);
+        int height = Math.max(1, bottom - top);
         int index = 0;
 
         for (int sampleZ = 0; sampleZ < samples; sampleZ++) {
-            int sampleTop = top + sampleZ * size / samples;
-            int sampleBottom = top + (sampleZ + 1) * size / samples;
+            int sampleTop = top + sampleZ * height / samples;
+            int sampleBottom = top + (sampleZ + 1) * height / samples;
 
             for (int sampleX = 0; sampleX < samples; sampleX++) {
-                int sampleLeft = left + sampleX * size / samples;
-                int sampleRight = left + (sampleX + 1) * size / samples;
+                int sampleLeft = left + sampleX * width / samples;
+                int sampleRight = left + (sampleX + 1) * width / samples;
                 int color = TerritoryMapColors.opaque(pixels.get(index++));
                 if (!terrain.loaded()) {
                     color = TerritoryMapColors.darken(color, 34);
@@ -142,7 +168,7 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
                         sampleTop,
                         sampleRight,
                         sampleBottom,
-                        modeAdjusted(color, context.mode())
+                        TerritoryMapColors.withAlpha(modeAdjusted(color, context), opacity)
                 );
             }
         }
@@ -212,7 +238,7 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
             int right,
             int bottom
     ) {
-        int depth = Math.max(1, Math.min(4, context.viewport().chunkPixelSize() / 4));
+        int depth = Math.max(1, Math.min(5, context.viewport().chunkPixelSize() / 5));
         if (context.explored(chunkX - 1, chunkZ)) {
             drawVerticalFeather(graphics, context, left, top, bottom, depth, true);
         }
@@ -237,7 +263,7 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
             boolean fromLeft
     ) {
         for (int index = 0; index < depth; index++) {
-            int alpha = Math.max(10, 54 - index * 12);
+            int alpha = Math.max(10, 54 - index * 10);
             int x = fromLeft ? edge + index : edge - index - 1;
             context.fillClipped(graphics, x, top, x + 1, bottom, alpha << 24 | 0x00C8D5D8);
         }
@@ -253,24 +279,23 @@ public final class TerrainMapLayer implements TerritoryMapLayer {
             boolean fromTop
     ) {
         for (int index = 0; index < depth; index++) {
-            int alpha = Math.max(10, 54 - index * 12);
+            int alpha = Math.max(10, 54 - index * 10);
             int y = fromTop ? edge + index : edge - index - 1;
             context.fillClipped(graphics, left, y, right, y + 1, alpha << 24 | 0x00C8D5D8);
         }
     }
 
-    private static int modeAdjusted(int color, TerritoryMapMode mode) {
-        return switch (mode) {
-            case TERRAIN -> color;
-            case POLITICAL -> TerritoryMapColors.darken(color, 8);
-            case INFLUENCE -> TerritoryMapColors.darken(color, 18);
-            case STANDARDS -> TerritoryMapColors.darken(color, 28);
-        };
-    }
-
-    private static int sampleCount(int pixelCount) {
-        int sampleCount = (int) Math.sqrt(pixelCount);
-        return sampleCount > 0 && sampleCount * sampleCount == pixelCount ? sampleCount : 1;
+    private static int modeAdjusted(int color, TerritoryMapRenderContext context) {
+        if (context.layerEnabled(TerritoryMapLayerType.INFLUENCE)) {
+            return TerritoryMapColors.darken(color, 20);
+        }
+        if (context.layerEnabled(TerritoryMapLayerType.CLAIMS)) {
+            return TerritoryMapColors.darken(color, 9);
+        }
+        if (context.layerEnabled(TerritoryMapLayerType.STANDARDS)) {
+            return TerritoryMapColors.darken(color, 4);
+        }
+        return color;
     }
 
     private static boolean hasVisiblePixels(List<Integer> pixels) {

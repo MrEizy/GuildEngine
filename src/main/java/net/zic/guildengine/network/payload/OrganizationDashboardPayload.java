@@ -95,7 +95,7 @@ public record OrganizationDashboardPayload(
 
     public static final int DEFAULT_TERRITORY_MAP_RADIUS = 6;
     public static final int MIN_TERRITORY_MAP_RADIUS = 3;
-    public static final int MAX_TERRITORY_MAP_RADIUS = 16;
+    public static final int MAX_TERRITORY_MAP_RADIUS = 32;
 
     public static final Type<OrganizationDashboardPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(
@@ -161,7 +161,7 @@ public record OrganizationDashboardPayload(
             TerritoryMapPoiView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
 
     private static final StreamCodec<ByteBuf, List<TerritoryMapChunkView>> TERRITORY_MAP_CHUNK_LIST_CODEC =
-            TerritoryMapChunkView.STREAM_CODEC.apply(ByteBufCodecs.list(1156));
+            TerritoryMapChunkView.STREAM_CODEC.apply(ByteBufCodecs.list(5000));
 
     public static final StreamCodec<ByteBuf, OrganizationDashboardPayload> STREAM_CODEC =
             StreamCodec.ofMember(
@@ -530,6 +530,10 @@ public record OrganizationDashboardPayload(
 
         public static EmblemView defaultView() {
             return from(OrganizationEmblem.defaultEmblem());
+        }
+
+        public static EmblemView emptyView() {
+            return new EmblemView("");
         }
 
         public OrganizationEmblem toEmblem() {
@@ -1176,6 +1180,7 @@ public record OrganizationDashboardPayload(
             boolean anchorChunk,
             int tier,
             int influenceCount,
+            boolean contested,
             int influenceStrength,
             boolean playerChunk,
             EmblemView emblem
@@ -1209,7 +1214,7 @@ public record OrganizationDashboardPayload(
         ) {
             return new TerritoryMapChunkView(
                     chunkX, chunkZ, explored, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, terrainPixels,
-                    "NONE", "", "", "", 0, 0, false, 0, 0, 0, playerChunk, EmblemView.defaultView()
+                    "NONE", "", "", "", 0, 0, false, 0, 0, false, 0, playerChunk, EmblemView.emptyView()
             );
         }
 
@@ -1231,6 +1236,7 @@ public record OrganizationDashboardPayload(
             ByteBufCodecs.BOOL.encode(buffer, anchorChunk);
             ByteBufCodecs.VAR_INT.encode(buffer, tier);
             ByteBufCodecs.VAR_INT.encode(buffer, influenceCount);
+            ByteBufCodecs.BOOL.encode(buffer, contested);
             ByteBufCodecs.VAR_INT.encode(buffer, influenceStrength);
             ByteBufCodecs.BOOL.encode(buffer, playerChunk);
             EmblemView.STREAM_CODEC.encode(buffer, emblem);
@@ -1255,6 +1261,7 @@ public record OrganizationDashboardPayload(
                     ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.BOOL.decode(buffer),
                     EmblemView.STREAM_CODEC.decode(buffer)

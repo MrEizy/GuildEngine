@@ -25,6 +25,7 @@ public final class TerritoryMapDimensionViewCache {
                     state.centerChunkX(),
                     state.centerChunkZ(),
                     state.radius(),
+                    state.zoomLevel(),
                     state.followingPlayer()
             ));
         }
@@ -35,6 +36,7 @@ public final class TerritoryMapDimensionViewCache {
             int fallbackCenterChunkX,
             int fallbackCenterChunkZ,
             int fallbackRadius,
+            int fallbackZoomLevel,
             boolean fallbackFollowingPlayer
     ) {
         synchronized (WINDOWS) {
@@ -44,6 +46,7 @@ public final class TerritoryMapDimensionViewCache {
                             fallbackCenterChunkX,
                             fallbackCenterChunkZ,
                             fallbackRadius,
+                            fallbackZoomLevel,
                             fallbackFollowingPlayer
                     )
             );
@@ -60,6 +63,7 @@ public final class TerritoryMapDimensionViewCache {
             int centerChunkX,
             int centerChunkZ,
             int radius,
+            int zoomLevel,
             boolean followingPlayer
     ) {
     }

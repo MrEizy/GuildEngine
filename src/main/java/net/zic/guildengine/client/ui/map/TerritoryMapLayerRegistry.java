@@ -3,7 +3,10 @@ package net.zic.guildengine.client.ui.map;
 import net.zic.guildengine.client.ui.map.layer.PlayerMapLayer;
 import net.zic.guildengine.client.ui.map.layer.TerrainMapLayer;
 import net.zic.guildengine.client.ui.map.layer.TerritoryBorderMapLayer;
+import net.zic.guildengine.client.ui.map.layer.TerritoryContestedMapLayer;
 import net.zic.guildengine.client.ui.map.layer.TerritoryExternalMarkerMapLayer;
+import net.zic.guildengine.client.ui.map.layer.TerritoryGridMapLayer;
+import net.zic.guildengine.client.ui.map.layer.TerritoryInfluenceHeatMapLayer;
 import net.zic.guildengine.client.ui.map.layer.TerritoryMarkerMapLayer;
 import net.zic.guildengine.client.ui.map.layer.TerritoryOverlayMapLayer;
 
@@ -18,7 +21,10 @@ public final class TerritoryMapLayerRegistry {
 
     static {
         register(new TerrainMapLayer());
+        register(new TerritoryGridMapLayer());
         register(new TerritoryOverlayMapLayer());
+        register(new TerritoryInfluenceHeatMapLayer());
+        register(new TerritoryContestedMapLayer());
         register(new TerritoryBorderMapLayer());
         register(new TerritoryExternalMarkerMapLayer());
         register(new TerritoryMarkerMapLayer());

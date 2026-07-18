@@ -4,8 +4,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.zic.guildengine.client.ui.TerritoryAtlasTerrainCache;
 import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCache;
 import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCell;
+import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileSelection;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,11 +18,10 @@ public final class TerritoryMapRenderContext {
     private final TerritoryMapViewport viewport;
     private final Map<Long, OrganizationDashboardPayload.TerritoryMapChunkView> chunks = new HashMap<>();
     private final Map<String, Integer> territoryColors = new HashMap<>();
+    private final EnumSet<TerritoryMapLayerType> enabledLayers;
 
     private TerritoryMapMode mode;
     private String selectedAnchorId;
-    private boolean showWaypoints;
-    private boolean showPois;
     private OrganizationDashboardPayload.TerritoryMapChunkView hoveredChunk;
     private OrganizationDashboardPayload.TerritoryMapChunkView selectedChunk;
 
@@ -36,8 +37,11 @@ public final class TerritoryMapRenderContext {
         this.viewport = viewport;
         this.mode = mode == null ? TerritoryMapMode.POLITICAL : mode;
         this.selectedAnchorId = selectedAnchorId == null ? "" : selectedAnchorId;
-        this.showWaypoints = showWaypoints;
-        this.showPois = showPois;
+        this.enabledLayers = EnumSet.copyOf(TerritoryMapLayerPreferences.initialLayers(
+                this.mode,
+                showWaypoints,
+                showPois
+        ));
 
         TerritoryMapTileCache.ingest(payload);
         for (OrganizationDashboardPayload.TerritoryMapChunkView chunk : payload.territoryMapChunks()) {
@@ -69,20 +73,40 @@ public final class TerritoryMapRenderContext {
         this.selectedAnchorId = selectedAnchorId == null ? "" : selectedAnchorId;
     }
 
+    public boolean layerEnabled(TerritoryMapLayerType layer) {
+        return enabledLayers.contains(layer);
+    }
+
+    public void setLayerEnabled(TerritoryMapLayerType layer, boolean enabled) {
+        if (enabled) {
+            enabledLayers.add(layer);
+        } else {
+            enabledLayers.remove(layer);
+        }
+        TerritoryMapLayerPreferences.set(layer, enabled);
+    }
+
+    public void applyPreset(TerritoryMapMode mode) {
+        TerritoryMapLayerPreferences.applyPreset(mode);
+        enabledLayers.clear();
+        enabledLayers.addAll(TerritoryMapLayerPreferences.snapshot());
+        setMode(mode);
+    }
+
     public boolean showWaypoints() {
-        return showWaypoints;
+        return layerEnabled(TerritoryMapLayerType.WAYPOINTS);
     }
 
     public void setShowWaypoints(boolean showWaypoints) {
-        this.showWaypoints = showWaypoints;
+        setLayerEnabled(TerritoryMapLayerType.WAYPOINTS, showWaypoints);
     }
 
     public boolean showPois() {
-        return showPois;
+        return layerEnabled(TerritoryMapLayerType.POIS);
     }
 
     public void setShowPois(boolean showPois) {
-        this.showPois = showPois;
+        setLayerEnabled(TerritoryMapLayerType.POIS, showPois);
     }
 
     public OrganizationDashboardPayload.TerritoryMapChunkView hoveredChunk() {
@@ -117,8 +141,17 @@ public final class TerritoryMapRenderContext {
         return chunks.get(chunkKey(chunkX, chunkZ));
     }
 
+    public TerritoryMapTileSelection tileSelection(int chunkX, int chunkZ) {
+        return TerritoryMapTileCache.selection(
+                payload.territoryMapDimensionId(),
+                chunkX,
+                chunkZ,
+                TerritoryMapZoom.preferredSamples(viewport.zoomLevel())
+        );
+    }
+
     public TerritoryMapTileCell tileCell(int chunkX, int chunkZ) {
-        return TerritoryMapTileCache.cell(payload.territoryMapDimensionId(), chunkX, chunkZ);
+        return tileSelection(chunkX, chunkZ).primary();
     }
 
     public TerritoryAtlasTerrainCache.Terrain terrain(OrganizationDashboardPayload.TerritoryMapChunkView chunk) {
@@ -141,9 +174,7 @@ public final class TerritoryMapRenderContext {
     }
 
     public int territoryColor(OrganizationDashboardPayload.TerritoryMapChunkView chunk) {
-        String key = chunk.anchorId().isBlank()
-                ? chunk.relationshipId() + ':' + chunk.organizationName()
-                : chunk.anchorId();
+        String key = chunk.relationshipId() + ':' + chunk.organizationName();
         return territoryColors.computeIfAbsent(key, ignored -> TerritoryMapColors.territoryColor(chunk));
     }
 
@@ -174,11 +205,8 @@ public final class TerritoryMapRenderContext {
         if (right == null || "NONE".equals(right.relationshipId())) {
             return false;
         }
-        if (left.anchorId().isBlank() || right.anchorId().isBlank()) {
-            return left.organizationName().equals(right.organizationName())
-                    && left.relationshipId().equals(right.relationshipId());
-        }
-        return left.anchorId().equals(right.anchorId());
+        return left.organizationName().equals(right.organizationName())
+                && left.relationshipId().equals(right.relationshipId());
     }
 
     private static long chunkKey(int chunkX, int chunkZ) {

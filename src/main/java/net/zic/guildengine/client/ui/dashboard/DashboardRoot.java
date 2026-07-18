@@ -144,6 +144,7 @@ public final class DashboardRoot extends GuildScreen {
                         payload.territoryMapCenterChunkX(),
                         payload.territoryMapCenterChunkZ(),
                         payload.territoryMapRadius(),
+                        initialTerritoryMapViewState.zoomLevel(),
                         initialTerritoryMapViewState.followingPlayer(),
                         initialTerritoryMapViewState.modeId(),
                         initialTerritoryMapViewState.showWaypoints(),

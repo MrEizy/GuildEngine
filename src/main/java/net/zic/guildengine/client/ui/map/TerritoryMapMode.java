@@ -6,7 +6,8 @@ public enum TerritoryMapMode {
     TERRAIN("terrain", "gui.guildengine.territory.map.mode.terrain"),
     POLITICAL("political", "gui.guildengine.territory.map.mode.political"),
     INFLUENCE("influence", "gui.guildengine.territory.map.mode.influence"),
-    STANDARDS("standards", "gui.guildengine.territory.map.mode.standards");
+    STANDARDS("standards", "gui.guildengine.territory.map.mode.standards"),
+    CUSTOM("custom", "gui.guildengine.territory.map.mode.custom");
 
     private final String id;
     private final String translationKey;
@@ -22,6 +23,10 @@ public enum TerritoryMapMode {
 
     public String translationKey() {
         return translationKey;
+    }
+
+    public boolean preset() {
+        return this != CUSTOM;
     }
 
     public static TerritoryMapMode fromId(String id) {

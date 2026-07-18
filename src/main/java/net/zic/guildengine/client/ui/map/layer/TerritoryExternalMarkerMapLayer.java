@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.zic.guildengine.api.territory.map.TerritoryMapIcon;
 import net.zic.guildengine.client.ui.map.TerritoryMapColors;
 import net.zic.guildengine.client.ui.map.TerritoryMapLayer;
+import net.zic.guildengine.client.ui.map.TerritoryMapLayerType;
 import net.zic.guildengine.client.ui.map.TerritoryMapRenderContext;
 import net.zic.guildengine.client.ui.map.TerritoryMapViewport;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -17,17 +18,18 @@ public final class TerritoryExternalMarkerMapLayer implements TerritoryMapLayer 
 
     @Override
     public boolean visible(TerritoryMapRenderContext context) {
-        return context.showWaypoints() || context.showPois();
+        return context.layerEnabled(TerritoryMapLayerType.WAYPOINTS)
+                || context.layerEnabled(TerritoryMapLayerType.POIS);
     }
 
     @Override
     public void render(GuiGraphicsExtractor graphics, TerritoryMapRenderContext context) {
-        if (context.showPois()) {
+        if (context.layerEnabled(TerritoryMapLayerType.POIS)) {
             for (OrganizationDashboardPayload.TerritoryMapPoiView poi : context.pois()) {
                 drawPoi(graphics, context, poi);
             }
         }
-        if (context.showWaypoints()) {
+        if (context.layerEnabled(TerritoryMapLayerType.WAYPOINTS)) {
             for (OrganizationDashboardPayload.TerritoryMapWaypointView waypoint : context.waypoints()) {
                 drawWaypoint(graphics, context, waypoint);
             }
@@ -43,7 +45,7 @@ public final class TerritoryExternalMarkerMapLayer implements TerritoryMapLayer 
         int centerX = viewport.blockPixelX(waypoint.x());
         int centerY = viewport.blockPixelY(waypoint.z());
         int color = TerritoryMapColors.opaque(waypoint.color());
-        int radius = Math.max(3, Math.min(6, viewport.chunkPixelSize() / 3));
+        int radius = Math.max(3, Math.min(7, (int) Math.round(viewport.pixelsPerChunk() / 3.0D)));
 
         if (!viewport.intersects(centerX - radius, centerY - radius, centerX + radius + 1, centerY + radius + 1)) {
             return;
@@ -66,7 +68,7 @@ public final class TerritoryExternalMarkerMapLayer implements TerritoryMapLayer 
         int centerX = viewport.blockPixelX(poi.x());
         int centerY = viewport.blockPixelY(poi.z());
         int color = TerritoryMapColors.opaque(poi.color());
-        int radius = Math.max(3, Math.min(6, viewport.chunkPixelSize() / 3));
+        int radius = Math.max(3, Math.min(7, (int) Math.round(viewport.pixelsPerChunk() / 3.0D)));
 
         if (!viewport.intersects(centerX - radius, centerY - radius, centerX + radius + 1, centerY + radius + 1)) {
             return;
