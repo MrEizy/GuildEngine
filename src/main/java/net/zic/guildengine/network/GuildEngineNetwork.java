@@ -18,7 +18,7 @@ public final class GuildEngineNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
 
         registrar.playToServer(
                 RequestOrganizationDashboardPayload.TYPE,

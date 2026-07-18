@@ -10,12 +10,14 @@ import net.zic.guildengine.client.ui.ConfirmationAction;
 import net.zic.guildengine.client.ui.DashboardInputHandler;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
+import net.zic.guildengine.client.ui.TerritoryMapClientSession;
+import net.zic.guildengine.client.ui.TerritoryMapDimensionViewCache;
+import net.zic.guildengine.client.ui.TerritoryMapRequestScheduler;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.core.GuildScreen;
 import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
-import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
 public final class DashboardRoot extends GuildScreen {
 
@@ -123,6 +125,10 @@ public final class DashboardRoot extends GuildScreen {
 
         this.frame = frame;
         this.payload = payload;
+        TerritoryMapClientSession.ensureCurrent();
+        if (payload.openScreen()) {
+            TerritoryMapRequestScheduler.cancelPending();
+        }
         this.selectedRoleId = initialRoleId == null ? "" : initialRoleId;
         this.selectedMissionId = initialMissionId == null ? "" : initialMissionId;
         this.selectedAllianceSection = initialAllianceSection == null
@@ -134,14 +140,17 @@ public final class DashboardRoot extends GuildScreen {
         this.territoryMapViewState = initialTerritoryMapViewState == null
                 ? TerritoryMapViewState.fromPayload(payload, true)
                 : new TerritoryMapViewState(
+                        payload.territoryMapDimensionId(),
                         payload.territoryMapCenterChunkX(),
                         payload.territoryMapCenterChunkZ(),
                         payload.territoryMapRadius(),
                         initialTerritoryMapViewState.followingPlayer(),
                         initialTerritoryMapViewState.modeId(),
                         initialTerritoryMapViewState.showWaypoints(),
-                        initialTerritoryMapViewState.showPois()
+                        initialTerritoryMapViewState.showPois(),
+                        Math.max(payload.territoryMapRequestId(), initialTerritoryMapViewState.requestId())
                 );
+        TerritoryMapDimensionViewCache.remember(this.territoryMapViewState);
 
 
         addChild(new DashboardHeader(frame, payload));
@@ -184,33 +193,41 @@ public final class DashboardRoot extends GuildScreen {
     }
 
     public void requestTerritoryMapView(TerritoryMapViewState requestedState) {
+        requestTerritoryMapView(requestedState, false);
+    }
+
+    private void requestTerritoryMapView(TerritoryMapViewState requestedState, boolean force) {
         if (requestedState == null) {
             return;
         }
 
         boolean mapWindowChanged = !requestedState.sameMapWindow(territoryMapViewState);
-        territoryMapViewState = requestedState;
-
-        if (!mapWindowChanged) {
+        if (!mapWindowChanged && !force) {
+            territoryMapViewState = requestedState.withRequestId(territoryMapViewState.requestId());
+            TerritoryMapDimensionViewCache.remember(territoryMapViewState);
             return;
         }
 
-        ClientPacketDistributor.sendToServer(
-                new TerritoryMapRequestPayload(
-                        requestedState.centerChunkX(),
-                        requestedState.centerChunkZ(),
-                        requestedState.radius()
-                )
+        TerritoryMapDimensionViewCache.remember(territoryMapViewState);
+        territoryMapViewState = TerritoryMapRequestScheduler.enqueue(
+                requestedState,
+                payload.territoryMapRefreshCooldownMillis(),
+                force
         );
+        TerritoryMapDimensionViewCache.remember(territoryMapViewState);
     }
 
     public void refreshTerritoryMapForPlayerChunk(int chunkX, int chunkZ) {
-        if (territoryMapViewState.followingPlayer()) {
-            requestTerritoryMapView(territoryMapViewState.centredOnPlayer(chunkX, chunkZ));
+        if (!territoryMapViewState.dimensionId().equals(payload.territoryMapPlayerDimensionId())) {
             return;
         }
 
-        requestTerritoryMapView(territoryMapViewState);
+        if (territoryMapViewState.followingPlayer()) {
+            requestTerritoryMapView(territoryMapViewState.centredOnPlayer(chunkX, chunkZ), true);
+            return;
+        }
+
+        requestTerritoryMapView(territoryMapViewState, true);
     }
 
 

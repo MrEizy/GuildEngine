@@ -6,11 +6,15 @@ import net.zic.guildengine.api.territory.map.TerritoryMapApi;
 import net.zic.guildengine.api.territory.map.TerritoryMapQuery;
 import net.zic.guildengine.config.Config;
 import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.map.TerritoryMapDimensionAccess;
+import net.zic.guildengine.features.territory.map.TerritoryMapExplorationManager;
 import net.zic.guildengine.features.territory.map.TerritoryMapWaypointManager;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryAnchorView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapPoiView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapWaypointView;
+
+import java.util.List;
 
 public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
     @Override
@@ -65,7 +69,20 @@ public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
             return;
         }
 
-        ServerLevel level = (ServerLevel) context.player().level();
+        TerritoryManager territoryManager = context.services().territory();
+        TerritoryMapExplorationManager explorationManager = TerritoryMapExplorationManager.get(context.server());
+        explorationManager.markAround(context.player(), TerritoryMapExplorationManager.DEFAULT_REVEAL_RADIUS);
+
+        List<String> availableDimensions = TerritoryMapDimensionAccess.availableDimensions(
+                context.player(),
+                territoryManager,
+                context.organization()
+        );
+        ServerLevel level = TerritoryMapDimensionAccess.resolve(
+                context.player(),
+                context.request().mapDimensionId(),
+                availableDimensions
+        );
         String dimensionId = TerritoryManager.dimensionId(level);
         TerritoryMapQuery mapQuery = new TerritoryMapQuery(
                 context.player(),
@@ -77,10 +94,17 @@ public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
 
         draft.territoryMapIncluded = true;
         draft.territoryMapDimensionId = dimensionId;
+        draft.territoryMapAvailableDimensions = availableDimensions;
+        draft.territoryMapPlayerDimensionId = TerritoryManager.dimensionId(context.player().level());
+        draft.territoryMapPlayerBlockX = context.player().blockPosition().getX();
+        draft.territoryMapPlayerBlockZ = context.player().blockPosition().getZ();
+        draft.territoryMapPlayerYaw = Math.round(context.player().getYRot());
         draft.territoryMapChunks = DashboardPayloadViews.createProfiledTerritoryMap(
                 context.player(),
-                context.services().territory(),
+                level,
+                territoryManager,
                 context.services().organizations(),
+                explorationManager,
                 draft.territoryMapCenterChunkX,
                 draft.territoryMapCenterChunkZ,
                 draft.territoryMapRadius

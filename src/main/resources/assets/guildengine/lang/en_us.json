@@ -1017,5 +1017,7 @@
   "message.guildengine.territory.waypoint.not_found": "That waypoint could not be found.",
   "message.guildengine.territory.waypoint.not_owned": "You do not own that waypoint.",
   "message.guildengine.territory.waypoint.unknown_action": "Unknown waypoint action.",
-  "message.guildengine.territory.waypoint.already_exists": "That chunk already has one of your waypoints."
+  "message.guildengine.territory.waypoint.already_exists": "That chunk already has one of your waypoints.",
+  "gui.guildengine.territory.map.unexplored": "Unexplored terrain",
+  "gui.guildengine.territory.map.unexplored_detail": "Travel nearby to chart this area."
 }

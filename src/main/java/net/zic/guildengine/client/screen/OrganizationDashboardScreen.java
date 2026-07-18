@@ -12,6 +12,7 @@ import net.zic.guildengine.client.ui.DashboardQuickAccessTarget;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.ScaledDashboardFrame;
+import net.zic.guildengine.client.ui.TerritoryMapRequestScheduler;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.dashboard.DashboardRoot;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -81,6 +82,12 @@ public final class OrganizationDashboardScreen extends EasyScreen {
         TerritoryMapViewState desiredTerritoryMapViewState = null;
 
         if (getUIFrame().getRoot() instanceof DashboardRoot root) {
+            TerritoryMapViewState currentMapState = root.getTerritoryMapViewState();
+            if (payload.territoryMapIncluded()
+                    && payload.territoryMapRequestId() > 0L
+                    && payload.territoryMapRequestId() < currentMapState.requestId()) {
+                return;
+            }
             payload = payload.mergedWithPreviousPanelData(root.getPayload());
             nextTab = root.getRefreshTab(payload);
             selectedRoleId = root.getSelectedRoleId();
@@ -139,6 +146,7 @@ public final class OrganizationDashboardScreen extends EasyScreen {
             int mouseY,
             float partialTick
     ) {
+        TerritoryMapRequestScheduler.flush();
         requestLiveTerritorySnapshotWhenNeeded();
 
         graphics.fill(

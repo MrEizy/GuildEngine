@@ -27,15 +27,19 @@ public final class OrganizationDashboardSnapshotFactory {
 
     public static OrganizationDashboardPayload syncForTerritoryMap(
             ServerPlayer player,
+            String dimensionId,
             int centerChunkX,
             int centerChunkZ,
-            int radius
+            int radius,
+            long requestId
     ) {
         return DashboardPayloadAssembler.create(DashboardPayloadRequest.territoryMap(
                 player,
+                dimensionId,
                 centerChunkX,
                 centerChunkZ,
-                radius
+                radius,
+                requestId
         ));
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.TerritoryAtlasTerrainCache;
+import net.zic.guildengine.client.ui.TerritoryMapDimensionViewCache;
 import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.map.TerritoryMapCanvas;
 import net.zic.guildengine.client.ui.map.TerritoryMapColors;
@@ -22,6 +23,7 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -60,6 +62,8 @@ public final class TerritoryInfluenceMap extends GEPanel {
     private long selectedCellKey = Long.MIN_VALUE;
     private int cursorLocalX = Integer.MIN_VALUE;
     private int cursorLocalY = Integer.MIN_VALUE;
+    private int pendingZoomDelta;
+    private long lastZoomInputNanos;
 
     public TerritoryInfluenceMap(
             UIFrame frame,
@@ -82,19 +86,31 @@ public final class TerritoryInfluenceMap extends GEPanel {
         this.mapViewRequested = mapViewRequested;
         this.hoveredCellChanged = hoveredCellChanged == null ? ignored -> { } : hoveredCellChanged;
         this.viewState = new TerritoryMapViewState(
+                payload.territoryMapDimensionId(),
                 payload.territoryMapCenterChunkX(),
                 payload.territoryMapCenterChunkZ(),
                 payload.territoryMapRadius(),
                 viewState == null || viewState.followingPlayer(),
                 viewState == null ? TerritoryMapMode.POLITICAL.id() : viewState.modeId(),
                 viewState == null || viewState.showWaypoints(),
-                viewState == null || viewState.showPois()
+                viewState == null || viewState.showPois(),
+                Math.max(payload.territoryMapRequestId(), viewState == null ? 0L : viewState.requestId())
         );
+        TerritoryMapDimensionViewCache.remember(this.viewState);
 
-        addChild(new GEText(frame, 10, 7, 119, 10,
+        addChild(new GEText(frame, 10, 7, 112, 10,
                 Component.translatable("gui.guildengine.territory.map.title"), GuildEngineTheme.TEXT_MUTED, 0.78f));
-        addChild(new GEText(frame, 127, 7, 89, 10,
-                shortDimension(payload.territoryMapDimensionId()), GuildEngineTheme.GOLD_MUTED, 0.67f));
+        GEButton previousDimension = new GEButton(frame, 126, 4, 18, 14,
+                Component.translatable("gui.guildengine.control.left"), () -> switchDimension(-1));
+        GEButton nextDimension = new GEButton(frame, 198, 4, 18, 14,
+                Component.translatable("gui.guildengine.control.right"), () -> switchDimension(1));
+        boolean singleDimension = payload.territoryMapAvailableDimensions().size() <= 1;
+        previousDimension.setDisabled(singleDimension);
+        nextDimension.setDisabled(singleDimension);
+        addChild(previousDimension);
+        addChild(new GEText(frame, 146, 7, 50, 10,
+                shortDimension(payload.territoryMapDimensionId()), GuildEngineTheme.GOLD_MUTED, 0.62f).centered());
+        addChild(nextDimension);
 
         mapCanvas = new TerritoryMapCanvas(
                 frame,
@@ -167,6 +183,7 @@ public final class TerritoryInfluenceMap extends GEPanel {
 
     @Override
     public void renderTick(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        flushPendingZoom();
         OrganizationDashboardPayload.TerritoryMapChunkView hovered = draggingMap ? null : hoveredCell();
         OrganizationDashboardPayload.TerritoryMapChunkView selected = selectedCell();
         OrganizationDashboardPayload.TerritoryMapChunkView displayed = hovered == null ? selected : hovered;
@@ -280,6 +297,14 @@ public final class TerritoryInfluenceMap extends GEPanel {
     }
 
     private void updateTerritoryHover(OrganizationDashboardPayload.TerritoryMapChunkView chunk) {
+        if (!chunk.explored()) {
+            hoverRelationship.setText(Component.translatable("gui.guildengine.territory.map.unexplored"));
+            hoverRelationship.setTextColor(GuildEngineTheme.TEXT_MUTED);
+            hoverDetail.setText(Component.translatable("gui.guildengine.territory.map.unexplored_detail"));
+            hoverDetail.setTextColor(GuildEngineTheme.GOLD_MUTED);
+            return;
+        }
+
         if ("NONE".equals(chunk.relationshipId())) {
             hoverRelationship.setText(Component.translatable("gui.guildengine.territory.map.uninfluenced"));
             hoverRelationship.setTextColor(GuildEngineTheme.TEXT_MUTED);
@@ -321,8 +346,9 @@ public final class TerritoryInfluenceMap extends GEPanel {
 
     private void updateWaypointButtons(OrganizationDashboardPayload.TerritoryMapChunkView hovered) {
         OrganizationDashboardPayload.TerritoryMapWaypointView waypoint = waypointAt(hovered);
-        addWaypoint.setDisabled(hovered == null || waypoint != null);
-        removeWaypoint.setDisabled(!viewState.showWaypoints() || waypoint == null);
+        boolean currentDimension = payload.territoryMapDimensionId().equals(payload.territoryMapPlayerDimensionId());
+        addWaypoint.setDisabled(hovered == null || !hovered.explored() || waypoint != null || !currentDimension);
+        removeWaypoint.setDisabled(!currentDimension || !viewState.showWaypoints() || waypoint == null);
     }
 
     private void setMode(TerritoryMapMode mode) {
@@ -355,7 +381,10 @@ public final class TerritoryInfluenceMap extends GEPanel {
 
     private void createWaypoint() {
         OrganizationDashboardPayload.TerritoryMapChunkView selected = selectedCell();
-        if (selected == null || waypointAt(selected) != null) {
+        if (selected == null
+                || !selected.explored()
+                || waypointAt(selected) != null
+                || !payload.territoryMapDimensionId().equals(payload.territoryMapPlayerDimensionId())) {
             return;
         }
 
@@ -407,13 +436,14 @@ public final class TerritoryInfluenceMap extends GEPanel {
             return;
         }
 
+        pendingZoomDelta = 0;
         draggingMap = true;
         draggedBeyondClickThreshold = false;
         dragStartLocalX = cursorLocalX;
         dragStartLocalY = cursorLocalY;
         dragOffsetX = 0;
         dragOffsetY = 0;
-        mapCanvas.setDragOffset(0, 0);
+        mapCanvas.setCenter(viewState.centerChunkX(), viewState.centerChunkZ());
     }
 
     private void onMouseDragged(EasyEvent event) {
@@ -451,13 +481,12 @@ public final class TerritoryInfluenceMap extends GEPanel {
         draggingMap = false;
 
         if (changeX != 0 || changeZ != 0) {
-            mapCanvas.setDragOffset(-changeX * cell, -changeZ * cell);
             dragOffsetX = 0;
             dragOffsetY = 0;
             request(
-                    payload.territoryMapCenterChunkX() + changeX,
-                    payload.territoryMapCenterChunkZ() + changeZ,
-                    payload.territoryMapRadius(),
+                    viewState.centerChunkX() + changeX,
+                    viewState.centerChunkZ() + changeZ,
+                    viewState.radius(),
                     false
             );
             return;
@@ -482,14 +511,16 @@ public final class TerritoryInfluenceMap extends GEPanel {
         }
 
         updateCursor(mouseEvent);
-        if (!cursorInsideMap()) {
+        if (draggingMap || !cursorInsideMap()) {
             return;
         }
 
         if (mouseEvent.getScrollY() > 0.0D) {
-            zoomTowardCursor(payload.territoryMapRadius() - 1);
+            pendingZoomDelta--;
+            lastZoomInputNanos = System.nanoTime();
         } else if (mouseEvent.getScrollY() < 0.0D) {
-            zoomTowardCursor(payload.territoryMapRadius() + 1);
+            pendingZoomDelta++;
+            lastZoomInputNanos = System.nanoTime();
         }
     }
 
@@ -555,11 +586,22 @@ public final class TerritoryInfluenceMap extends GEPanel {
     }
 
     private void zoomIn() {
-        request(payload.territoryMapCenterChunkX(), payload.territoryMapCenterChunkZ(), payload.territoryMapRadius() - 1, false);
+        pendingZoomDelta = 0;
+        request(viewState.centerChunkX(), viewState.centerChunkZ(), viewState.radius() - 1, false);
     }
 
     private void zoomOut() {
-        request(payload.territoryMapCenterChunkX(), payload.territoryMapCenterChunkZ(), payload.territoryMapRadius() + 1, false);
+        pendingZoomDelta = 0;
+        request(viewState.centerChunkX(), viewState.centerChunkZ(), viewState.radius() + 1, false);
+    }
+
+    private void flushPendingZoom() {
+        if (pendingZoomDelta == 0 || System.nanoTime() - lastZoomInputNanos < 90_000_000L) {
+            return;
+        }
+        int delta = pendingZoomDelta;
+        pendingZoomDelta = 0;
+        zoomTowardCursor(viewState.radius() + delta);
     }
 
     private void zoomTowardCursor(int requestedRadius) {
@@ -567,29 +609,41 @@ public final class TerritoryInfluenceMap extends GEPanel {
                 OrganizationDashboardPayload.MIN_TERRITORY_MAP_RADIUS,
                 Math.min(payload.territoryMapMaximumRadius(), requestedRadius)
         );
-        int oldRadius = payload.territoryMapRadius();
+        int oldRadius = viewState.radius();
         if (newRadius == oldRadius) {
             return;
         }
 
-        OrganizationDashboardPayload.TerritoryMapChunkView hovered = hoveredCell();
-        if (hovered == null || oldRadius <= 0) {
-            request(payload.territoryMapCenterChunkX(), payload.territoryMapCenterChunkZ(), newRadius, false);
+        TerritoryMapViewport viewport = mapCanvas.viewport();
+        if (!cursorInsideMap() || viewport.radius() != oldRadius) {
+            request(viewState.centerChunkX(), viewState.centerChunkZ(), newRadius, false);
             return;
         }
 
-        double scale = newRadius / (double) oldRadius;
-        int centerX = hovered.chunkX() - (int) Math.round((hovered.chunkX() - payload.territoryMapCenterChunkX()) * scale);
-        int centerZ = hovered.chunkZ() - (int) Math.round((hovered.chunkZ() - payload.territoryMapCenterChunkZ()) * scale);
+        double cursorX = cursorLocalX - CANVAS_LEFT;
+        double cursorY = cursorLocalY - CANVAS_TOP;
+        double worldChunkX = viewport.chunkCoordinateXAtPixel(cursorX);
+        double worldChunkZ = viewport.chunkCoordinateZAtPixel(cursorY);
+        TerritoryMapViewport targetViewport = new TerritoryMapViewport(0, 0, newRadius, CANVAS_SIZE, CANVAS_SIZE);
+        int centerX = (int) Math.round(
+                worldChunkX
+                        + newRadius
+                        - (cursorX - targetViewport.gridOffsetX()) / targetViewport.chunkPixelSize()
+        );
+        int centerZ = (int) Math.round(
+                worldChunkZ
+                        + newRadius
+                        - (cursorY - targetViewport.gridOffsetY()) / targetViewport.chunkPixelSize()
+        );
         request(centerX, centerZ, newRadius, false);
     }
 
     private void pan(int directionX, int directionZ) {
-        int movement = Math.max(1, payload.territoryMapRadius() - 2);
+        int movement = Math.max(1, viewState.radius() - 2);
         request(
-                payload.territoryMapCenterChunkX() + directionX * movement,
-                payload.territoryMapCenterChunkZ() + directionZ * movement,
-                payload.territoryMapRadius(),
+                viewState.centerChunkX() + directionX * movement,
+                viewState.centerChunkZ() + directionZ * movement,
+                viewState.radius(),
                 false
         );
     }
@@ -601,9 +655,10 @@ public final class TerritoryInfluenceMap extends GEPanel {
         }
 
         request(
+                payload.territoryMapPlayerDimensionId(),
                 minecraft.player.blockPosition().getX() >> 4,
                 minecraft.player.blockPosition().getZ() >> 4,
-                payload.territoryMapRadius(),
+                viewState.radius(),
                 true
         );
     }
@@ -611,23 +666,90 @@ public final class TerritoryInfluenceMap extends GEPanel {
     private void centreOnSelectedFlag() {
         OrganizationDashboardPayload.TerritoryAnchorView anchor = selectedOwnedAnchor();
         if (anchor != null) {
-            request(anchor.x() >> 4, anchor.z() >> 4, payload.territoryMapRadius(), false);
+            request(anchor.dimensionId(), anchor.x() >> 4, anchor.z() >> 4, viewState.radius(), false);
         }
     }
 
-    private void request(int centerX, int centerZ, int radius, boolean followingPlayer) {
-        viewState = new TerritoryMapViewState(
+    private void switchDimension(int direction) {
+        List<String> dimensions = payload.territoryMapAvailableDimensions();
+        if (dimensions.size() <= 1) {
+            return;
+        }
+
+        int currentIndex = dimensions.indexOf(viewState.dimensionId());
+        if (currentIndex < 0) {
+            currentIndex = 0;
+        }
+        String nextDimension = dimensions.get(Math.floorMod(currentIndex + direction, dimensions.size()));
+        TerritoryMapDimensionViewCache.remember(viewState);
+
+        boolean playerDimension = nextDimension.equals(payload.territoryMapPlayerDimensionId());
+        int fallbackX = playerDimension ? payload.territoryMapPlayerBlockX() >> 4 : 0;
+        int fallbackZ = playerDimension ? payload.territoryMapPlayerBlockZ() >> 4 : 0;
+        OrganizationDashboardPayload.TerritoryAnchorView anchor = payload.territoryAnchors().stream()
+                .filter(value -> value.dimensionId().equals(nextDimension))
+                .findFirst()
+                .orElse(null);
+        if (!playerDimension && anchor != null) {
+            fallbackX = anchor.x() >> 4;
+            fallbackZ = anchor.z() >> 4;
+        }
+
+        TerritoryMapDimensionViewCache.Window window = TerritoryMapDimensionViewCache.resolve(
+                nextDimension,
+                fallbackX,
+                fallbackZ,
+                viewState.radius(),
+                playerDimension
+        );
+        int centerX = window.centerChunkX();
+        int centerZ = window.centerChunkZ();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (playerDimension && window.followingPlayer() && minecraft.player != null) {
+            centerX = minecraft.player.blockPosition().getX() >> 4;
+            centerZ = minecraft.player.blockPosition().getZ() >> 4;
+        }
+        request(
+                nextDimension,
                 centerX,
                 centerZ,
-                Math.max(
-                        OrganizationDashboardPayload.MIN_TERRITORY_MAP_RADIUS,
-                        Math.min(payload.territoryMapMaximumRadius(), radius)
-                ),
+                window.radius(),
+                playerDimension && window.followingPlayer()
+        );
+    }
+
+    private void request(int centerX, int centerZ, int radius, boolean followingPlayer) {
+        request(viewState.dimensionId(), centerX, centerZ, radius, followingPlayer);
+    }
+
+    private void request(
+            String dimensionId,
+            int centerX,
+            int centerZ,
+            int radius,
+            boolean followingPlayer
+    ) {
+        pendingZoomDelta = 0;
+        int acceptedRadius = Math.max(
+                OrganizationDashboardPayload.MIN_TERRITORY_MAP_RADIUS,
+                Math.min(payload.territoryMapMaximumRadius(), radius)
+        );
+        viewState = new TerritoryMapViewState(
+                dimensionId,
+                centerX,
+                centerZ,
+                acceptedRadius,
                 followingPlayer,
                 viewState.modeId(),
                 viewState.showWaypoints(),
-                viewState.showPois()
+                viewState.showPois(),
+                viewState.requestId()
         );
+        if (dimensionId.equals(payload.territoryMapDimensionId())
+                && acceptedRadius == payload.territoryMapRadius()) {
+            mapCanvas.setCenter(centerX, centerZ);
+        }
+        TerritoryMapDimensionViewCache.remember(viewState);
         mapViewRequested.accept(viewState);
     }
 

@@ -74,6 +74,13 @@ public record OrganizationDashboardPayload(
         int territoryMapCenterChunkZ,
         int territoryMapRadius,
         int territoryMapMaximumRadius,
+        int territoryMapRefreshCooldownMillis,
+        long territoryMapRequestId,
+        List<String> territoryMapAvailableDimensions,
+        String territoryMapPlayerDimensionId,
+        int territoryMapPlayerBlockX,
+        int territoryMapPlayerBlockZ,
+        int territoryMapPlayerYaw,
         List<TerritoryMapWaypointView> territoryMapWaypoints,
         List<TerritoryMapPoiView> territoryMapPois,
         List<TerritoryMapChunkView> territoryMapChunks
@@ -144,6 +151,9 @@ public record OrganizationDashboardPayload(
     private static final StreamCodec<ByteBuf, List<Integer>> TERRITORY_MAP_SAMPLE_COLOR_LIST_CODEC =
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(256));
 
+    private static final StreamCodec<ByteBuf, List<String>> TERRITORY_MAP_DIMENSION_LIST_CODEC =
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(64));
+
     private static final StreamCodec<ByteBuf, List<TerritoryMapWaypointView>> TERRITORY_MAP_WAYPOINT_LIST_CODEC =
             TerritoryMapWaypointView.STREAM_CODEC.apply(ByteBufCodecs.list(128));
 
@@ -212,6 +222,13 @@ public record OrganizationDashboardPayload(
         ByteBufCodecs.VAR_INT.encode(buffer, territoryMapCenterChunkZ);
         ByteBufCodecs.VAR_INT.encode(buffer, territoryMapRadius);
         ByteBufCodecs.VAR_INT.encode(buffer, territoryMapMaximumRadius);
+        ByteBufCodecs.VAR_INT.encode(buffer, territoryMapRefreshCooldownMillis);
+        ByteBufCodecs.VAR_LONG.encode(buffer, territoryMapRequestId);
+        TERRITORY_MAP_DIMENSION_LIST_CODEC.encode(buffer, territoryMapAvailableDimensions);
+        ByteBufCodecs.STRING_UTF8.encode(buffer, territoryMapPlayerDimensionId);
+        ByteBufCodecs.VAR_INT.encode(buffer, territoryMapPlayerBlockX);
+        ByteBufCodecs.VAR_INT.encode(buffer, territoryMapPlayerBlockZ);
+        ByteBufCodecs.VAR_INT.encode(buffer, territoryMapPlayerYaw);
         TERRITORY_MAP_WAYPOINT_LIST_CODEC.encode(buffer, territoryMapWaypoints);
         TERRITORY_MAP_POI_LIST_CODEC.encode(buffer, territoryMapPois);
         TERRITORY_MAP_CHUNK_LIST_CODEC.encode(buffer, territoryMapChunks);
@@ -271,6 +288,13 @@ public record OrganizationDashboardPayload(
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
                 ByteBufCodecs.VAR_INT.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
+                ByteBufCodecs.VAR_LONG.decode(buffer),
+                TERRITORY_MAP_DIMENSION_LIST_CODEC.decode(buffer),
+                ByteBufCodecs.STRING_UTF8.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
+                ByteBufCodecs.VAR_INT.decode(buffer),
                 TERRITORY_MAP_WAYPOINT_LIST_CODEC.decode(buffer),
                 TERRITORY_MAP_POI_LIST_CODEC.decode(buffer),
                 TERRITORY_MAP_CHUNK_LIST_CODEC.decode(buffer)
@@ -298,15 +322,19 @@ public record OrganizationDashboardPayload(
 
     public static OrganizationDashboardPayload syncForTerritoryMap(
             ServerPlayer player,
+            String dimensionId,
             int centerChunkX,
             int centerChunkZ,
-            int radius
+            int radius,
+            long requestId
     ) {
         return OrganizationDashboardSnapshotFactory.syncForTerritoryMap(
                 player,
+                dimensionId,
                 centerChunkX,
                 centerChunkZ,
-                radius
+                radius,
+                requestId
         );
     }
 
@@ -375,6 +403,13 @@ public record OrganizationDashboardPayload(
                 previous.territoryMapCenterChunkZ(),
                 previous.territoryMapRadius(),
                 previous.territoryMapMaximumRadius(),
+                previous.territoryMapRefreshCooldownMillis(),
+                previous.territoryMapRequestId(),
+                previous.territoryMapAvailableDimensions(),
+                previous.territoryMapPlayerDimensionId(),
+                previous.territoryMapPlayerBlockX(),
+                previous.territoryMapPlayerBlockZ(),
+                previous.territoryMapPlayerYaw(),
                 previous.territoryMapWaypoints(),
                 previous.territoryMapPois(),
                 previous.territoryMapChunks()
@@ -451,6 +486,13 @@ public record OrganizationDashboardPayload(
                 updateTerritory ? territoryMapCenterChunkZ : previous.territoryMapCenterChunkZ(),
                 updateTerritory ? territoryMapRadius : previous.territoryMapRadius(),
                 updateTerritory ? territoryMapMaximumRadius : previous.territoryMapMaximumRadius(),
+                updateTerritory ? territoryMapRefreshCooldownMillis : previous.territoryMapRefreshCooldownMillis(),
+                updateTerritory ? territoryMapRequestId : previous.territoryMapRequestId(),
+                updateTerritory ? territoryMapAvailableDimensions : previous.territoryMapAvailableDimensions(),
+                updateTerritory ? territoryMapPlayerDimensionId : previous.territoryMapPlayerDimensionId(),
+                updateTerritory ? territoryMapPlayerBlockX : previous.territoryMapPlayerBlockX(),
+                updateTerritory ? territoryMapPlayerBlockZ : previous.territoryMapPlayerBlockZ(),
+                updateTerritory ? territoryMapPlayerYaw : previous.territoryMapPlayerYaw(),
                 updateTerritory ? territoryMapWaypoints : previous.territoryMapWaypoints(),
                 updateTerritory ? territoryMapPois : previous.territoryMapPois(),
                 updateTerritory ? territoryMapChunks : previous.territoryMapChunks()
@@ -1119,6 +1161,7 @@ public record OrganizationDashboardPayload(
     public record TerritoryMapChunkView(
             int chunkX,
             int chunkZ,
+            boolean explored,
             int terrainColor,
             int terrainHeight,
             String terrainBlockId,
@@ -1143,18 +1186,20 @@ public record OrganizationDashboardPayload(
         public static TerritoryMapChunkView empty(
                 int chunkX,
                 int chunkZ,
+                boolean explored,
                 int terrainColor,
                 int terrainHeight,
                 String terrainBlockId,
                 boolean terrainLoaded,
                 boolean playerChunk
         ) {
-            return empty(chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, List.of(), playerChunk);
+            return empty(chunkX, chunkZ, explored, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, List.of(), playerChunk);
         }
 
         public static TerritoryMapChunkView empty(
                 int chunkX,
                 int chunkZ,
+                boolean explored,
                 int terrainColor,
                 int terrainHeight,
                 String terrainBlockId,
@@ -1163,7 +1208,7 @@ public record OrganizationDashboardPayload(
                 boolean playerChunk
         ) {
             return new TerritoryMapChunkView(
-                    chunkX, chunkZ, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, terrainPixels,
+                    chunkX, chunkZ, explored, terrainColor, terrainHeight, terrainBlockId, terrainLoaded, terrainPixels,
                     "NONE", "", "", "", 0, 0, false, 0, 0, 0, playerChunk, EmblemView.defaultView()
             );
         }
@@ -1171,6 +1216,7 @@ public record OrganizationDashboardPayload(
         private void encode(ByteBuf buffer) {
             ByteBufCodecs.VAR_INT.encode(buffer, chunkX);
             ByteBufCodecs.VAR_INT.encode(buffer, chunkZ);
+            ByteBufCodecs.BOOL.encode(buffer, explored);
             ByteBufCodecs.VAR_INT.encode(buffer, terrainColor);
             ByteBufCodecs.VAR_INT.encode(buffer, terrainHeight);
             ByteBufCodecs.STRING_UTF8.encode(buffer, terrainBlockId);
@@ -1194,6 +1240,7 @@ public record OrganizationDashboardPayload(
             return new TerritoryMapChunkView(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.STRING_UTF8.decode(buffer),

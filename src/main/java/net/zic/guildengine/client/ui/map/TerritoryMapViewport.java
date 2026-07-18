@@ -2,8 +2,8 @@ package net.zic.guildengine.client.ui.map;
 
 public final class TerritoryMapViewport {
 
-    private final int centerChunkX;
-    private final int centerChunkZ;
+    private int centerChunkX;
+    private int centerChunkZ;
     private final int radius;
     private final int width;
     private final int height;
@@ -91,6 +91,15 @@ public final class TerritoryMapViewport {
         return dragOffsetY;
     }
 
+    public void setCenter(int centerChunkX, int centerChunkZ) {
+        this.centerChunkX = centerChunkX;
+        this.centerChunkZ = centerChunkZ;
+        this.previewCenterChunkX = centerChunkX;
+        this.previewCenterChunkZ = centerChunkZ;
+        this.dragOffsetX = 0;
+        this.dragOffsetY = 0;
+    }
+
     public void setDragOffset(int dragOffsetX, int dragOffsetY) {
         int chunkShiftX = dragOffsetX / chunkPixelSize;
         int chunkShiftY = dragOffsetY / chunkPixelSize;
@@ -122,25 +131,67 @@ public final class TerritoryMapViewport {
     }
 
     public int blockPixelX(int blockX) {
-        int chunkX = Math.floorDiv(blockX, 16);
-        int withinChunk = Math.floorMod(blockX, 16);
-        return chunkLeft(chunkX) + withinChunk * chunkPixelSize / 16;
+        return blockPixelX((double) blockX);
     }
 
     public int blockPixelY(int blockZ) {
-        int chunkZ = Math.floorDiv(blockZ, 16);
-        int withinChunk = Math.floorMod(blockZ, 16);
-        return chunkTop(chunkZ) + withinChunk * chunkPixelSize / 16;
+        return blockPixelY((double) blockZ);
+    }
+
+    public int blockPixelX(double blockX) {
+        double chunkCoordinate = blockX / 16.0D;
+        return (int) Math.round(
+                gridOffsetX
+                        + (chunkCoordinate - previewCenterChunkX + radius) * chunkPixelSize
+                        + dragOffsetX
+        );
+    }
+
+    public int blockPixelY(double blockZ) {
+        double chunkCoordinate = blockZ / 16.0D;
+        return (int) Math.round(
+                gridOffsetY
+                        + (chunkCoordinate - previewCenterChunkZ + radius) * chunkPixelSize
+                        + dragOffsetY
+        );
+    }
+
+    public boolean containsPixel(int pixelX, int pixelY, int padding) {
+        int acceptedPadding = Math.max(0, padding);
+        return pixelX >= acceptedPadding
+                && pixelY >= acceptedPadding
+                && pixelX < width - acceptedPadding
+                && pixelY < height - acceptedPadding;
+    }
+
+    public int clampPixelX(int pixelX, int padding) {
+        int acceptedPadding = Math.max(0, Math.min(width / 2, padding));
+        return Math.max(acceptedPadding, Math.min(width - acceptedPadding - 1, pixelX));
+    }
+
+    public int clampPixelY(int pixelY, int padding) {
+        int acceptedPadding = Math.max(0, Math.min(height / 2, padding));
+        return Math.max(acceptedPadding, Math.min(height - acceptedPadding - 1, pixelY));
+    }
+
+    public double chunkCoordinateXAtPixel(double pixelX) {
+        return previewCenterChunkX
+                - radius
+                + (pixelX - gridOffsetX - dragOffsetX) / chunkPixelSize;
+    }
+
+    public double chunkCoordinateZAtPixel(double pixelY) {
+        return previewCenterChunkZ
+                - radius
+                + (pixelY - gridOffsetY - dragOffsetY) / chunkPixelSize;
     }
 
     public int chunkXAtPixel(int pixelX) {
-        int gridX = pixelX - gridOffsetX - dragOffsetX;
-        return previewCenterChunkX - radius + Math.floorDiv(gridX, chunkPixelSize);
+        return (int) Math.floor(chunkCoordinateXAtPixel(pixelX));
     }
 
     public int chunkZAtPixel(int pixelY) {
-        int gridY = pixelY - gridOffsetY - dragOffsetY;
-        return previewCenterChunkZ - radius + Math.floorDiv(gridY, chunkPixelSize);
+        return (int) Math.floor(chunkCoordinateZAtPixel(pixelY));
     }
 
     public int minimumVisibleChunkX() {

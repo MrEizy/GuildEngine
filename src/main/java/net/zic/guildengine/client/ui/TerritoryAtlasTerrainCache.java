@@ -47,6 +47,12 @@ public final class TerritoryAtlasTerrainCache {
         }
     }
 
+    public static void clear() {
+        synchronized (CACHE) {
+            CACHE.clear();
+        }
+    }
+
     public record Terrain(
             int color,
             int height,

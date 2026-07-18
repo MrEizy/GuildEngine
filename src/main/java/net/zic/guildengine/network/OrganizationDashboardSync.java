@@ -44,17 +44,21 @@ public final class OrganizationDashboardSync {
 
     public static void silentlyRefreshTerritoryMap(
             ServerPlayer player,
+            String dimensionId,
             int centerChunkX,
             int centerChunkZ,
-            int radius
+            int radius,
+            long requestId
     ) {
         PacketDistributor.sendToPlayer(
                 player,
                 OrganizationDashboardPayload.syncForTerritoryMap(
                         player,
+                        dimensionId,
                         centerChunkX,
                         centerChunkZ,
-                        radius
+                        radius,
+                        requestId
                 )
         );
     }
@@ -62,9 +66,11 @@ public final class OrganizationDashboardSync {
     public static void silentlyRefreshTerritoryMap(ServerPlayer player) {
         silentlyRefreshTerritoryMap(
                 player,
+                net.zic.guildengine.features.territory.TerritoryManager.dimensionId(player.level()),
                 player.blockPosition().getX() >> 4,
                 player.blockPosition().getZ() >> 4,
-                OrganizationDashboardPayload.DEFAULT_TERRITORY_MAP_RADIUS
+                OrganizationDashboardPayload.DEFAULT_TERRITORY_MAP_RADIUS,
+                0L
         );
     }
 

@@ -79,16 +79,29 @@ public final class DashboardPayloadDraft {
     public int territoryMapCenterChunkZ;
     public int territoryMapRadius;
     public int territoryMapMaximumRadius;
+    public int territoryMapRefreshCooldownMillis;
+    public long territoryMapRequestId;
+    public List<String> territoryMapAvailableDimensions = List.of();
+    public String territoryMapPlayerDimensionId;
+    public int territoryMapPlayerBlockX;
+    public int territoryMapPlayerBlockZ;
+    public int territoryMapPlayerYaw;
     public List<TerritoryMapWaypointView> territoryMapWaypoints = List.of();
     public List<TerritoryMapPoiView> territoryMapPois = List.of();
     public List<TerritoryMapChunkView> territoryMapChunks = List.of();
 
     public DashboardPayloadDraft(DashboardPayloadRequest request) {
-        this.territoryMapDimensionId = TerritoryManager.dimensionId(request.player().level());
+        this.territoryMapDimensionId = request.mapDimensionId();
         this.territoryMapCenterChunkX = request.mapCenterChunkX();
         this.territoryMapCenterChunkZ = request.mapCenterChunkZ();
         this.territoryMapRadius = request.mapRadius();
         this.territoryMapMaximumRadius = GuildEngineGuardrails.territoryMapRadiusLimit();
+        this.territoryMapRefreshCooldownMillis = Config.TERRITORY_MAP_REFRESH_COOLDOWN_MS.get();
+        this.territoryMapRequestId = request.mapRequestId();
+        this.territoryMapPlayerDimensionId = TerritoryManager.dimensionId(request.player().level());
+        this.territoryMapPlayerBlockX = request.player().blockPosition().getX();
+        this.territoryMapPlayerBlockZ = request.player().blockPosition().getZ();
+        this.territoryMapPlayerYaw = Math.round(request.player().getYRot());
         this.territoryMapIncluded = request.includeTerritoryMap();
     }
 
@@ -148,6 +161,13 @@ public final class DashboardPayloadDraft {
                 territoryMapCenterChunkZ,
                 territoryMapRadius,
                 territoryMapMaximumRadius,
+                territoryMapRefreshCooldownMillis,
+                territoryMapRequestId,
+                territoryMapAvailableDimensions,
+                territoryMapPlayerDimensionId,
+                territoryMapPlayerBlockX,
+                territoryMapPlayerBlockZ,
+                territoryMapPlayerYaw,
                 territoryMapWaypoints,
                 territoryMapPois,
                 territoryMapChunks

@@ -67,6 +67,10 @@ public final class TerritoryMapCanvas extends RenderableElement {
         context.setShowPois(visible);
     }
 
+    public void setCenter(int centerChunkX, int centerChunkZ) {
+        context.viewport().setCenter(centerChunkX, centerChunkZ);
+    }
+
     public void setDragOffset(int dragOffsetX, int dragOffsetY) {
         context.viewport().setDragOffset(dragOffsetX, dragOffsetY);
     }

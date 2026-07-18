@@ -219,9 +219,11 @@ public final class DashboardActionHandler {
 
         OrganizationDashboardSync.silentlyRefreshTerritoryMap(
                 player,
+                net.zic.guildengine.features.territory.TerritoryManager.dimensionId(player.level()),
                 mapWindow[0],
                 mapWindow[1],
-                GuildEngineGuardrails.clampTerritoryMapRadius(mapWindow[2])
+                GuildEngineGuardrails.clampTerritoryMapRadius(mapWindow[2]),
+                0L
         );
     }
 

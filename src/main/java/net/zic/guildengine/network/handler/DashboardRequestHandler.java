@@ -63,9 +63,11 @@ public final class DashboardRequestHandler {
             }
             OrganizationDashboardSync.silentlyRefreshTerritoryMap(
                     player,
+                    payload.dimensionId(),
                     payload.centerChunkX(),
                     payload.centerChunkZ(),
-                    payload.radius()
+                    payload.radius(),
+                    payload.requestId()
             );
         }
     }

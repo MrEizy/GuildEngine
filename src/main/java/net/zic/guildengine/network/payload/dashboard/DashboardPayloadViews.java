@@ -26,6 +26,7 @@ import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
 import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.map.TerritoryMapExplorationManager;
 import net.zic.guildengine.features.treasury.TreasuryCategoryCatalog;
 import net.zic.guildengine.features.treasury.TreasuryCategoryDefinition;
 import net.zic.guildengine.util.GuildEngineProfiler;
@@ -196,18 +197,21 @@ public final class DashboardPayloadViews {
 
     public static List<TerritoryMapChunkView> createTerritoryMap(
             ServerPlayer player,
+            ServerLevel serverLevel,
             TerritoryManager territoryManager,
             OrganizationManager manager,
+            TerritoryMapExplorationManager explorationManager,
             int centerChunkX,
             int centerChunkZ,
             int radius
     ) {
         List<TerritoryMapChunkView> cells = new ArrayList<>();
         Map<UUID, EmblemView> emblemCache = new HashMap<>();
-        ServerLevel serverLevel = (ServerLevel) player.level();
+        String dimensionId = TerritoryManager.dimensionId(serverLevel);
+        String playerDimensionId = TerritoryManager.dimensionId(player.level());
         TerritoryManager.InfluenceQuery influenceQuery =
                 territoryManager.createInfluenceQuery(serverLevel, player.getUUID());
-        int sampleY = player.blockPosition().getY();
+        int sampleY = Math.max(serverLevel.getMinY(), Math.min(serverLevel.getMaxY() - 1, player.blockPosition().getY()));
         int playerChunkX = player.blockPosition().getX() >> 4;
         int playerChunkZ = player.blockPosition().getZ() >> 4;
 
@@ -215,13 +219,18 @@ public final class DashboardPayloadViews {
             for (int relativeX = -radius; relativeX <= radius; relativeX++) {
                 int chunkX = centerChunkX + relativeX;
                 int chunkZ = centerChunkZ + relativeZ;
-                boolean playerChunk = chunkX == playerChunkX && chunkZ == playerChunkZ;
-                TerritoryMapTerrainSample terrain = TerritoryApi.sampleTerrainForMap(
-                        serverLevel,
-                        chunkX,
-                        chunkZ,
-                        mapSamplesPerChunk(radius)
-                );
+                boolean explored = explorationManager.isExplored(player, dimensionId, chunkX, chunkZ);
+                boolean playerChunk = dimensionId.equals(playerDimensionId)
+                        && chunkX == playerChunkX
+                        && chunkZ == playerChunkZ;
+                TerritoryMapTerrainSample terrain = explored
+                        ? TerritoryApi.sampleTerrainForMap(
+                                serverLevel,
+                                chunkX,
+                                chunkZ,
+                                mapSamplesPerChunk(radius)
+                        )
+                        : TerritoryMapTerrainSample.unloaded();
 
                 List<TerritoryInfluenceContext> influences = influenceQuery.findInfluencesAt(
                         new BlockPos(chunkX << 4, sampleY, chunkZ << 4)
@@ -231,6 +240,7 @@ public final class DashboardPayloadViews {
                     cells.add(TerritoryMapChunkView.empty(
                             chunkX,
                             chunkZ,
+                            explored,
                             terrain.argbColor(),
                             terrain.height(),
                             terrain.surfaceBlockId(),
@@ -255,6 +265,7 @@ public final class DashboardPayloadViews {
                 cells.add(new TerritoryMapChunkView(
                         chunkX,
                         chunkZ,
+                        explored,
                         terrain.argbColor(),
                         terrain.height(),
                         terrain.surfaceBlockId(),
@@ -281,15 +292,26 @@ public final class DashboardPayloadViews {
 
     public static List<TerritoryMapChunkView> createProfiledTerritoryMap(
             ServerPlayer player,
+            ServerLevel serverLevel,
             TerritoryManager territoryManager,
             OrganizationManager manager,
+            TerritoryMapExplorationManager explorationManager,
             int centerChunkX,
             int centerChunkZ,
             int radius
     ) {
         return GuildEngineProfiler.measure(
                 "territory_map_payload",
-                () -> createTerritoryMap(player, territoryManager, manager, centerChunkX, centerChunkZ, radius)
+                () -> createTerritoryMap(
+                        player,
+                        serverLevel,
+                        territoryManager,
+                        manager,
+                        explorationManager,
+                        centerChunkX,
+                        centerChunkZ,
+                        radius
+                )
         );
     }
 

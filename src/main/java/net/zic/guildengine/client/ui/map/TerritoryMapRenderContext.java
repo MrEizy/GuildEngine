@@ -2,6 +2,8 @@ package net.zic.guildengine.client.ui.map;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.zic.guildengine.client.ui.TerritoryAtlasTerrainCache;
+import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCache;
+import net.zic.guildengine.client.ui.map.tile.TerritoryMapTileCell;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 
 import java.util.HashMap;
@@ -37,6 +39,7 @@ public final class TerritoryMapRenderContext {
         this.showWaypoints = showWaypoints;
         this.showPois = showPois;
 
+        TerritoryMapTileCache.ingest(payload);
         for (OrganizationDashboardPayload.TerritoryMapChunkView chunk : payload.territoryMapChunks()) {
             chunks.put(chunkKey(chunk.chunkX(), chunk.chunkZ()), chunk);
         }
@@ -114,8 +117,27 @@ public final class TerritoryMapRenderContext {
         return chunks.get(chunkKey(chunkX, chunkZ));
     }
 
+    public TerritoryMapTileCell tileCell(int chunkX, int chunkZ) {
+        return TerritoryMapTileCache.cell(payload.territoryMapDimensionId(), chunkX, chunkZ);
+    }
+
     public TerritoryAtlasTerrainCache.Terrain terrain(OrganizationDashboardPayload.TerritoryMapChunkView chunk) {
-        return TerritoryAtlasTerrainCache.resolve(payload.territoryMapDimensionId(), chunk);
+        TerritoryMapTileCell cell = tileCell(chunk.chunkX(), chunk.chunkZ());
+        if (cell != null && cell.terrain() != null) {
+            return cell.terrain();
+        }
+        return chunk.explored()
+                ? TerritoryAtlasTerrainCache.resolve(payload.territoryMapDimensionId(), chunk)
+                : null;
+    }
+
+    public boolean explored(int chunkX, int chunkZ) {
+        TerritoryMapTileCell cell = tileCell(chunkX, chunkZ);
+        if (cell != null) {
+            return cell.explored();
+        }
+        OrganizationDashboardPayload.TerritoryMapChunkView chunk = chunkAt(chunkX, chunkZ);
+        return chunk != null && chunk.explored();
     }
 
     public int territoryColor(OrganizationDashboardPayload.TerritoryMapChunkView chunk) {
