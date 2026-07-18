@@ -19,11 +19,14 @@ import net.zic.guildengine.network.payload.OrganizationDashboardPayload.RoleView
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryAnchorView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapChunkView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapPoiView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapWaypointView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryCategoryView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TierView;
 import net.zic.guildengine.organization.RecruitmentMode;
 import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.List;
@@ -75,6 +78,9 @@ public final class DashboardPayloadDraft {
     public int territoryMapCenterChunkX;
     public int territoryMapCenterChunkZ;
     public int territoryMapRadius;
+    public int territoryMapMaximumRadius;
+    public List<TerritoryMapWaypointView> territoryMapWaypoints = List.of();
+    public List<TerritoryMapPoiView> territoryMapPois = List.of();
     public List<TerritoryMapChunkView> territoryMapChunks = List.of();
 
     public DashboardPayloadDraft(DashboardPayloadRequest request) {
@@ -82,6 +88,7 @@ public final class DashboardPayloadDraft {
         this.territoryMapCenterChunkX = request.mapCenterChunkX();
         this.territoryMapCenterChunkZ = request.mapCenterChunkZ();
         this.territoryMapRadius = request.mapRadius();
+        this.territoryMapMaximumRadius = GuildEngineGuardrails.territoryMapRadiusLimit();
         this.territoryMapIncluded = request.includeTerritoryMap();
     }
 
@@ -140,6 +147,9 @@ public final class DashboardPayloadDraft {
                 territoryMapCenterChunkX,
                 territoryMapCenterChunkZ,
                 territoryMapRadius,
+                territoryMapMaximumRadius,
+                territoryMapWaypoints,
+                territoryMapPois,
                 territoryMapChunks
         );
     }

@@ -16,7 +16,7 @@ final class DashboardRequestLimiter {
 
     static boolean allow(ServerPlayer player, RequestKind kind) {
         int cooldownMillis = switch (kind) {
-            case TERRITORY_MAP -> Config.TERRITORY_MAP_REFRESH_COOLDOWN_MS.get();
+            case TERRITORY_MAP, TERRITORY_WAYPOINT -> Config.TERRITORY_MAP_REFRESH_COOLDOWN_MS.get();
             case OPEN_SCREEN, FULL_REFRESH, PANEL_REFRESH -> Config.DASHBOARD_REFRESH_COOLDOWN_MS.get();
         };
 
@@ -48,7 +48,8 @@ final class DashboardRequestLimiter {
         OPEN_SCREEN,
         FULL_REFRESH,
         PANEL_REFRESH,
-        TERRITORY_MAP
+        TERRITORY_MAP,
+        TERRITORY_WAYPOINT
     }
 
     private record RequestKey(UUID playerId, RequestKind kind) {

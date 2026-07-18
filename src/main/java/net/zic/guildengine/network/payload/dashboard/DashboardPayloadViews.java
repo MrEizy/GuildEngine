@@ -264,9 +264,12 @@ public final class DashboardPayloadViews {
                         context.organizationName(),
                         context.anchorName(),
                         context.anchorId().toString(),
+                        anchorChunkX,
+                        anchorChunkZ,
                         chunkX == anchorChunkX && chunkZ == anchorChunkZ,
                         context.tier(),
                         influences.size(),
+                        influenceStrength(chunkX, chunkZ, anchorChunkX, anchorChunkZ, context.radiusChunks()),
                         playerChunk,
                         controllingEmblem
                 ));
@@ -301,6 +304,25 @@ public final class DashboardPayloadViews {
         if (Config.ENABLE_EMBLEMS.get()) flags |= FEATURE_EMBLEMS;
 
         return flags;
+    }
+
+    private static int influenceStrength(
+            int chunkX,
+            int chunkZ,
+            int anchorChunkX,
+            int anchorChunkZ,
+            int radius
+    ) {
+        int acceptedRadius = Math.max(0, radius);
+        int distance = Math.max(
+                Math.abs(chunkX - anchorChunkX),
+                Math.abs(chunkZ - anchorChunkZ)
+        );
+        if (acceptedRadius == 0) {
+            return distance == 0 ? 1000 : 0;
+        }
+        double normalized = 1.0D - distance / (acceptedRadius + 1.0D);
+        return Math.max(0, Math.min(1000, (int) Math.round(normalized * 1000.0D)));
     }
 
     private static int mapSamplesPerChunk(int radius) {

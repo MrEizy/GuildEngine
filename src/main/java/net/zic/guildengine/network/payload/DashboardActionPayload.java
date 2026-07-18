@@ -49,6 +49,8 @@ public record DashboardActionPayload(
     public static final String WITHDRAW_TREASURY_STACK = "withdraw_treasury_stack";
     public static final String UPGRADE_ORGANIZATION_TIER = "upgrade_organization_tier";
     public static final String REQUEST_TERRITORY_STANDARD = "request_territory_standard";
+    public static final String CREATE_TERRITORY_WAYPOINT = "create_territory_waypoint";
+    public static final String DELETE_TERRITORY_WAYPOINT = "delete_territory_waypoint";
 
     public static final Type<DashboardActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(
@@ -262,6 +264,36 @@ public record DashboardActionPayload(
 
     public static DashboardActionPayload requestTerritoryStandard() {
         return simple(REQUEST_TERRITORY_STANDARD, "", "", false);
+    }
+
+    public static DashboardActionPayload createTerritoryWaypoint(
+            int blockX,
+            int blockY,
+            int blockZ,
+            int mapCenterChunkX,
+            int mapCenterChunkZ,
+            int mapRadius
+    ) {
+        return simple(
+                CREATE_TERRITORY_WAYPOINT,
+                blockX + "," + blockY + "," + blockZ,
+                mapCenterChunkX + "," + mapCenterChunkZ + "," + mapRadius,
+                false
+        );
+    }
+
+    public static DashboardActionPayload deleteTerritoryWaypoint(
+            String waypointId,
+            int mapCenterChunkX,
+            int mapCenterChunkZ,
+            int mapRadius
+    ) {
+        return simple(
+                DELETE_TERRITORY_WAYPOINT,
+                waypointId,
+                mapCenterChunkX + "," + mapCenterChunkZ + "," + mapRadius,
+                false
+        );
     }
 
     @Override

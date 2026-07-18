@@ -63,7 +63,7 @@ public final class TerritoryPanel extends DashboardPanel {
         rebuildLocationCard();
 
         influenceMap = new TerritoryInfluenceMap(
-                frame, 18, 12, 400, 231, payload, selectedAnchorId,
+                frame, 18, 12, 400, 231, payload, selectedAnchorId, mapViewState,
                 this::selectAnchor, this.mapViewRequested, this::setHoveredMapCell
         );
         addChild(influenceMap);

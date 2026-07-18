@@ -1,9 +1,16 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.zic.guildengine.config.Config;
+import net.minecraft.server.level.ServerLevel;
 import net.zic.guildengine.api.territory.TerritoryApi;
+import net.zic.guildengine.api.territory.map.TerritoryMapApi;
+import net.zic.guildengine.api.territory.map.TerritoryMapQuery;
+import net.zic.guildengine.config.Config;
+import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.map.TerritoryMapWaypointManager;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryAnchorView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryInfluenceView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapPoiView;
+import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapWaypointView;
 
 public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
     @Override
@@ -53,19 +60,61 @@ public final class TerritoryPayloadBuilder implements DashboardPayloadBuilder {
             });
         }
 
-        if (includeMap) {
-            draft.territoryMapIncluded = true;
-            draft.territoryMapChunks = DashboardPayloadViews.createProfiledTerritoryMap(
-                    context.player(),
-                    context.services().territory(),
-                    context.services().organizations(),
-                    draft.territoryMapCenterChunkX,
-                    draft.territoryMapCenterChunkZ,
-                    draft.territoryMapRadius
-            );
-            draft.territoryMapDimensionId = net.zic.guildengine.features.territory.TerritoryManager.dimensionId(context.player().level());
-        } else {
+        if (!includeMap) {
             draft.territoryMapIncluded = false;
+            return;
         }
+
+        ServerLevel level = (ServerLevel) context.player().level();
+        String dimensionId = TerritoryManager.dimensionId(level);
+        TerritoryMapQuery mapQuery = new TerritoryMapQuery(
+                context.player(),
+                level,
+                draft.territoryMapCenterChunkX,
+                draft.territoryMapCenterChunkZ,
+                draft.territoryMapRadius
+        );
+
+        draft.territoryMapIncluded = true;
+        draft.territoryMapDimensionId = dimensionId;
+        draft.territoryMapChunks = DashboardPayloadViews.createProfiledTerritoryMap(
+                context.player(),
+                context.services().territory(),
+                context.services().organizations(),
+                draft.territoryMapCenterChunkX,
+                draft.territoryMapCenterChunkZ,
+                draft.territoryMapRadius
+        );
+        draft.territoryMapWaypoints = TerritoryMapWaypointManager.get(context.server())
+                .waypointsForMap(
+                        context.player(),
+                        dimensionId,
+                        draft.territoryMapCenterChunkX,
+                        draft.territoryMapCenterChunkZ,
+                        draft.territoryMapRadius
+                )
+                .stream()
+                .map(waypoint -> new TerritoryMapWaypointView(
+                        waypoint.id().toString(),
+                        waypoint.displayName(),
+                        waypoint.x(),
+                        waypoint.y(),
+                        waypoint.z(),
+                        waypoint.color()
+                ))
+                .toList();
+        draft.territoryMapPois = TerritoryMapApi.collectPois(mapQuery).stream()
+                .map(poi -> new TerritoryMapPoiView(
+                        poi.id(),
+                        poi.typeId(),
+                        poi.label(),
+                        poi.detail(),
+                        poi.icon().id(),
+                        poi.position().getX(),
+                        poi.position().getY(),
+                        poi.position().getZ(),
+                        poi.color()
+                ))
+                .toList();
     }
 }

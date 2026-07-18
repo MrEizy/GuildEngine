@@ -137,7 +137,10 @@ public final class DashboardRoot extends GuildScreen {
                         payload.territoryMapCenterChunkX(),
                         payload.territoryMapCenterChunkZ(),
                         payload.territoryMapRadius(),
-                        initialTerritoryMapViewState.followingPlayer()
+                        initialTerritoryMapViewState.followingPlayer(),
+                        initialTerritoryMapViewState.modeId(),
+                        initialTerritoryMapViewState.showWaypoints(),
+                        initialTerritoryMapViewState.showPois()
                 );
 
 
@@ -181,7 +184,17 @@ public final class DashboardRoot extends GuildScreen {
     }
 
     public void requestTerritoryMapView(TerritoryMapViewState requestedState) {
+        if (requestedState == null) {
+            return;
+        }
+
+        boolean mapWindowChanged = !requestedState.sameMapWindow(territoryMapViewState);
         territoryMapViewState = requestedState;
+
+        if (!mapWindowChanged) {
+            return;
+        }
+
         ClientPacketDistributor.sendToServer(
                 new TerritoryMapRequestPayload(
                         requestedState.centerChunkX(),

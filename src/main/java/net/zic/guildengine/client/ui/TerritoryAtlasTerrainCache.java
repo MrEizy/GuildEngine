@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-
 public final class TerritoryAtlasTerrainCache {
 
     private static final int MAX_ENTRIES = 4096;
@@ -38,6 +37,13 @@ public final class TerritoryAtlasTerrainCache {
 
             Terrain cached = CACHE.get(key);
             return cached == null ? terrain : cached.asCached();
+        }
+    }
+
+    public static Terrain find(String dimensionId, int chunkX, int chunkZ) {
+        synchronized (CACHE) {
+            Terrain terrain = CACHE.get(new Key(dimensionId, chunkX, chunkZ));
+            return terrain == null ? null : terrain.asCached();
         }
     }
 

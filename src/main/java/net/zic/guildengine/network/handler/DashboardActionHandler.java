@@ -1,10 +1,12 @@
 package net.zic.guildengine.network.handler;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.zic.guildengine.config.Config;
 import net.zic.guildengine.content.item.ModItems;
 import net.zic.guildengine.features.alliance.AllianceManager;
 import net.zic.guildengine.network.OrganizationDashboardSync;
@@ -15,7 +17,9 @@ import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.organization.tier.OrganizationTierManager;
 import net.zic.guildengine.features.territory.TerritoryManager;
+import net.zic.guildengine.features.territory.map.TerritoryMapWaypointManager;
 import net.zic.guildengine.features.treasury.TreasuryManager;
+import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -35,6 +39,11 @@ public final class DashboardActionHandler {
             IPayloadContext context
     ) {
         if (!(context.player() instanceof ServerPlayer player)) {
+            return;
+        }
+
+        if (isTerritoryWaypointAction(payload.action())) {
+            handleTerritoryWaypointAction(player, payload);
             return;
         }
 
@@ -166,6 +175,142 @@ public final class DashboardActionHandler {
         collectAffectedPlayers(affectedPlayers, player, manager, payload);
         collectAllianceAffectedPlayers(affectedPlayers, player, manager, allianceManager, payload);
         OrganizationDashboardSync.silentlyRefreshOnlinePlayers(server, affectedPlayers);
+    }
+
+    private static boolean isTerritoryWaypointAction(String action) {
+        return DashboardActionPayload.CREATE_TERRITORY_WAYPOINT.equals(action)
+                || DashboardActionPayload.DELETE_TERRITORY_WAYPOINT.equals(action);
+    }
+
+    private static void handleTerritoryWaypointAction(
+            ServerPlayer player,
+            DashboardActionPayload payload
+    ) {
+        if (!Config.ENABLE_TERRITORY.get()
+                || !DashboardRequestLimiter.allow(
+                player,
+                DashboardRequestLimiter.RequestKind.TERRITORY_WAYPOINT
+        )) {
+            return;
+        }
+
+        int[] mapWindow = parseIntegers(payload.value(), 3);
+        if (mapWindow == null) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.dashboard.unknown_action"
+            ));
+            return;
+        }
+
+        TerritoryMapWaypointManager waypointManager =
+                TerritoryMapWaypointManager.get(player.level().getServer());
+
+        switch (payload.action()) {
+            case DashboardActionPayload.CREATE_TERRITORY_WAYPOINT ->
+                    createTerritoryWaypoint(player, waypointManager, payload.targetId());
+
+            case DashboardActionPayload.DELETE_TERRITORY_WAYPOINT ->
+                    deleteTerritoryWaypoint(player, waypointManager, payload.targetId());
+
+            default -> {
+                return;
+            }
+        }
+
+        OrganizationDashboardSync.silentlyRefreshTerritoryMap(
+                player,
+                mapWindow[0],
+                mapWindow[1],
+                GuildEngineGuardrails.clampTerritoryMapRadius(mapWindow[2])
+        );
+    }
+
+    private static void createTerritoryWaypoint(
+            ServerPlayer player,
+            TerritoryMapWaypointManager manager,
+            String encodedPosition
+    ) {
+        int[] position = parseIntegers(encodedPosition, 3);
+        if (position == null) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.dashboard.unknown_action"
+            ));
+            return;
+        }
+
+        TerritoryMapWaypointManager.CreateStatus status = manager.create(
+                player,
+                new BlockPos(position[0], position[1], position[2])
+        );
+
+        switch (status) {
+            case SUCCESS -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.created"
+            ));
+
+            case LIMIT_REACHED -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.limit",
+                    TerritoryMapWaypointManager.MAX_WAYPOINTS_PER_PLAYER
+            ));
+
+            case ALREADY_EXISTS -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.already_exists"
+            ));
+        }
+    }
+
+    private static void deleteTerritoryWaypoint(
+            ServerPlayer player,
+            TerritoryMapWaypointManager manager,
+            String waypointId
+    ) {
+        UUID id;
+
+        try {
+            id = UUID.fromString(waypointId);
+        } catch (IllegalArgumentException exception) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.not_found"
+            ));
+            return;
+        }
+
+        switch (manager.remove(player, id)) {
+            case SUCCESS -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.deleted"
+            ));
+
+            case NOT_FOUND -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.not_found"
+            ));
+
+            case NOT_OWNED -> player.sendSystemMessage(Component.translatable(
+                    "message.guildengine.territory.waypoint.not_owned"
+            ));
+        }
+    }
+
+    private static int[] parseIntegers(String encoded, int expectedCount) {
+        if (encoded == null) {
+            return null;
+        }
+
+        String[] parts = encoded.split(",", -1);
+        if (parts.length != expectedCount) {
+            return null;
+        }
+
+        int[] values = new int[expectedCount];
+
+        try {
+            for (int index = 0; index < expectedCount; index++) {
+                values[index] = Integer.parseInt(parts[index]);
+            }
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+
+        return values;
     }
 
     private static void collectAllianceAffectedPlayers(
