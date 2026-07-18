@@ -18,6 +18,7 @@ import net.zic.guildengine.service.OrganizationCombatEvents;
 import net.zic.guildengine.service.OrganizationFlagProtectionEvents;
 import net.zic.guildengine.service.TerritoryEntryEvents;
 import net.zic.guildengine.service.TerritoryMapExplorationEvents;
+import net.zic.guildengine.service.TerritoryMapTerrainEvents;
 import net.zic.guildengine.service.MissionProgressEvents;
 import net.zic.guildengine.network.GuildEngineNetwork;
 import org.slf4j.Logger;
@@ -43,6 +44,8 @@ public class GuildEngine {
         NeoForge.EVENT_BUS.addListener(OrganizationFlagProtectionEvents::onPlaceBlock);
         NeoForge.EVENT_BUS.addListener(TerritoryEntryEvents::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(TerritoryMapExplorationEvents::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(TerritoryMapTerrainEvents::onPlaceBlock);
+        NeoForge.EVENT_BUS.addListener(TerritoryMapTerrainEvents::onBreakBlock);
         NeoForge.EVENT_BUS.addListener(MissionProgressEvents::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(MissionProgressEvents::onPlayerTick);
 

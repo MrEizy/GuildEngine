@@ -348,12 +348,15 @@ public final class DashboardPayloadViews {
     }
 
     private static int mapSamplesPerChunk(int radius) {
+        if (radius <= 4) {
+            return GuildEngineGuardrails.territoryMapSamplesPerChunk(16);
+        }
         if (radius <= 6) {
-            return GuildEngineGuardrails.territoryMapSamplesPerChunk(6);
+            return GuildEngineGuardrails.territoryMapSamplesPerChunk(8);
         }
         if (radius <= 9) {
             return GuildEngineGuardrails.territoryMapSamplesPerChunk(4);
         }
-        return GuildEngineGuardrails.territoryMapSamplesPerChunk(3);
+        return GuildEngineGuardrails.territoryMapSamplesPerChunk(2);
     }
 }

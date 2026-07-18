@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.MapColor;
 import net.zic.guildengine.content.block.custom.OrganizationFlagBlockEntity;
 import net.zic.guildengine.features.territory.TerritoryAnchor;
 import net.zic.guildengine.features.territory.TerritoryManager;
@@ -25,8 +26,12 @@ public final class TerritoryApi {
 
     public static final int DEFAULT_MAP_SAMPLES_PER_CHUNK = 4;
 
-    private static final int TERRAIN_SAMPLE_CACHE_TTL_TICKS = 120;
+    private static final int TERRAIN_SAMPLE_CACHE_TTL_TICKS = 600;
     private static final int TERRAIN_SAMPLE_CACHE_MAX_ENTRIES = 8192;
+    private static final int TERRAIN_REVISION_MAX_ENTRIES = 32768;
+    private static final int MAX_MAP_SAMPLES_PER_CHUNK = 16;
+    private static final int SURFACE_SCAN_DEPTH = 12;
+    private static final int SLICE_SCAN_DEPTH = 32;
 
     private static final List<TerritoryIntegrationListener> LISTENERS =
             new CopyOnWriteArrayList<>();
@@ -36,6 +41,14 @@ public final class TerritoryApi {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<TerrainSampleKey, CachedTerrainSample> eldest) {
                     return size() > TERRAIN_SAMPLE_CACHE_MAX_ENTRIES;
+                }
+            };
+
+    private static final Map<TerrainChunkKey, Integer> TERRAIN_REVISIONS =
+            new LinkedHashMap<>(TERRAIN_REVISION_MAX_ENTRIES, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<TerrainChunkKey, Integer> eldest) {
+                    return size() > TERRAIN_REVISION_MAX_ENTRIES;
                 }
             };
 
@@ -201,18 +214,56 @@ public final class TerritoryApi {
         );
     }
 
+    public static boolean usesVerticalSlice(ServerLevel level) {
+        return level.dimensionType().hasCeiling();
+    }
+
+    public static int mapSliceY(ServerLevel level) {
+        int requestedY = level.getSeaLevel() + 32;
+        return Math.max(level.getMinY(), Math.min(level.getMaxY() - 1, requestedY));
+    }
+
+    public static void invalidateTerrainAt(ServerLevel level, BlockPos position) {
+        if (level == null || position == null) {
+            return;
+        }
+        invalidateTerrainChunk(level, position.getX() >> 4, position.getZ() >> 4);
+    }
+
+    public static void invalidateTerrainChunk(ServerLevel level, int chunkX, int chunkZ) {
+        if (level == null) {
+            return;
+        }
+        TerrainChunkKey key = new TerrainChunkKey(
+                System.identityHashCode(level.getServer()),
+                TerritoryManager.dimensionId(level),
+                chunkX,
+                chunkZ
+        );
+        synchronized (TERRAIN_SAMPLE_CACHE) {
+            TERRAIN_REVISIONS.merge(key, 1, Integer::sum);
+        }
+    }
+
     private static TerritoryMapTerrainSample sampleTerrainForMapUnprofiled(
             ServerLevel level,
             int chunkX,
             int chunkZ,
             int samplesPerChunk
     ) {
-        int acceptedSamples = Math.max(1, Math.min(8, samplesPerChunk));
-        TerrainSampleKey cacheKey = new TerrainSampleKey(
+        int acceptedSamples = Math.max(1, Math.min(MAX_MAP_SAMPLES_PER_CHUNK, samplesPerChunk));
+        boolean verticalSlice = usesVerticalSlice(level);
+        int sliceY = verticalSlice ? mapSliceY(level) : Integer.MIN_VALUE;
+        TerrainChunkKey chunkKey = new TerrainChunkKey(
+                System.identityHashCode(level.getServer()),
                 TerritoryManager.dimensionId(level),
                 chunkX,
-                chunkZ,
-                acceptedSamples
+                chunkZ
+        );
+        TerrainSampleKey cacheKey = new TerrainSampleKey(
+                chunkKey,
+                acceptedSamples,
+                sliceY
         );
         long gameTime = level.getGameTime();
         TerritoryMapTerrainSample cached = cachedTerrainSample(cacheKey, gameTime);
@@ -222,21 +273,19 @@ public final class TerritoryApi {
 
         BlockPos chunkCentre = new BlockPos((chunkX << 4) + 8, level.getSeaLevel(), (chunkZ << 4) + 8);
         if (!level.hasChunkAt(chunkCentre)) {
-            TerritoryMapTerrainSample unloaded = TerritoryMapTerrainSample.unloaded();
-            cacheTerrainSample(cacheKey, unloaded, gameTime);
-            return unloaded;
+            return TerritoryMapTerrainSample.unloaded();
         }
 
         int centerX = (chunkX << 4) + 8;
         int centerZ = (chunkZ << 4) + 8;
-        TerrainPoint center = sampleTerrainPoint(level, centerX, centerZ);
+        TerrainPoint center = sampleTerrainPoint(level, centerX, centerZ, verticalSlice, sliceY);
         List<Integer> colors = new ArrayList<>(acceptedSamples * acceptedSamples);
 
         for (int zIndex = 0; zIndex < acceptedSamples; zIndex++) {
             for (int xIndex = 0; xIndex < acceptedSamples; xIndex++) {
                 int blockX = (chunkX << 4) + Math.min(15, Math.max(0, (xIndex * 16 + 8) / acceptedSamples));
                 int blockZ = (chunkZ << 4) + Math.min(15, Math.max(0, (zIndex * 16 + 8) / acceptedSamples));
-                TerrainPoint point = sampleTerrainPoint(level, blockX, blockZ);
+                TerrainPoint point = sampleTerrainPoint(level, blockX, blockZ, verticalSlice, sliceY);
                 colors.add(point.color());
             }
         }
@@ -319,16 +368,35 @@ public final class TerritoryApi {
     private record TerrainPoint(int color, int surfaceY, String surfaceBlockId) {
     }
 
-    private record TerrainSampleKey(String dimensionId, int chunkX, int chunkZ, int samplesPerChunk) {
+    private record TerrainChunkKey(
+            int serverIdentity,
+            String dimensionId,
+            int chunkX,
+            int chunkZ
+    ) {
     }
 
-    private record CachedTerrainSample(TerritoryMapTerrainSample sample, long gameTime) {
+    private record TerrainSampleKey(
+            TerrainChunkKey chunkKey,
+            int samplesPerChunk,
+            int sliceY
+    ) {
+    }
+
+    private record CachedTerrainSample(
+            TerritoryMapTerrainSample sample,
+            long gameTime,
+            int revision
+    ) {
     }
 
     private static TerritoryMapTerrainSample cachedTerrainSample(TerrainSampleKey key, long gameTime) {
         synchronized (TERRAIN_SAMPLE_CACHE) {
             CachedTerrainSample cached = TERRAIN_SAMPLE_CACHE.get(key);
-            if (cached == null || gameTime - cached.gameTime() > TERRAIN_SAMPLE_CACHE_TTL_TICKS) {
+            int revision = TERRAIN_REVISIONS.getOrDefault(key.chunkKey(), 0);
+            if (cached == null
+                    || cached.revision() != revision
+                    || gameTime - cached.gameTime() > TERRAIN_SAMPLE_CACHE_TTL_TICKS) {
                 return null;
             }
             return cached.sample();
@@ -337,23 +405,81 @@ public final class TerritoryApi {
 
     private static void cacheTerrainSample(TerrainSampleKey key, TerritoryMapTerrainSample sample, long gameTime) {
         synchronized (TERRAIN_SAMPLE_CACHE) {
-            TERRAIN_SAMPLE_CACHE.put(key, new CachedTerrainSample(sample, gameTime));
+            int revision = TERRAIN_REVISIONS.getOrDefault(key.chunkKey(), 0);
+            TERRAIN_SAMPLE_CACHE.put(key, new CachedTerrainSample(sample, gameTime, revision));
         }
     }
 
-    private static TerrainPoint sampleTerrainPoint(ServerLevel level, int x, int z) {
-        int topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-        int surfaceY = Math.max(level.getMinY(), topY - 1);
-        BlockPos surfacePosition = new BlockPos(x, surfaceY, z);
-        BlockState state = level.getBlockState(surfacePosition);
-        var surfaceBlockKey = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        String surfaceBlockId = surfaceBlockKey == null ? "" : surfaceBlockKey.toString();
+    private static TerrainPoint sampleTerrainPoint(
+            ServerLevel level,
+            int x,
+            int z,
+            boolean verticalSlice,
+            int sliceY
+    ) {
+        return verticalSlice
+                ? sampleVerticalSlicePoint(level, x, z, sliceY)
+                : sampleSurfacePoint(level, x, z);
+    }
 
-        return new TerrainPoint(
-                terrainColor(surfaceBlockId, surfaceY, level.getSeaLevel()),
-                surfaceY,
-                surfaceBlockId
-        );
+    private static TerrainPoint sampleSurfacePoint(ServerLevel level, int x, int z) {
+        int topY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+        int startY = Math.max(level.getMinY(), Math.min(level.getMaxY() - 1, topY));
+        int minimumY = Math.max(level.getMinY(), startY - SURFACE_SCAN_DEPTH);
+        return sampleVisiblePoint(level, x, z, startY, minimumY, level.getSeaLevel(), false);
+    }
+
+    private static TerrainPoint sampleVerticalSlicePoint(ServerLevel level, int x, int z, int sliceY) {
+        int startY = Math.max(level.getMinY(), Math.min(level.getMaxY() - 1, sliceY));
+        int minimumY = Math.max(level.getMinY(), startY - SLICE_SCAN_DEPTH);
+        return sampleVisiblePoint(level, x, z, startY, minimumY, startY, true);
+    }
+
+    private static TerrainPoint sampleVisiblePoint(
+            ServerLevel level,
+            int x,
+            int z,
+            int startY,
+            int minimumY,
+            int shadeReferenceY,
+            boolean verticalSlice
+    ) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, startY, z);
+        TerrainPoint fallback = null;
+
+        for (int y = startY; y >= minimumY; y--) {
+            cursor.setY(y);
+            BlockState state = level.getBlockState(cursor);
+            if (state.isAir()) {
+                continue;
+            }
+
+            String blockId = blockId(state);
+            TerrainPoint point = new TerrainPoint(
+                    terrainColor(state, level, cursor, blockId, y, shadeReferenceY, verticalSlice),
+                    y,
+                    blockId
+            );
+            if (fallback == null) {
+                fallback = point;
+            }
+
+            MapColor mapColor = state.getMapColor(level, cursor);
+            if (mapColor != MapColor.NONE || !state.getFluidState().isEmpty()) {
+                return point;
+            }
+        }
+
+        if (fallback != null) {
+            return fallback;
+        }
+
+        return new TerrainPoint(0xFF17191B, startY, "");
+    }
+
+    private static String blockId(BlockState state) {
+        var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return key == null ? "" : key.toString();
     }
 
     private static void publishInfluenceChanged(TerritoryAnchorEvent anchor) {
@@ -376,46 +502,54 @@ public final class TerritoryApi {
         return new BlockPos(anchor.maximumBlockX(), anchor.position().getY(), anchor.maximumBlockZ());
     }
 
-    private static int terrainColor(String blockId, int surfaceY, int seaLevel) {
-        int baseColor = baseTerrainColor(blockId, surfaceY, seaLevel);
-        int shade = Math.max(-26, Math.min(30, (surfaceY - seaLevel) / 3));
+    private static int terrainColor(
+            BlockState state,
+            ServerLevel level,
+            BlockPos position,
+            String blockId,
+            int surfaceY,
+            int shadeReferenceY,
+            boolean verticalSlice
+    ) {
+        MapColor mapColor = state.getMapColor(level, position);
+        int baseColor = mapColor == null || mapColor == MapColor.NONE || mapColor.col == 0
+                ? fallbackTerrainColor(blockId)
+                : mapColor.col;
+        int shade = verticalSlice
+                ? Math.max(-24, Math.min(18, (surfaceY - shadeReferenceY) * 3))
+                : Math.max(-26, Math.min(30, (surfaceY - shadeReferenceY) / 3));
         return 0xFF000000
                 | (shade((baseColor >> 16) & 0xFF, shade) << 16)
                 | (shade((baseColor >> 8) & 0xFF, shade) << 8)
                 | shade(baseColor & 0xFF, shade);
     }
 
-    private static int baseTerrainColor(String blockId, int surfaceY, int seaLevel) {
+    private static int fallbackTerrainColor(String blockId) {
         String id = blockId == null ? "" : blockId;
 
-        if (id.contains("water") || surfaceY < seaLevel - 2) return 0x376E9D;
+        if (id.contains("water")) return 0x376E9D;
         if (id.contains("lava")) return 0xD66A25;
+        if (id.contains("bedrock")) return 0x3A3A3A;
         if (id.contains("powder_snow") || id.contains("snow") || id.contains("ice")) return 0xDDEAF0;
         if (id.contains("red_sand") || id.contains("red_sandstone")) return 0xB85E32;
-        if (id.contains("orange_terracotta")) return 0xA65330;
-        if (id.contains("red_terracotta")) return 0x8D3E35;
-        if (id.contains("brown_terracotta")) return 0x6F4638;
-        if (id.contains("yellow_terracotta")) return 0xB9822F;
-        if (id.contains("white_terracotta")) return 0xC89B7C;
-        if (id.contains("light_gray_terracotta")) return 0x8D7567;
         if (id.contains("terracotta")) return 0x9B6042;
         if (id.contains("sand") || id.contains("sandstone")) return 0xD6C487;
         if (id.contains("gravel")) return 0x817C72;
+        if (id.contains("blackstone") || id.contains("basalt")) return 0x363238;
         if (id.contains("stone") || id.contains("deepslate") || id.contains("ore")) return 0x737066;
-        if (id.contains("coarse_dirt")) return 0x7C5636;
-        if (id.contains("rooted_dirt")) return 0x6B4C34;
         if (id.contains("dirt") || id.contains("mud") || id.contains("podzol")) return 0x6A4B30;
         if (id.contains("log") || id.contains("wood") || id.contains("stem")) return 0x755333;
-        if (id.contains("dead_bush")) return 0x8A6A3B;
         if (id.contains("leaves") || id.contains("moss") || id.contains("vine")) return 0x326E35;
         if (id.contains("grass") || id.contains("fern") || id.contains("flower")) return 0x4D8B39;
         if (id.contains("netherrack") || id.contains("nylium")) return 0x7B2E30;
         if (id.contains("end_stone")) return 0xD7D19A;
+        if (id.contains("glass")) return 0x9CB7C3;
 
-        return 0x4F7F3B;
+        return 0x686864;
     }
 
     private static int shade(int component, int amount) {
         return Math.max(0, Math.min(255, component + amount));
     }
+
 }

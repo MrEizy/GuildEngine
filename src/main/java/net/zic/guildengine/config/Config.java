@@ -452,7 +452,7 @@ public final class Config {
         TERRITORY_MAP_SAMPLES_PER_CHUNK = builder
                 .comment("Maximum terrain samples per chunk used for territory atlas terrain shading.")
                 .translation("config.guildengine.server.territoryMapSamplesPerChunk")
-                .defineInRange("mapSamplesPerChunk", 4, 1, 8);
+                .defineInRange("mapSamplesPerChunk", 16, 1, 16);
 
         builder.pop();
 
