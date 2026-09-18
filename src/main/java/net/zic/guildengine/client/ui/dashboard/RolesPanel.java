@@ -296,7 +296,7 @@ public final class RolesPanel extends DashboardPanel {
                 .filter(this::canManageRole)
                 .map(OrganizationDashboardPayload.RoleView::roleId)
                 .findFirst()
-                .orElse(roles.isEmpty() ? "" : roles.get(0).roleId());
+                .orElse(roles.isEmpty() ? "" : roles.getFirst().roleId());
     }
 
     private Component roleTypeText(OrganizationDashboardPayload.RoleView role) {

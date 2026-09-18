@@ -94,8 +94,6 @@ public record OrganizationDashboardPayload(
     public static final int FEATURE_EMBLEMS = 1 << 5;
 
     public static final int DEFAULT_TERRITORY_MAP_RADIUS = 6;
-    public static final int MIN_TERRITORY_MAP_RADIUS = 3;
-    public static final int MAX_TERRITORY_MAP_RADIUS = 32;
 
     public static final Type<OrganizationDashboardPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(
@@ -318,10 +316,6 @@ public record OrganizationDashboardPayload(
 
     public static OrganizationDashboardPayload syncForPanel(ServerPlayer player, String panelId) {
         return OrganizationDashboardSnapshotFactory.syncForPanel(player, panelId);
-    }
-
-    public static OrganizationDashboardPayload createFor(ServerPlayer player) {
-        return OrganizationDashboardSnapshotFactory.createFor(player);
     }
 
     public OrganizationDashboardPayload retainingTerritoryMapFrom(OrganizationDashboardPayload previous) {

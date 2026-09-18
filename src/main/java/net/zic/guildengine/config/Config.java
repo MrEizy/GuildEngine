@@ -507,7 +507,7 @@ public final class Config {
     }
 
     private static boolean isValidTierDisplayName(Object value) {
-        return value instanceof String entry && !entry.strip().isEmpty() && entry.strip().length() <= 48;
+        return value instanceof String entry && !entry.isBlank() && entry.strip().length() <= 48;
     }
 
     private static boolean isValidUpgradeItemId(Object value) {
@@ -522,7 +522,7 @@ public final class Config {
     }
 
     private static boolean isValidTreasuryCategoryDisplayName(Object value) {
-        return value instanceof String entry && !entry.strip().isEmpty() && entry.strip().length() <= 32;
+        return value instanceof String entry && !entry.isBlank() && entry.strip().length() <= 32;
     }
 
     private static boolean isValidTreasuryCategoryTags(Object value) {
@@ -564,7 +564,7 @@ public final class Config {
         String[] parts = entry.split("\\|", -1);
         if (parts.length != 10
                 || !parts[0].strip().matches("[a-z0-9_-]{1,32}")
-                || parts[1].strip().isEmpty()
+                || parts[1].isBlank()
                 || parts[1].strip().length() > 48) {
             return false;
         }
