@@ -1,12 +1,10 @@
 package net.zic.guildengine.network.payload;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.zic.guildengine.api.territory.TerritoryInfluenceContext;
+import net.zic.guildengine.api.territory.TerritoryRelationship;
 import net.zic.guildengine.api.territory.map.TerritoryMapApi;
 import net.zic.guildengine.api.territory.map.TerritoryMapQuery;
-import net.zic.guildengine.data.GuildEngineSavedData;
 import net.zic.guildengine.features.territory.TerritoryAnchor;
 import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.features.territory.map.TerritoryMapDimensionAccess;
@@ -17,6 +15,7 @@ import net.zic.guildengine.service.organization.OrganizationServices;
 import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,53 +42,66 @@ public final class GuildMapOverlaySnapshotFactory {
         int radius = GuildEngineGuardrails.clampTerritoryMapRadius(request.radius());
         int centerChunkX = request.centerChunkX();
         int centerChunkZ = request.centerChunkZ();
-        int sampleY = Math.max(level.getMinY(), Math.min(level.getMaxY() - 1, player.blockPosition().getY()));
-        TerritoryManager.InfluenceQuery influenceQuery = territoryManager.createInfluenceQuery(level, player.getUUID());
+        int minimumChunkX = centerChunkX - radius;
+        int maximumChunkX = centerChunkX + radius;
+        int minimumChunkZ = centerChunkZ - radius;
+        int maximumChunkZ = centerChunkZ + radius;
+        UUID viewerOrganizationId = viewerOrganization.map(Organization::id).orElse(null);
         Map<UUID, OrganizationDashboardPayload.EmblemView> emblemCache = new HashMap<>();
-        List<GuildMapOverlayPayload.ChunkOverlayView> chunks = new ArrayList<>();
+        Map<UUID, TerritoryRelationship> relationshipCache = new HashMap<>();
 
-        for (int chunkZ = centerChunkZ - radius; chunkZ <= centerChunkZ + radius; chunkZ++) {
-            for (int chunkX = centerChunkX - radius; chunkX <= centerChunkX + radius; chunkX++) {
-                if (!explorationManager.isExplored(player, dimensionId, chunkX, chunkZ)) {
-                    continue;
-                }
-                List<TerritoryInfluenceContext> influences = influenceQuery.findInfluencesAt(
-                        new BlockPos(chunkX << 4, sampleY, chunkZ << 4)
-                );
-                if (influences.isEmpty()) {
-                    continue;
-                }
+        List<AnchorOverlay> anchors = territoryManager.findAnchorsIntersecting(
+                        dimensionId,
+                        minimumChunkX,
+                        maximumChunkX,
+                        minimumChunkZ,
+                        maximumChunkZ
+                ).stream()
+                .map(anchor -> overlayFor(anchor, player, territoryManager, services, emblemCache, relationshipCache))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .toList();
 
-                TerritoryInfluenceContext primary = influences.getFirst();
-                OrganizationDashboardPayload.EmblemView emblem = emblemCache.computeIfAbsent(
-                        primary.organizationId(),
-                        organizationId -> services.organizations().findOrganizationById(organizationId)
-                                .map(organization -> OrganizationDashboardPayload.EmblemView.from(organization.emblem()))
-                                .orElse(OrganizationDashboardPayload.EmblemView.defaultView())
-                );
-                chunks.add(new GuildMapOverlayPayload.ChunkOverlayView(
-                        chunkX,
-                        chunkZ,
-                        primary.viewerRelationship().name(),
-                        primary.organizationName(),
-                        primary.anchorName(),
-                        primary.anchorId().toString(),
-                        primary.tier(),
-                        influences.size(),
-                        influences.stream().map(TerritoryInfluenceContext::organizationId).distinct().count() > 1L,
-                        influenceStrength(chunkX, chunkZ, primary.centerChunkX(), primary.centerChunkZ(), primary.radiusChunks()),
-                        emblem
-                ));
+        Map<Long, List<AnchorOverlay>> influencesByChunk = new HashMap<>();
+        for (AnchorOverlay overlay : anchors) {
+            TerritoryAnchor anchor = overlay.anchor();
+            boolean ownTerritory = viewerOrganizationId != null && viewerOrganizationId.equals(anchor.organizationId());
+            int fromX = Math.max(minimumChunkX, anchor.minimumChunkX());
+            int toX = Math.min(maximumChunkX, anchor.maximumChunkX());
+            int fromZ = Math.max(minimumChunkZ, anchor.minimumChunkZ());
+            int toZ = Math.min(maximumChunkZ, anchor.maximumChunkZ());
+
+            for (int chunkZ = fromZ; chunkZ <= toZ; chunkZ++) {
+                for (int chunkX = fromX; chunkX <= toX; chunkX++) {
+                    if (!ownTerritory && !explorationManager.isExplored(player, dimensionId, chunkX, chunkZ)) {
+                        continue;
+                    }
+                    influencesByChunk
+                            .computeIfAbsent(chunkKey(chunkX, chunkZ), ignored -> new ArrayList<>())
+                            .add(overlay);
+                }
             }
         }
 
-        List<GuildMapOverlayPayload.StandardView> standards = GuildEngineSavedData.get(player.level().getServer())
-                .territoryAnchors()
-                .stream()
-                .filter(anchor -> dimensionId.equals(anchor.dimensionId()))
-                .filter(anchor -> within(anchor, centerChunkX, centerChunkZ, radius))
-                .filter(anchor -> explorationManager.isExplored(player, dimensionId, anchor.x() >> 4, anchor.z() >> 4))
-                .map(anchor -> standardView(anchor, level, player, territoryManager, services, emblemCache))
+        List<GuildMapOverlayPayload.ChunkOverlayView> chunks = influencesByChunk.entrySet().stream()
+                .sorted(Comparator
+                        .comparingInt((Map.Entry<Long, List<AnchorOverlay>> entry) -> chunkZ(entry.getKey()))
+                        .thenComparingInt(entry -> chunkX(entry.getKey())))
+                .map(entry -> chunkView(chunkX(entry.getKey()), chunkZ(entry.getKey()), entry.getValue()))
+                .toList();
+
+        List<GuildMapOverlayPayload.StandardView> standards = anchors.stream()
+                .filter(overlay -> {
+                    TerritoryAnchor anchor = overlay.anchor();
+                    boolean own = viewerOrganizationId != null && viewerOrganizationId.equals(anchor.organizationId());
+                    return own || explorationManager.isExplored(
+                            player,
+                            dimensionId,
+                            anchor.centerChunk().x(),
+                            anchor.centerChunk().z()
+                    );
+                })
+                .map(GuildMapOverlaySnapshotFactory::standardView)
                 .toList();
 
         List<OrganizationDashboardPayload.TerritoryMapWaypointView> waypoints = TerritoryMapWaypointManager
@@ -145,48 +157,70 @@ public final class GuildMapOverlaySnapshotFactory {
         );
     }
 
-    private static GuildMapOverlayPayload.StandardView standardView(
+    private static Optional<AnchorOverlay> overlayFor(
             TerritoryAnchor anchor,
-            ServerLevel level,
-            ServerPlayer viewer,
+            ServerPlayer player,
             TerritoryManager territoryManager,
             OrganizationServices services,
-            Map<UUID, OrganizationDashboardPayload.EmblemView> emblemCache
+            Map<UUID, OrganizationDashboardPayload.EmblemView> emblemCache,
+            Map<UUID, TerritoryRelationship> relationshipCache
     ) {
-        TerritoryInfluenceContext context = territoryManager.findInfluencesAt(level, anchor.position(), viewer.getUUID())
-                .stream()
-                .filter(influence -> influence.anchorId().equals(anchor.id()))
-                .findFirst()
-                .orElse(null);
-        Organization organization = services.organizations().findOrganizationById(anchor.organizationId()).orElse(null);
+        Optional<Organization> organization = services.organizations().findOrganizationById(anchor.organizationId());
+        if (organization.isEmpty()) {
+            return Optional.empty();
+        }
+        TerritoryRelationship relationship = relationshipCache.computeIfAbsent(
+                anchor.organizationId(),
+                organizationId -> territoryManager.relationshipFor(organizationId, player.getUUID())
+        );
         OrganizationDashboardPayload.EmblemView emblem = emblemCache.computeIfAbsent(
                 anchor.organizationId(),
-                organizationId -> organization == null
-                        ? OrganizationDashboardPayload.EmblemView.defaultView()
-                        : OrganizationDashboardPayload.EmblemView.from(organization.emblem())
+                ignored -> OrganizationDashboardPayload.EmblemView.from(organization.get().emblem())
         );
+        return Optional.of(new AnchorOverlay(anchor, organization.get().name(), relationship, emblem));
+    }
 
+    private static GuildMapOverlayPayload.ChunkOverlayView chunkView(
+            int chunkX,
+            int chunkZ,
+            List<AnchorOverlay> influences
+    ) {
+        AnchorOverlay primary = influences.getFirst();
+        TerritoryAnchor anchor = primary.anchor();
+        long organizationCount = influences.stream()
+                .map(value -> value.anchor().organizationId())
+                .distinct()
+                .limit(2)
+                .count();
+        return new GuildMapOverlayPayload.ChunkOverlayView(
+                chunkX,
+                chunkZ,
+                primary.relationship().name(),
+                primary.organizationName(),
+                anchor.displayName(),
+                anchor.id().toString(),
+                anchor.tierLevel(),
+                influences.size(),
+                organizationCount > 1L,
+                influenceStrength(chunkX, chunkZ, anchor.centerChunk().x(), anchor.centerChunk().z(), anchor.radiusChunks()),
+                primary.emblem()
+        );
+    }
+
+    private static GuildMapOverlayPayload.StandardView standardView(AnchorOverlay overlay) {
+        TerritoryAnchor anchor = overlay.anchor();
         return new GuildMapOverlayPayload.StandardView(
                 anchor.id().toString(),
                 anchor.displayName(),
-                organization == null ? "" : organization.name(),
-                context == null ? "NONE" : context.viewerRelationship().name(),
+                overlay.organizationName(),
+                overlay.relationship().name(),
                 anchor.x(),
                 anchor.y(),
                 anchor.z(),
                 anchor.tierLevel(),
                 anchor.radiusChunks(),
-                emblem
+                overlay.emblem()
         );
-    }
-
-    private static boolean within(TerritoryAnchor anchor, int centerChunkX, int centerChunkZ, int radius) {
-        int chunkX = anchor.x() >> 4;
-        int chunkZ = anchor.z() >> 4;
-        return chunkX >= centerChunkX - radius
-                && chunkX <= centerChunkX + radius
-                && chunkZ >= centerChunkZ - radius
-                && chunkZ <= centerChunkZ + radius;
     }
 
     private static int influenceStrength(int chunkX, int chunkZ, int anchorChunkX, int anchorChunkZ, int radius) {
@@ -197,5 +231,25 @@ public final class GuildMapOverlaySnapshotFactory {
         }
         double normalized = 1.0D - distance / (acceptedRadius + 1.0D);
         return Math.max(0, Math.min(1000, (int) Math.round(normalized * 1000.0D)));
+    }
+
+    private static long chunkKey(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
+    }
+
+    private static int chunkX(long key) {
+        return (int) (key >> 32);
+    }
+
+    private static int chunkZ(long key) {
+        return (int) key;
+    }
+
+    private record AnchorOverlay(
+            TerritoryAnchor anchor,
+            String organizationName,
+            TerritoryRelationship relationship,
+            OrganizationDashboardPayload.EmblemView emblem
+    ) {
     }
 }

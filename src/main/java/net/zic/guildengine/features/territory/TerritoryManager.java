@@ -92,6 +92,31 @@ public final class TerritoryManager {
                 .toList();
     }
 
+    public List<TerritoryAnchor> findAnchorsIntersecting(
+            String dimensionId,
+            int minimumChunkX,
+            int maximumChunkX,
+            int minimumChunkZ,
+            int maximumChunkZ
+    ) {
+        return data.findTerritoryAnchorsIntersecting(
+                        dimensionId,
+                        minimumChunkX,
+                        maximumChunkX,
+                        minimumChunkZ,
+                        maximumChunkZ
+                ).stream()
+                .sorted(PRIMARY_INFLUENCE_ORDER)
+                .toList();
+    }
+
+    public TerritoryRelationship relationshipFor(UUID controllingOrganizationId, UUID viewerPlayerId) {
+        Optional<Organization> organization = data.findById(controllingOrganizationId);
+        return organization
+                .map(value -> resolveRelationship(value, viewerOrganizationId(viewerPlayerId)))
+                .orElse(TerritoryRelationship.UNAFFILIATED);
+    }
+
     public Optional<TerritoryAnchor> findInfluencingAnchor(ServerLevel level, BlockPos position) {
         return findInfluencingAnchors(level, position).stream().findFirst();
     }
@@ -569,7 +594,7 @@ public final class TerritoryManager {
     private void refreshOrganization(Organization organization) {
         Set<UUID> targets = new LinkedHashSet<>();
         OrganizationDashboardSync.addOrganizationMembers(targets, organization);
-        OrganizationDashboardSync.silentlyRefreshOnlinePlayersWithTerritoryMap(server, targets);
+        OrganizationDashboardSync.silentlyRefreshOnlinePlayersTerritoryPanel(server, targets);
     }
 
     private static ChunkPos chunkAt(BlockPos position) {

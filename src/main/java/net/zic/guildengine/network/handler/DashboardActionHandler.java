@@ -19,7 +19,6 @@ import net.zic.guildengine.organization.tier.OrganizationTierManager;
 import net.zic.guildengine.features.territory.TerritoryManager;
 import net.zic.guildengine.features.territory.map.TerritoryMapWaypointManager;
 import net.zic.guildengine.features.treasury.TreasuryManager;
-import net.zic.guildengine.util.GuildEngineGuardrails;
 
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -27,7 +26,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import static net.zic.guildengine.network.handler.ServerPayloadSupport.tryParseUuid;
-import static net.zic.guildengine.network.payload.DashboardActionPayload.requestTerritoryStandard;
 
 public final class DashboardActionHandler {
 
@@ -217,14 +215,7 @@ public final class DashboardActionHandler {
             }
         }
 
-        OrganizationDashboardSync.silentlyRefreshTerritoryMap(
-                player,
-                net.zic.guildengine.features.territory.TerritoryManager.dimensionId(player.level()),
-                mapWindow[0],
-                mapWindow[1],
-                GuildEngineGuardrails.clampTerritoryMapRadius(mapWindow[2]),
-                0L
-        );
+        OrganizationDashboardSync.silentlyRefreshPanel(player, "territory");
     }
 
     private static void createTerritoryWaypoint(

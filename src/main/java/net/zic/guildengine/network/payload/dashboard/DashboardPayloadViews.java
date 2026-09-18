@@ -1,42 +1,29 @@
 package net.zic.guildengine.network.payload.dashboard;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.zic.guildengine.config.Config;
 import net.zic.guildengine.features.activity.OrganizationActivityLogEntry;
-import net.zic.guildengine.api.territory.TerritoryApi;
-import net.zic.guildengine.api.territory.TerritoryInfluenceContext;
-import net.zic.guildengine.api.territory.TerritoryMapTerrainSample;
 import net.zic.guildengine.features.chat.OrganizationChatMessage;
 import net.zic.guildengine.features.mission.MissionObjective;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.ActivityLogView;
-import net.zic.guildengine.network.payload.OrganizationDashboardPayload.EmblemView;
-import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TerritoryMapChunkView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryCategoryView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TreasuryStackView;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload.TierView;
 import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationInvitation;
-import net.zic.guildengine.organization.OrganizationManager;
 import net.zic.guildengine.organization.OrganizationMember;
 import net.zic.guildengine.organization.OrganizationRole;
 import net.zic.guildengine.organization.tier.OrganizationTierCatalog;
 import net.zic.guildengine.organization.tier.OrganizationTierDefinition;
-import net.zic.guildengine.features.territory.TerritoryManager;
-import net.zic.guildengine.features.territory.map.TerritoryMapExplorationManager;
 import net.zic.guildengine.features.treasury.TreasuryCategoryCatalog;
 import net.zic.guildengine.features.treasury.TreasuryCategoryDefinition;
-import net.zic.guildengine.util.GuildEngineProfiler;
 import net.zic.guildengine.util.GuildEngineGuardrails;
 import net.zic.guildengine.util.PlayerInventorySlots;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.FEATURE_ALLIANCES;
@@ -45,8 +32,7 @@ import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.F
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.FEATURE_MISSIONS;
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.FEATURE_TERRITORY;
 import static net.zic.guildengine.network.payload.OrganizationDashboardPayload.FEATURE_TREASURY;
-
-public final class DashboardPayloadViews {
+final class DashboardPayloadViews {
 
     private DashboardPayloadViews() {
     }
@@ -195,127 +181,6 @@ public final class DashboardPayloadViews {
         return "";
     }
 
-    public static List<TerritoryMapChunkView> createTerritoryMap(
-            ServerPlayer player,
-            ServerLevel serverLevel,
-            TerritoryManager territoryManager,
-            OrganizationManager manager,
-            TerritoryMapExplorationManager explorationManager,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius
-    ) {
-        List<TerritoryMapChunkView> cells = new ArrayList<>();
-        Map<UUID, EmblemView> emblemCache = new HashMap<>();
-        String dimensionId = TerritoryManager.dimensionId(serverLevel);
-        String playerDimensionId = TerritoryManager.dimensionId(player.level());
-        TerritoryManager.InfluenceQuery influenceQuery =
-                territoryManager.createInfluenceQuery(serverLevel, player.getUUID());
-        int sampleY = Math.max(serverLevel.getMinY(), Math.min(serverLevel.getMaxY() - 1, player.blockPosition().getY()));
-        int playerChunkX = player.blockPosition().getX() >> 4;
-        int playerChunkZ = player.blockPosition().getZ() >> 4;
-
-        for (int relativeZ = -radius; relativeZ <= radius; relativeZ++) {
-            for (int relativeX = -radius; relativeX <= radius; relativeX++) {
-                int chunkX = centerChunkX + relativeX;
-                int chunkZ = centerChunkZ + relativeZ;
-                boolean explored = explorationManager.isExplored(player, dimensionId, chunkX, chunkZ);
-                boolean playerChunk = dimensionId.equals(playerDimensionId)
-                        && chunkX == playerChunkX
-                        && chunkZ == playerChunkZ;
-                TerritoryMapTerrainSample terrain = explored
-                        ? TerritoryApi.sampleTerrainForMap(
-                                serverLevel,
-                                chunkX,
-                                chunkZ,
-                                mapSamplesPerChunk(radius)
-                        )
-                        : TerritoryMapTerrainSample.unloaded();
-
-                List<TerritoryInfluenceContext> influences = influenceQuery.findInfluencesAt(
-                        new BlockPos(chunkX << 4, sampleY, chunkZ << 4)
-                );
-
-                if (influences.isEmpty()) {
-                    cells.add(TerritoryMapChunkView.empty(
-                            chunkX,
-                            chunkZ,
-                            explored,
-                            terrain.argbColor(),
-                            terrain.height(),
-                            terrain.surfaceBlockId(),
-                            terrain.loaded(),
-                            terrain.pixelColors(),
-                            playerChunk
-                    ));
-                    continue;
-                }
-
-                TerritoryInfluenceContext context = influences.getFirst();
-                int anchorChunkX = context.anchorPosition().getX() >> 4;
-                int anchorChunkZ = context.anchorPosition().getZ() >> 4;
-
-                EmblemView controllingEmblem = emblemCache.computeIfAbsent(
-                        context.organizationId(),
-                        organizationId -> manager.findOrganizationById(organizationId)
-                                .map(organization -> EmblemView.from(organization.emblem()))
-                                .orElse(EmblemView.defaultView())
-                );
-
-                cells.add(new TerritoryMapChunkView(
-                        chunkX,
-                        chunkZ,
-                        explored,
-                        terrain.argbColor(),
-                        terrain.height(),
-                        terrain.surfaceBlockId(),
-                        terrain.loaded(),
-                        terrain.pixelColors(),
-                        context.viewerRelationship().name(),
-                        context.organizationName(),
-                        context.anchorName(),
-                        context.anchorId().toString(),
-                        anchorChunkX,
-                        anchorChunkZ,
-                        chunkX == anchorChunkX && chunkZ == anchorChunkZ,
-                        context.tier(),
-                        influences.size(),
-                        influences.stream().map(TerritoryInfluenceContext::organizationId).distinct().count() > 1L,
-                        influenceStrength(chunkX, chunkZ, anchorChunkX, anchorChunkZ, context.radiusChunks()),
-                        playerChunk,
-                        controllingEmblem
-                ));
-            }
-        }
-
-        return List.copyOf(cells);
-    }
-
-    public static List<TerritoryMapChunkView> createProfiledTerritoryMap(
-            ServerPlayer player,
-            ServerLevel serverLevel,
-            TerritoryManager territoryManager,
-            OrganizationManager manager,
-            TerritoryMapExplorationManager explorationManager,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius
-    ) {
-        return GuildEngineProfiler.measure(
-                "territory_map_payload",
-                () -> createTerritoryMap(
-                        player,
-                        serverLevel,
-                        territoryManager,
-                        manager,
-                        explorationManager,
-                        centerChunkX,
-                        centerChunkZ,
-                        radius
-                )
-        );
-    }
-
     public static int createFeatureFlags() {
         int flags = 0;
 
@@ -329,35 +194,5 @@ public final class DashboardPayloadViews {
         return flags;
     }
 
-    private static int influenceStrength(
-            int chunkX,
-            int chunkZ,
-            int anchorChunkX,
-            int anchorChunkZ,
-            int radius
-    ) {
-        int acceptedRadius = Math.max(0, radius);
-        int distance = Math.max(
-                Math.abs(chunkX - anchorChunkX),
-                Math.abs(chunkZ - anchorChunkZ)
-        );
-        if (acceptedRadius == 0) {
-            return distance == 0 ? 1000 : 0;
-        }
-        double normalized = 1.0D - distance / (acceptedRadius + 1.0D);
-        return Math.max(0, Math.min(1000, (int) Math.round(normalized * 1000.0D)));
-    }
 
-    private static int mapSamplesPerChunk(int radius) {
-        if (radius <= 6) {
-            return GuildEngineGuardrails.territoryMapSamplesPerChunk(16);
-        }
-        if (radius <= 12) {
-            return GuildEngineGuardrails.territoryMapSamplesPerChunk(8);
-        }
-        if (radius <= 22) {
-            return GuildEngineGuardrails.territoryMapSamplesPerChunk(4);
-        }
-        return GuildEngineGuardrails.territoryMapSamplesPerChunk(2);
-    }
 }

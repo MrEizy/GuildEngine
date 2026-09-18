@@ -223,6 +223,22 @@ public final class GuildEngineSavedData extends SavedData {
         return territoryInfluenceIndex.findInfluencingAnchors(dimensionId, chunk);
     }
 
+    public List<TerritoryAnchor> findTerritoryAnchorsIntersecting(
+            String dimensionId,
+            int minimumChunkX,
+            int maximumChunkX,
+            int minimumChunkZ,
+            int maximumChunkZ
+    ) {
+        return territoryInfluenceIndex.findIntersectingAnchors(
+                dimensionId,
+                minimumChunkX,
+                maximumChunkX,
+                minimumChunkZ,
+                maximumChunkZ
+        );
+    }
+
     public boolean beginMissionExpirationSweep(UUID organizationId, long sweepWindow) {
         Long previous = missionExpirationSweepWindows.put(organizationId, sweepWindow);
         return previous == null || previous.longValue() != sweepWindow;

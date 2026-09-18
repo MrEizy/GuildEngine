@@ -11,7 +11,6 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 
-
 public final class OrganizationDashboardSync {
 
     private OrganizationDashboardSync() {
@@ -42,38 +41,6 @@ public final class OrganizationDashboardSync {
         );
     }
 
-    public static void silentlyRefreshTerritoryMap(
-            ServerPlayer player,
-            String dimensionId,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius,
-            long requestId
-    ) {
-        PacketDistributor.sendToPlayer(
-                player,
-                OrganizationDashboardPayload.syncForTerritoryMap(
-                        player,
-                        dimensionId,
-                        centerChunkX,
-                        centerChunkZ,
-                        radius,
-                        requestId
-                )
-        );
-    }
-
-    public static void silentlyRefreshTerritoryMap(ServerPlayer player) {
-        silentlyRefreshTerritoryMap(
-                player,
-                net.zic.guildengine.features.territory.TerritoryManager.dimensionId(player.level()),
-                player.blockPosition().getX() >> 4,
-                player.blockPosition().getZ() >> 4,
-                OrganizationDashboardPayload.DEFAULT_TERRITORY_MAP_RADIUS,
-                0L
-        );
-    }
-
     public static void silentlyRefreshOnlinePlayers(
             MinecraftServer server,
             Collection<UUID> playerIds
@@ -87,7 +54,7 @@ public final class OrganizationDashboardSync {
         }
     }
 
-    public static void silentlyRefreshOnlinePlayersWithTerritoryMap(
+    public static void silentlyRefreshOnlinePlayersTerritoryPanel(
             MinecraftServer server,
             Collection<UUID> playerIds
     ) {

@@ -13,6 +13,7 @@ import net.zic.guildengine.client.map.GuildMapOverlayState;
 import net.zic.guildengine.client.map.GuildMapSession;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
 import net.zic.guildengine.client.ui.map.layer.GuildMapGridLayer;
+import net.zic.guildengine.client.ui.map.layer.GuildMapInfluenceLayer;
 import net.zic.guildengine.client.ui.map.layer.GuildMapMarkerLayer;
 import net.zic.guildengine.client.ui.map.layer.GuildMapPlayerLayer;
 import net.zic.guildengine.client.ui.map.layer.GuildMapStandardLayer;
@@ -26,6 +27,7 @@ public final class GuildMapCanvas extends RenderableElement {
     private static final List<GuildMapLayer> LAYERS = List.of(
             new GuildMapTerrainLayer(),
             new GuildMapTerritoryLayer(),
+            new GuildMapInfluenceLayer(),
             new GuildMapGridLayer(),
             new GuildMapStandardLayer(),
             new GuildMapMarkerLayer(),

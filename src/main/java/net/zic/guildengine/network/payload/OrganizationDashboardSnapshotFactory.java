@@ -25,24 +25,6 @@ public final class OrganizationDashboardSnapshotFactory {
         return DashboardPayloadAssembler.create(DashboardPayloadRequest.syncPanel(player, panelId));
     }
 
-    public static OrganizationDashboardPayload syncForTerritoryMap(
-            ServerPlayer player,
-            String dimensionId,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius,
-            long requestId
-    ) {
-        return DashboardPayloadAssembler.create(DashboardPayloadRequest.territoryMap(
-                player,
-                dimensionId,
-                centerChunkX,
-                centerChunkZ,
-                radius,
-                requestId
-        ));
-    }
-
     public static OrganizationDashboardPayload createFor(ServerPlayer player) {
         return openFor(player);
     }

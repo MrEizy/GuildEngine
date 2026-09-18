@@ -10,7 +10,7 @@ import java.util.Map;
 public final class GuildMapOverlayState {
 
     private static final long MIN_REQUEST_INTERVAL_NANOS = 750_000_000L;
-    private static final long PERIODIC_REFRESH_NANOS = 5_000_000_000L;
+    private static final long PERIODIC_REFRESH_NANOS = 10_000_000_000L;
     private static GuildMapOverlayPayload payload;
     private static Map<Long, GuildMapOverlayPayload.ChunkOverlayView> chunkIndex = Map.of();
     private static long nextRequestId = 1L;
@@ -19,6 +19,7 @@ public final class GuildMapOverlayState {
     private static int requestedCenterChunkZ = Integer.MIN_VALUE;
     private static int requestedRadius;
     private static String requestedDimension = "";
+    private static boolean invalidated;
 
     private GuildMapOverlayState() {
     }
@@ -33,6 +34,7 @@ public final class GuildMapOverlayState {
             index.put(chunkKey(chunk.chunkX(), chunk.chunkZ()), chunk);
         }
         chunkIndex = Map.copyOf(index);
+        invalidated = false;
     }
 
     public static synchronized GuildMapOverlayPayload payload() {
@@ -41,6 +43,10 @@ public final class GuildMapOverlayState {
 
     public static synchronized GuildMapOverlayPayload.ChunkOverlayView chunkAt(int chunkX, int chunkZ) {
         return chunkIndex.get(chunkKey(chunkX, chunkZ));
+    }
+
+    public static synchronized void invalidate() {
+        invalidated = true;
     }
 
     public static synchronized void requestIfNeeded(
@@ -66,7 +72,8 @@ public final class GuildMapOverlayState {
         boolean expanded = desiredRadius > requestedRadius;
         boolean stale = now - lastRequestNanos >= PERIODIC_REFRESH_NANOS;
 
-        if (!(missing || moved || expanded || stale) || now - lastRequestNanos < MIN_REQUEST_INTERVAL_NANOS) {
+        if (!(invalidated || missing || moved || expanded || stale)
+                || now - lastRequestNanos < MIN_REQUEST_INTERVAL_NANOS) {
             return;
         }
 
@@ -76,6 +83,7 @@ public final class GuildMapOverlayState {
         requestedCenterChunkZ = centerChunkZ;
         requestedRadius = desiredRadius;
         lastRequestNanos = now;
+        invalidated = false;
         ClientPacketDistributor.sendToServer(new GuildMapOverlayRequestPayload(
                 dimensionId,
                 centerChunkX,
@@ -94,6 +102,7 @@ public final class GuildMapOverlayState {
         requestedCenterChunkZ = Integer.MIN_VALUE;
         requestedRadius = 0;
         requestedDimension = "";
+        invalidated = false;
     }
 
     private static long chunkKey(int x, int z) {

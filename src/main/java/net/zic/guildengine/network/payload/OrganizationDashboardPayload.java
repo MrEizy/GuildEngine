@@ -320,24 +320,6 @@ public record OrganizationDashboardPayload(
         return OrganizationDashboardSnapshotFactory.syncForPanel(player, panelId);
     }
 
-    public static OrganizationDashboardPayload syncForTerritoryMap(
-            ServerPlayer player,
-            String dimensionId,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius,
-            long requestId
-    ) {
-        return OrganizationDashboardSnapshotFactory.syncForTerritoryMap(
-                player,
-                dimensionId,
-                centerChunkX,
-                centerChunkZ,
-                radius,
-                requestId
-        );
-    }
-
     public static OrganizationDashboardPayload createFor(ServerPlayer player) {
         return OrganizationDashboardSnapshotFactory.createFor(player);
     }

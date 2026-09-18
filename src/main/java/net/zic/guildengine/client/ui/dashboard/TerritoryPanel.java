@@ -59,6 +59,26 @@ public final class TerritoryPanel extends DashboardPanel {
         addChild(new GEText(frame, 18, 39, 420, 12,
                 Component.translatable("gui.guildengine.territory.map_open_hint"), GuildEngineTheme.TEXT_MUTED, 0.80f));
 
+        boolean mayManage = payload.viewerHasPermission(OrganizationPermission.CLAIM_TERRITORY);
+        boolean atStandardLimit = payload.maximumTerritoryFlags() > 0
+                && payload.territoryAnchors().size() >= payload.maximumTerritoryFlags();
+        String getStandardKey = !mayManage
+                ? "gui.guildengine.territory.get_standard.no_permission"
+                : atStandardLimit
+                ? "gui.guildengine.territory.get_standard.limit"
+                : "gui.guildengine.territory.get_standard";
+        GEButton getStandard = new GEButton(
+                frame,
+                486,
+                31,
+                130,
+                24,
+                Component.translatable(getStandardKey),
+                () -> ClientPacketDistributor.sendToServer(DashboardActionPayload.requestTerritoryStandard())
+        );
+        getStandard.setDisabled(!mayManage || atStandardLimit);
+        addChild(getStandard);
+
         selectedAnchorId = chooseInitialAnchor(payload, initialSelectedAnchorId);
         anchorList = new ScrollableTerritoryAnchorList(
                 frame,

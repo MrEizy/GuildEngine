@@ -65,28 +65,6 @@ public record DashboardPayloadRequest(
         );
     }
 
-    public static DashboardPayloadRequest territoryMap(
-            ServerPlayer player,
-            String dimensionId,
-            int centerChunkX,
-            int centerChunkZ,
-            int radius,
-            long requestId
-    ) {
-        return new DashboardPayloadRequest(
-                player,
-                false,
-                DashboardPanelId.TERRITORY,
-                dimensionId,
-                centerChunkX,
-                centerChunkZ,
-                clampTerritoryMapRadius(radius),
-                Math.max(0L, requestId),
-                true,
-                true
-        );
-    }
-
     public DashboardPayloadRequest {
         panelId = panelSpecific || openScreen
                 ? DashboardPanelId.normalize(panelId)

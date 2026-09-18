@@ -38,6 +38,7 @@ public final class GuildEngineClientPayloadHandler {
             OrganizationDashboardPayload payload,
             IPayloadContext context
     ) {
+        GuildMapOverlayState.invalidate();
         Minecraft minecraft = Minecraft.getInstance();
 
         if (minecraft.screen instanceof OrganizationDashboardScreen dashboard) {

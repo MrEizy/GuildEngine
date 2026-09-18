@@ -2,14 +2,24 @@ package net.zic.guildengine.client.ui.map;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
+import net.lucent.easygui.gui.events.EasyEvents;
+import net.lucent.easygui.gui.events.type.EasyEvent;
+import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.widgets.GEButton;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public final class GuildMapRoot extends RenderableElement {
 
-    private static final int HUD_HEIGHT = 28;
+    private static final int SINGLE_ROW_HEIGHT = 28;
+    private static final int STACKED_HEIGHT = 56;
     private static final int BUTTON_HEIGHT = 20;
-    private static final int BUTTON_GAP = 4;
+    private static final int NORMAL_BUTTON_GAP = 4;
+    private static final int COMPACT_BUTTON_GAP = 2;
+    private static final int STACK_THRESHOLD = 780;
+    private static final int COMPACT_THRESHOLD = 520;
 
     private final GuildMapCanvas canvas;
     private final GuildMapHud hud;
@@ -20,19 +30,19 @@ public final class GuildMapRoot extends RenderableElement {
     private final GEButton standardsButton;
     private final GEButton markersButton;
     private final GEButton gridButton;
+    private final Map<GEButton, Runnable> buttonActions = new LinkedHashMap<>();
+    private final Map<GEButton, ButtonBounds> buttonBounds = new LinkedHashMap<>();
 
     public GuildMapRoot(UIFrame frame, int width, int height) {
         super(frame, 0, 0);
         setWidth(width);
         setHeight(height);
 
-        canvas = new GuildMapCanvas(frame, 0, HUD_HEIGHT, width, Math.max(1, height - HUD_HEIGHT));
-        hud = new GuildMapHud(frame, width, HUD_HEIGHT, canvas);
+        canvas = new GuildMapCanvas(frame, 0, SINGLE_ROW_HEIGHT, width, Math.max(1, height - SINGLE_ROW_HEIGHT));
+        hud = new GuildMapHud(frame, width, SINGLE_ROW_HEIGHT, canvas);
 
-        centerButton = new GEButton(frame, 0, 4, 54, BUTTON_HEIGHT,
-                Component.translatable("gui.guildengine.map.center"), canvas::recenterOnPlayer);
-        dimensionButton = new GEButton(frame, 0, 4, 72, BUTTON_HEIGHT,
-                Component.translatable("gui.guildengine.map.dimension"), canvas::cycleDimension);
+        centerButton = actionButton(frame, 54, "gui.guildengine.map.center", canvas::recenterOnPlayer);
+        dimensionButton = actionButton(frame, 72, "gui.guildengine.map.dimension", canvas::cycleDimension);
         territoriesButton = toggleButton(frame, 72, "gui.guildengine.map.layer.territories", true,
                 selected -> canvas.context().setShowTerritories(selected));
         influenceButton = toggleButton(frame, 68, "gui.guildengine.map.layer.influence", true,
@@ -55,6 +65,7 @@ public final class GuildMapRoot extends RenderableElement {
         addChild(standardsButton);
         addChild(markersButton);
         addChild(gridButton);
+        addEventListener(EasyEvents.GLOBAL_MOUSE_DOWN_EVENT, this::onGlobalMouseDown);
         resizeTo(width, height);
     }
 
@@ -64,46 +75,95 @@ public final class GuildMapRoot extends RenderableElement {
 
     public void resizeTo(int width, int height) {
         int acceptedWidth = Math.max(1, width);
-        int acceptedHeight = Math.max(HUD_HEIGHT + 1, height);
+        boolean stacked = acceptedWidth < STACK_THRESHOLD;
+        boolean compact = acceptedWidth < COMPACT_THRESHOLD;
+        int hudHeight = stacked ? STACKED_HEIGHT : SINGLE_ROW_HEIGHT;
+        int acceptedHeight = Math.max(hudHeight + 1, height);
+        int gap = compact ? COMPACT_BUTTON_GAP : NORMAL_BUTTON_GAP;
+        int buttonY = stacked ? 32 : 4;
+
         setWidth(acceptedWidth);
         setHeight(acceptedHeight);
+        applyButtonWidths(compact);
+
         canvas.getPositioning().setX(0);
-        canvas.getPositioning().setY(HUD_HEIGHT);
-        canvas.resizeTo(acceptedWidth, acceptedHeight - HUD_HEIGHT);
-        hud.resizeTo(acceptedWidth, HUD_HEIGHT);
+        canvas.getPositioning().setY(hudHeight);
+        canvas.resizeTo(acceptedWidth, acceptedHeight - hudHeight);
+        hud.resizeTo(acceptedWidth, hudHeight, stacked);
 
-        int right = acceptedWidth - 6;
-        right = placeFromRight(gridButton, right);
-        right = placeFromRight(markersButton, right);
-        right = placeFromRight(standardsButton, right);
-        right = placeFromRight(influenceButton, right);
-        right = placeFromRight(territoriesButton, right);
-        right = placeFromRight(dimensionButton, right);
-        placeFromRight(centerButton, right);
+        int right = acceptedWidth - (compact ? 2 : 6);
+        right = placeFromRight(gridButton, right, buttonY, gap);
+        right = placeFromRight(markersButton, right, buttonY, gap);
+        right = placeFromRight(standardsButton, right, buttonY, gap);
+        right = placeFromRight(influenceButton, right, buttonY, gap);
+        right = placeFromRight(territoriesButton, right, buttonY, gap);
+        right = placeFromRight(dimensionButton, right, buttonY, gap);
+        placeFromRight(centerButton, right, buttonY, gap);
     }
 
-    private static int placeFromRight(GEButton button, int right) {
-        button.getPositioning().setX(right - button.getWidth());
-        button.getPositioning().setY(4);
-        return right - button.getWidth() - BUTTON_GAP;
+    private void onGlobalMouseDown(EasyEvent event) {
+        if (!(event instanceof EasyMouseEvent mouseEvent)) {
+            return;
+        }
+        var localPoint = globalToLocalPoint((float) mouseEvent.getMouseX(), (float) mouseEvent.getMouseY());
+        for (Map.Entry<GEButton, Runnable> entry : buttonActions.entrySet()) {
+            GEButton button = entry.getKey();
+            ButtonBounds bounds = buttonBounds.get(button);
+            if (!button.isDisabled()
+                    && bounds != null
+                    && bounds.contains(localPoint.x, localPoint.y)) {
+                entry.getValue().run();
+                return;
+            }
+        }
     }
 
-    private static GEButton toggleButton(
+    private GEButton actionButton(UIFrame frame, int width, String translationKey, Runnable action) {
+        GEButton button = new GEButton(frame, 0, 4, width, BUTTON_HEIGHT,
+                Component.translatable(translationKey), null);
+        buttonActions.put(button, action);
+        return button;
+    }
+
+    private GEButton toggleButton(
             UIFrame frame,
             int width,
             String translationKey,
             boolean initialValue,
             java.util.function.Consumer<Boolean> changed
     ) {
-        final GEButton[] holder = new GEButton[1];
         GEButton button = new GEButton(frame, 0, 4, width, BUTTON_HEIGHT,
-                Component.translatable(translationKey), () -> {
-            boolean selected = !holder[0].isSelected();
-            holder[0].setSelected(selected);
+                Component.translatable(translationKey), null);
+        button.setSelected(initialValue);
+        buttonActions.put(button, () -> {
+            boolean selected = !button.isSelected();
+            button.setSelected(selected);
             changed.accept(selected);
         });
-        holder[0] = button;
-        button.setSelected(initialValue);
         return button;
+    }
+
+    private void applyButtonWidths(boolean compact) {
+        centerButton.setWidth(compact ? 44 : 54);
+        dimensionButton.setWidth(compact ? 64 : 72);
+        territoriesButton.setWidth(compact ? 48 : 72);
+        influenceButton.setWidth(compact ? 62 : 68);
+        standardsButton.setWidth(compact ? 62 : 70);
+        markersButton.setWidth(compact ? 52 : 68);
+        gridButton.setWidth(compact ? 36 : 48);
+    }
+
+    private int placeFromRight(GEButton button, int right, int y, int gap) {
+        int x = right - button.getWidth();
+        button.getPositioning().setX(x);
+        button.getPositioning().setY(y);
+        buttonBounds.put(button, new ButtonBounds(x, y, button.getWidth(), BUTTON_HEIGHT));
+        return x - gap;
+    }
+
+    private record ButtonBounds(int x, int y, int width, int height) {
+        private boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+        }
     }
 }

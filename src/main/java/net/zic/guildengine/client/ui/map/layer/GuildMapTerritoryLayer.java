@@ -25,10 +25,7 @@ public final class GuildMapTerritoryLayer implements GuildMapLayer {
                 continue;
             }
 
-            int alpha = context.showInfluence()
-                    ? 38 + chunk.influenceStrength() * 70 / 1000
-                    : 62;
-            int color = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), alpha);
+            int color = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), 38);
             graphics.fill(left, top, right, bottom, color);
             if (chunk.contested()) {
                 drawContested(graphics, left, top, right, bottom);

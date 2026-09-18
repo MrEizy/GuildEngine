@@ -126,32 +126,31 @@ public final class GuildMapTileStore {
         }
 
         markDirty(key);
-        rebuildParents(key);
+        rebuildParents(key, chunkOffsetX, chunkOffsetZ, 16, 16);
     }
 
     public static synchronized void tick() {
-        if (DIRTY.isEmpty()) {
-            return;
+        if (!DIRTY.isEmpty()) {
+            long now = System.nanoTime();
+            int scheduled = 0;
+            for (GuildMapTileKey key : Set.copyOf(DIRTY)) {
+                if (scheduled >= MAX_SAVES_SCHEDULED_PER_TICK) {
+                    break;
+                }
+                if (SAVING.contains(key) || now - DIRTY_SINCE.getOrDefault(key, now) < SAVE_DEBOUNCE_NANOS) {
+                    continue;
+                }
+                int[] pixels = MEMORY.get(key);
+                if (pixels == null) {
+                    DIRTY.remove(key);
+                    DIRTY_SINCE.remove(key);
+                    continue;
+                }
+                scheduleSave(key, pixels);
+                scheduled++;
+            }
         }
-
-        long now = System.nanoTime();
-        int scheduled = 0;
-        for (GuildMapTileKey key : Set.copyOf(DIRTY)) {
-            if (scheduled >= MAX_SAVES_SCHEDULED_PER_TICK) {
-                break;
-            }
-            if (SAVING.contains(key) || now - DIRTY_SINCE.getOrDefault(key, now) < SAVE_DEBOUNCE_NANOS) {
-                continue;
-            }
-            int[] pixels = MEMORY.get(key);
-            if (pixels == null) {
-                DIRTY.remove(key);
-                DIRTY_SINCE.remove(key);
-                continue;
-            }
-            scheduleSave(key, pixels);
-            scheduled++;
-        }
+        trimMemory();
     }
 
     public static synchronized void flushAll() {
@@ -185,13 +184,25 @@ public final class GuildMapTileStore {
                 } else {
                     deleteQuietly(temporary);
                 }
+                trimMemory();
             }
         });
     }
 
-    private static void rebuildParents(GuildMapTileKey childKey) {
+    private static void rebuildParents(
+            GuildMapTileKey childKey,
+            int changedX,
+            int changedZ,
+            int changedWidth,
+            int changedHeight
+    ) {
         GuildMapTileKey currentKey = childKey;
         int[] currentPixels = MEMORY.get(currentKey);
+        int regionX = changedX;
+        int regionZ = changedZ;
+        int regionWidth = changedWidth;
+        int regionHeight = changedHeight;
+
         while (currentPixels != null && currentKey.lod() < MAX_LOD) {
             GuildMapTileKey parentKey = currentKey.parent();
             int[] parentPixels = resolve(parentKey);
@@ -200,15 +211,26 @@ public final class GuildMapTileStore {
                 remember(parentKey, parentPixels);
             }
 
-            int targetX = Math.floorMod(currentKey.tileX(), 2) * (TILE_PIXELS / 2);
-            int targetZ = Math.floorMod(currentKey.tileZ(), 2) * (TILE_PIXELS / 2);
-            for (int z = 0; z < TILE_PIXELS / 2; z++) {
-                for (int x = 0; x < TILE_PIXELS / 2; x++) {
-                    parentPixels[(targetZ + z) * TILE_PIXELS + targetX + x] = average2x2(currentPixels, x * 2, z * 2);
+            int quadrantX = Math.floorMod(currentKey.tileX(), 2) * (TILE_PIXELS / 2);
+            int quadrantZ = Math.floorMod(currentKey.tileZ(), 2) * (TILE_PIXELS / 2);
+            int sourceStartX = Math.floorDiv(regionX, 2);
+            int sourceStartZ = Math.floorDiv(regionZ, 2);
+            int sourceEndX = Math.floorDiv(regionX + regionWidth + 1, 2);
+            int sourceEndZ = Math.floorDiv(regionZ + regionHeight + 1, 2);
+
+            for (int z = sourceStartZ; z < sourceEndZ; z++) {
+                for (int x = sourceStartX; x < sourceEndX; x++) {
+                    int parentX = quadrantX + x;
+                    int parentZ = quadrantZ + z;
+                    parentPixels[parentZ * TILE_PIXELS + parentX] = average2x2(currentPixels, x * 2, z * 2);
                 }
             }
 
             markDirty(parentKey);
+            regionX = quadrantX + sourceStartX;
+            regionZ = quadrantZ + sourceStartZ;
+            regionWidth = Math.max(1, sourceEndX - sourceStartX);
+            regionHeight = Math.max(1, sourceEndZ - sourceStartZ);
             currentKey = parentKey;
             currentPixels = parentPixels;
         }
@@ -233,7 +255,6 @@ public final class GuildMapTileStore {
         return 0xFF000000 | (red / count) << 16 | (green / count) << 8 | blue / count;
     }
 
-
     private static void rememberMissing(GuildMapTileKey key) {
         MISSING.add(key);
         while (MISSING.size() > MISSING_TILE_LIMIT) {
@@ -252,18 +273,24 @@ public final class GuildMapTileStore {
     private static void remember(GuildMapTileKey key, int[] pixels) {
         MISSING.remove(key);
         MEMORY.put(key, pixels);
+        trimMemory();
+    }
+
+    private static void trimMemory() {
         while (MEMORY.size() > MEMORY_TILE_LIMIT) {
-            GuildMapTileKey eldest = MEMORY.keySet().iterator().next();
-            if (DIRTY.contains(eldest)) {
-                int[] dirtyPixels = MEMORY.get(eldest);
-                if (dirtyPixels != null && save(pathFor(eldest), dirtyPixels.clone())) {
-                    DIRTY.remove(eldest);
-                    DIRTY_SINCE.remove(eldest);
+            GuildMapTileKey removable = null;
+            for (GuildMapTileKey candidate : MEMORY.keySet()) {
+                if (!DIRTY.contains(candidate) && !SAVING.contains(candidate) && !LOADING.contains(candidate)) {
+                    removable = candidate;
+                    break;
                 }
             }
-            MEMORY.remove(eldest);
-            VERSIONS.remove(eldest);
-            GuildMapTextureCache.invalidate(eldest);
+            if (removable == null) {
+                return;
+            }
+            MEMORY.remove(removable);
+            VERSIONS.remove(removable);
+            GuildMapTextureCache.invalidate(removable);
         }
     }
 

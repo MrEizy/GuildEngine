@@ -7,6 +7,8 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 public final class TerritoryInfluenceIndex {
 
@@ -87,6 +89,45 @@ public final class TerritoryInfluenceIndex {
 
                 for (TerritoryAnchor candidate : candidates) {
                     if (candidate.influences(dimensionId, chunk)) {
+                        matches.add(candidate);
+                    }
+                }
+            }
+        }
+
+        return List.copyOf(matches);
+    }
+
+
+    public List<TerritoryAnchor> findIntersectingAnchors(
+            String dimensionId,
+            int minimumChunkX,
+            int maximumChunkX,
+            int minimumChunkZ,
+            int maximumChunkZ
+    ) {
+        Map<Long, List<TerritoryAnchor>> dimensionIndex = anchorsByDimensionAndBucket.get(dimensionId);
+        if (dimensionIndex == null) {
+            return List.of();
+        }
+
+        int minimumBucketX = bucketCoordinate(minimumChunkX - MAXIMUM_RADIUS_CHUNKS);
+        int maximumBucketX = bucketCoordinate(maximumChunkX + MAXIMUM_RADIUS_CHUNKS);
+        int minimumBucketZ = bucketCoordinate(minimumChunkZ - MAXIMUM_RADIUS_CHUNKS);
+        int maximumBucketZ = bucketCoordinate(maximumChunkZ + MAXIMUM_RADIUS_CHUNKS);
+        Set<TerritoryAnchor> matches = new LinkedHashSet<>();
+
+        for (int bucketX = minimumBucketX; bucketX <= maximumBucketX; bucketX++) {
+            for (int bucketZ = minimumBucketZ; bucketZ <= maximumBucketZ; bucketZ++) {
+                List<TerritoryAnchor> candidates = dimensionIndex.get(bucketKey(bucketX, bucketZ));
+                if (candidates == null) {
+                    continue;
+                }
+                for (TerritoryAnchor candidate : candidates) {
+                    if (candidate.maximumChunkX() >= minimumChunkX
+                            && candidate.minimumChunkX() <= maximumChunkX
+                            && candidate.maximumChunkZ() >= minimumChunkZ
+                            && candidate.minimumChunkZ() <= maximumChunkZ) {
                         matches.add(candidate);
                     }
                 }
