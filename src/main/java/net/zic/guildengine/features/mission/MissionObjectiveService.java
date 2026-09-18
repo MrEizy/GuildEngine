@@ -66,6 +66,7 @@ public final class MissionObjectiveService {
                 continue;
             }
             MissionObjective objective = mission.objectiveFor(player.getUUID());
+            boolean wasComplete = objective.isComplete();
             boolean progressed = false;
             if (objective.type() == MissionObjectiveType.GATHER_ITEM) {
                 progressed = updateGatherProgress(player, objective);
@@ -74,7 +75,13 @@ public final class MissionObjectiveService {
             }
             changed |= progressed;
             if (progressed) {
-                changed |= completeIfAutomatic(player, mission);
+                boolean completedAutomatically = completeIfAutomatic(player, mission);
+                changed |= completedAutomatically;
+                if (!completedAutomatically && !wasComplete && objective.isComplete()) {
+                    player.sendSystemMessage(Component.translatable(
+                            "message.guildengine.mission.objective_ready", mission.title()
+                    ));
+                }
             }
         }
         if (changed) data.markChanged();
@@ -225,10 +232,10 @@ public final class MissionObjectiveService {
             return false;
         }
         long dx = player.blockPosition().getX() - objective.locationX();
-        long dy = player.blockPosition().getY() - objective.locationY();
         long dz = player.blockPosition().getZ() - objective.locationZ();
         long radius = objective.locationRadius();
-        return dx * dx + dy * dy + dz * dz <= radius * radius && objective.setProgress(1);
+
+        return dx * dx + dz * dz <= radius * radius && objective.setProgress(1);
     }
 
     private boolean completeIfAutomatic(ServerPlayer player, OrganizationMission mission) {

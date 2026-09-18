@@ -17,6 +17,12 @@ public final class TreasuryCategoryCatalog {
 
     public static final String ALL_CATEGORY_ID = "all";
     public static final String OTHER_CATEGORY_ID = "other";
+    public static final String WEAPONS_TOOLS_CATEGORY_ID = "weapons_tools";
+
+    private static final TagKey<Item> VANILLA_ARROWS = TagKey.create(
+            Registries.ITEM,
+            Identifier.fromNamespaceAndPath("minecraft", "arrows")
+    );
 
     private static CategoryConfigSnapshot cachedSnapshot = CategoryConfigSnapshot.empty();
     private static List<TreasuryCategoryDefinition> cachedDefinitions = List.of();
@@ -41,12 +47,18 @@ public final class TreasuryCategoryCatalog {
             return OTHER_CATEGORY_ID;
         }
 
-        for (TreasuryCategoryDefinition definition : categories()) {
+        List<TreasuryCategoryDefinition> definitions = categories();
+        for (TreasuryCategoryDefinition definition : definitions) {
             for (TagKey<Item> tag : definition.tags()) {
                 if (stack.is(tag)) {
                     return definition.id();
                 }
             }
+        }
+
+        if (stack.is(VANILLA_ARROWS)
+                && definitions.stream().anyMatch(definition -> WEAPONS_TOOLS_CATEGORY_ID.equals(definition.id()))) {
+            return WEAPONS_TOOLS_CATEGORY_ID;
         }
 
         return OTHER_CATEGORY_ID;

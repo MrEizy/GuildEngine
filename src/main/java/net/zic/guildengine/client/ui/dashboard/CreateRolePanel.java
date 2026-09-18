@@ -12,6 +12,7 @@ import net.zic.guildengine.client.ui.widgets.GEText;
 import net.zic.guildengine.client.ui.widgets.GETextField;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
+import net.zic.guildengine.organization.Organization;
 import net.zic.guildengine.organization.OrganizationPermission;
 import net.zic.guildengine.organization.OrganizationRoleHierarchy;
 import net.zic.guildengine.client.ui.widgets.GEPanel;
@@ -49,6 +50,25 @@ public final class CreateRolePanel extends DashboardPanel implements DashboardIn
                     Component.translatable("gui.guildengine.role_editor.owner_only"),
                     GuildEngineTheme.TEXT_MUTED,
                     0.9f
+            ));
+            roleNameInput = null;
+            validationText = null;
+            return;
+        }
+
+        if (!hasRoleCapacity(payload)) {
+            addChild(new GEText(
+                    frame,
+                    22,
+                    55,
+                    540,
+                    28,
+                    Component.translatable(
+                            "gui.guildengine.role_editor.limit_reached",
+                            payload.organizationTier().maximumCustomRoles()
+                    ),
+                    GuildEngineTheme.TEXT_MUTED,
+                    0.86f
             ));
             roleNameInput = null;
             validationText = null;
@@ -152,6 +172,14 @@ public final class CreateRolePanel extends DashboardPanel implements DashboardIn
                 .findFirst()
                 .map(role -> role.authorityScore() > OrganizationRoleHierarchy.newIntermediateRoleAuthority())
                 .orElse(false);
+    }
+
+
+    private static boolean hasRoleCapacity(OrganizationDashboardPayload payload) {
+        long intermediateRoles = payload.roles().stream()
+                .filter(role -> !Organization.OWNER_ROLE_ID.equals(role.roleId()) && !Organization.MEMBER_ROLE_ID.equals(role.roleId()))
+                .count();
+        return intermediateRoles < payload.organizationTier().maximumCustomRoles();
     }
 
     @Override

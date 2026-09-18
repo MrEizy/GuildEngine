@@ -7,8 +7,7 @@ import net.zic.guildengine.service.organization.OrganizationPermissionService;
 public final class RolesPayloadBuilder implements DashboardPayloadBuilder {
     @Override
     public void build(DashboardPayloadContext context, DashboardPayloadDraft draft) {
-        if (context.organization().isEmpty()
-                || !context.includeForPanel(DashboardPanelId.includesRoles(context.panelId()))) {
+        if (context.organization().isEmpty()) {
             return;
         }
 

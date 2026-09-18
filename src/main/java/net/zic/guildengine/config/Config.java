@@ -367,7 +367,7 @@ public final class Config {
                 .defineList("categoryTags", List.of(
                         "minecraft:flowers,minecraft:saplings,minecraft:leaves,minecraft:crops",
                         "c:coins,c:gems,forge:coins,forge:gems",
-                        "minecraft:swords,minecraft:axes,minecraft:pickaxes,minecraft:shovels,minecraft:hoes,minecraft:tools",
+                        "minecraft:swords,minecraft:axes,minecraft:pickaxes,minecraft:shovels,minecraft:hoes,minecraft:tools,minecraft:arrows",
                         "c:ingots,c:nuggets,c:dusts,c:gems,c:raw_materials,forge:ingots,forge:nuggets,forge:dusts,forge:gems,forge:raw_materials",
                         "minecraft:meat,minecraft:fishes"
                 ), Config::isValidTreasuryCategoryTags);

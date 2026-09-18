@@ -407,7 +407,6 @@ public record OrganizationDashboardPayload(
         boolean updateMembers = DashboardPanelId.includesMembers(panelId);
         boolean updateInvitations = DashboardPanelId.includesInvitations(panelId);
         boolean updateRecruitment = DashboardPanelId.includesRecruitment(panelId);
-        boolean updateRoles = DashboardPanelId.includesRoles(panelId);
         boolean updateChat = DashboardPanelId.includesChat(panelId);
         boolean updateActivity = DashboardPanelId.includesActivity(panelId);
         boolean updateTreasury = DashboardPanelId.includesTreasury(panelId);
@@ -442,7 +441,7 @@ public record OrganizationDashboardPayload(
                 updateRecruitment ? openOrganizations : previous.openOrganizations(),
                 updateRecruitment ? outgoingInvitations : previous.outgoingInvitations(),
                 updateRecruitment ? recruitablePlayers : previous.recruitablePlayers(),
-                updateRoles ? roles : previous.roles(),
+                roles,
                 updateChat ? chatMessages : previous.chatMessages(),
                 updateActivity ? activityLog : previous.activityLog(),
                 updateTreasury ? treasuryCapacity : previous.treasuryCapacity(),

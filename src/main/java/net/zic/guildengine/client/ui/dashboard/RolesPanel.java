@@ -88,6 +88,23 @@ public final class RolesPanel extends DashboardPanel {
                 0.84f
         ));
 
+        if (canManageRoles() && !hasIntermediateRoleCapacity()) {
+            addChild(new GEText(
+                    frame,
+                    406,
+                    40,
+                    210,
+                    11,
+                    Component.translatable(
+                            "gui.guildengine.roles.limit_reached",
+                            intermediateRoleCount(),
+                            payload.organizationTier().maximumCustomRoles()
+                    ),
+                    GuildEngineTheme.GOLD_MUTED,
+                    0.66f
+            ).rightAligned());
+        }
+
         List<OrganizationDashboardPayload.RoleView> roles = payload.roles();
 
         selectedRoleId = chooseInitialRole(roles, initialRoleId);
@@ -299,6 +316,10 @@ public final class RolesPanel extends DashboardPanel {
     }
 
     private boolean canCreateIntermediateRole() {
+        if (!hasIntermediateRoleCapacity()) {
+            return false;
+        }
+
         if (payload.viewerIsOwner()) {
             return true;
         }
@@ -308,6 +329,14 @@ public final class RolesPanel extends DashboardPanel {
         return canManageRoles()
                 && viewerRole != null
                 && viewerRole.authorityScore() > OrganizationRoleHierarchy.newIntermediateRoleAuthority();
+    }
+
+    private boolean hasIntermediateRoleCapacity() {
+        return intermediateRoleCount() < payload.organizationTier().maximumCustomRoles();
+    }
+
+    private long intermediateRoleCount() {
+        return payload.roles().stream().filter(role -> isIntermediateRole(role.roleId())).count();
     }
 
     private boolean canManageRole(OrganizationDashboardPayload.RoleView role) {
