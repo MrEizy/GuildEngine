@@ -29,7 +29,7 @@ public record DashboardPayloadRequest(
                 player.blockPosition().getZ() >> 4,
                 DEFAULT_TERRITORY_MAP_RADIUS,
                 0L,
-                DashboardPanelId.TERRITORY.equals(normalizedPanel),
+                false,
                 true
         );
     }
@@ -60,7 +60,7 @@ public record DashboardPayloadRequest(
                 player.blockPosition().getZ() >> 4,
                 DEFAULT_TERRITORY_MAP_RADIUS,
                 0L,
-                DashboardPanelId.TERRITORY.equals(normalizedPanel),
+                false,
                 true
         );
     }

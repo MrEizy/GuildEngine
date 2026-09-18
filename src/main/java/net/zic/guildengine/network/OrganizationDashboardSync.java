@@ -95,7 +95,7 @@ public final class OrganizationDashboardSync {
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
 
             if (player != null) {
-                silentlyRefreshTerritoryMap(player);
+                silentlyRefreshPanel(player, "territory");
             }
         }
     }

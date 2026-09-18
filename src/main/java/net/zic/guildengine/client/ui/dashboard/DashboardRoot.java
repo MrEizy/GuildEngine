@@ -10,10 +10,6 @@ import net.zic.guildengine.client.ui.ConfirmationAction;
 import net.zic.guildengine.client.ui.DashboardInputHandler;
 import net.zic.guildengine.client.ui.DashboardTab;
 import net.zic.guildengine.client.ui.GuildEngineTheme;
-import net.zic.guildengine.client.ui.TerritoryMapClientSession;
-import net.zic.guildengine.client.ui.TerritoryMapDimensionViewCache;
-import net.zic.guildengine.client.ui.TerritoryMapRequestScheduler;
-import net.zic.guildengine.client.ui.TerritoryMapViewState;
 import net.zic.guildengine.client.ui.core.GuildScreen;
 import net.zic.guildengine.features.emblem.OrganizationEmblem;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -39,7 +35,6 @@ public final class DashboardRoot extends GuildScreen {
     private String editingTerritoryAnchorId = "";
     private String editingTerritoryAnchorName = "";
     private AllianceSection selectedAllianceSection = AllianceSection.ALLIES;
-    private TerritoryMapViewState territoryMapViewState;
     private OrganizationEmblem creationEmblem = OrganizationEmblem.defaultEmblem();
     private String creationName = "";
     private String creationMotto = "";
@@ -99,36 +94,10 @@ public final class DashboardRoot extends GuildScreen {
             AllianceSection initialAllianceSection,
             String initialTerritoryAnchorId
     ) {
-        this(
-                frame,
-                payload,
-                initialTab,
-                initialRoleId,
-                initialMissionId,
-                initialAllianceSection,
-                initialTerritoryAnchorId,
-                null
-        );
-    }
-
-    public DashboardRoot(
-            UIFrame frame,
-            OrganizationDashboardPayload payload,
-            DashboardTab initialTab,
-            String initialRoleId,
-            String initialMissionId,
-            AllianceSection initialAllianceSection,
-            String initialTerritoryAnchorId,
-            TerritoryMapViewState initialTerritoryMapViewState
-    ) {
         super(frame, GuildEngineTheme.DASHBOARD_WIDTH, GuildEngineTheme.DASHBOARD_HEIGHT);
 
         this.frame = frame;
         this.payload = payload;
-        TerritoryMapClientSession.ensureCurrent();
-        if (payload.openScreen()) {
-            TerritoryMapRequestScheduler.cancelPending();
-        }
         this.selectedRoleId = initialRoleId == null ? "" : initialRoleId;
         this.selectedMissionId = initialMissionId == null ? "" : initialMissionId;
         this.selectedAllianceSection = initialAllianceSection == null
@@ -137,22 +106,6 @@ public final class DashboardRoot extends GuildScreen {
         this.selectedTerritoryAnchorId = initialTerritoryAnchorId == null
                 ? ""
                 : initialTerritoryAnchorId;
-        this.territoryMapViewState = initialTerritoryMapViewState == null
-                ? TerritoryMapViewState.fromPayload(payload, true)
-                : new TerritoryMapViewState(
-                        payload.territoryMapDimensionId(),
-                        payload.territoryMapCenterChunkX(),
-                        payload.territoryMapCenterChunkZ(),
-                        payload.territoryMapRadius(),
-                        initialTerritoryMapViewState.zoomLevel(),
-                        initialTerritoryMapViewState.followingPlayer(),
-                        initialTerritoryMapViewState.modeId(),
-                        initialTerritoryMapViewState.showWaypoints(),
-                        initialTerritoryMapViewState.showPois(),
-                        Math.max(payload.territoryMapRequestId(), initialTerritoryMapViewState.requestId())
-                );
-        TerritoryMapDimensionViewCache.remember(this.territoryMapViewState);
-
 
         addChild(new DashboardHeader(frame, payload));
 
@@ -188,49 +141,6 @@ public final class DashboardRoot extends GuildScreen {
     public String getSelectedTerritoryAnchorId() {
         return selectedTerritoryAnchorId;
     }
-
-    public TerritoryMapViewState getTerritoryMapViewState() {
-        return territoryMapViewState;
-    }
-
-    public void requestTerritoryMapView(TerritoryMapViewState requestedState) {
-        requestTerritoryMapView(requestedState, false);
-    }
-
-    private void requestTerritoryMapView(TerritoryMapViewState requestedState, boolean force) {
-        if (requestedState == null) {
-            return;
-        }
-
-        boolean mapWindowChanged = !requestedState.sameMapWindow(territoryMapViewState);
-        if (!mapWindowChanged && !force) {
-            territoryMapViewState = requestedState.withRequestId(territoryMapViewState.requestId());
-            TerritoryMapDimensionViewCache.remember(territoryMapViewState);
-            return;
-        }
-
-        TerritoryMapDimensionViewCache.remember(territoryMapViewState);
-        territoryMapViewState = TerritoryMapRequestScheduler.enqueue(
-                requestedState,
-                payload.territoryMapRefreshCooldownMillis(),
-                force
-        );
-        TerritoryMapDimensionViewCache.remember(territoryMapViewState);
-    }
-
-    public void refreshTerritoryMapForPlayerChunk(int chunkX, int chunkZ) {
-        if (!territoryMapViewState.dimensionId().equals(payload.territoryMapPlayerDimensionId())) {
-            return;
-        }
-
-        if (territoryMapViewState.followingPlayer()) {
-            requestTerritoryMapView(territoryMapViewState.centredOnPlayer(chunkX, chunkZ), true);
-            return;
-        }
-
-        requestTerritoryMapView(territoryMapViewState, true);
-    }
-
 
     public DashboardTab getRefreshTab(OrganizationDashboardPayload updatedPayload) {
         if (activeTab == DashboardTab.CREATE && updatedPayload.hasOrganization()) {
@@ -393,9 +303,7 @@ public final class DashboardRoot extends GuildScreen {
                     frame,
                     payload,
                     selectedTerritoryAnchorId,
-                    territoryMapViewState,
                     this::rememberSelectedTerritoryAnchor,
-                    this::requestTerritoryMapView,
                     this::openRenameTerritoryAnchor
             );
             case EMBLEM -> new EmblemBuilderPanel(

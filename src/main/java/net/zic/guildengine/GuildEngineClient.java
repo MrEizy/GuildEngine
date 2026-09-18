@@ -8,9 +8,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
@@ -20,6 +18,7 @@ import net.zic.guildengine.client.render.OrganizationFlagBlockEntityRenderer;
 import net.zic.guildengine.content.block.ModBlockEntities;
 import net.zic.guildengine.config.ClientConfig;
 import net.zic.guildengine.network.handler.GuildEngineClientPayloadHandler;
+import net.zic.guildengine.network.payload.GuildMapOverlayPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 
@@ -50,6 +49,11 @@ public class GuildEngineClient {
     private void registerClientPayloadHandlers(
             RegisterClientPayloadHandlersEvent event
     ) {
+        event.register(
+                GuildMapOverlayPayload.TYPE,
+                GuildEngineClientPayloadHandler::handleGuildMapOverlay
+        );
+
         event.register(
                 OrganizationDashboardPayload.TYPE,
                 GuildEngineClientPayloadHandler::handleOrganizationDashboard

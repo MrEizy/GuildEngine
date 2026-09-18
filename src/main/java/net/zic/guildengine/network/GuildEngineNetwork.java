@@ -4,13 +4,15 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.zic.guildengine.network.handler.DashboardActionHandler;
 import net.zic.guildengine.network.handler.DashboardRequestHandler;
+import net.zic.guildengine.network.handler.GuildMapRequestHandler;
 import net.zic.guildengine.network.handler.MissionActionHandler;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
+import net.zic.guildengine.network.payload.GuildMapOverlayPayload;
+import net.zic.guildengine.network.payload.GuildMapOverlayRequestPayload;
 import net.zic.guildengine.network.payload.MissionActionPayload;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.RequestOrganizationDashboardPayload;
-import net.zic.guildengine.network.payload.TerritoryMapRequestPayload;
 
 public final class GuildEngineNetwork {
 
@@ -18,7 +20,7 @@ public final class GuildEngineNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("4");
+        PayloadRegistrar registrar = event.registrar("5");
 
         registrar.playToServer(
                 RequestOrganizationDashboardPayload.TYPE,
@@ -32,16 +34,23 @@ public final class GuildEngineNetwork {
                 DashboardActionHandler::handleDashboardAction
         );
 
+
         registrar.playToServer(
-                TerritoryMapRequestPayload.TYPE,
-                TerritoryMapRequestPayload.STREAM_CODEC,
-                DashboardRequestHandler::handleTerritoryMapRequest
+                GuildMapOverlayRequestPayload.TYPE,
+                GuildMapOverlayRequestPayload.STREAM_CODEC,
+                GuildMapRequestHandler::handle
         );
 
         registrar.playToServer(
                 MissionActionPayload.TYPE,
                 MissionActionPayload.STREAM_CODEC,
                 MissionActionHandler::handleMissionAction
+        );
+
+
+        registrar.playToClient(
+                GuildMapOverlayPayload.TYPE,
+                GuildMapOverlayPayload.STREAM_CODEC
         );
 
         registrar.playToClient(
