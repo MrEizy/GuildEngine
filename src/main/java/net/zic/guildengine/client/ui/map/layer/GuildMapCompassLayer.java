@@ -18,13 +18,13 @@ public final class GuildMapCompassLayer implements GuildMapLayer {
         }
 
         int backing = 0xB0000000;
-        graphics.fill(centerX - 15, centerY - 15, centerX + 16, centerY + 16, backing);
+        graphics.fill(centerX - 15, centerY - 18, centerX + 16, centerY + 16, backing);
         graphics.fill(centerX, centerY - 8, centerX + 1, centerY + 9, GuildEngineTheme.BORDER_BRIGHT);
         graphics.fill(centerX - 8, centerY, centerX + 9, centerY + 1, GuildEngineTheme.BORDER_BRIGHT);
         graphics.fill(centerX - 1, centerY - 10, centerX + 2, centerY - 6, GuildEngineTheme.GOLD);
 
         var font = Minecraft.getInstance().font;
-        graphics.text(font, Component.literal("N").getVisualOrderText(), centerX - 3, centerY - 14, GuildEngineTheme.GOLD, true);
+        graphics.text(font, Component.literal("N").getVisualOrderText(), centerX - 3, centerY - 17, GuildEngineTheme.GOLD, true);
         graphics.text(font, Component.literal("S").getVisualOrderText(), centerX - 3, centerY + 7, GuildEngineTheme.TEXT_MUTED, true);
         graphics.text(font, Component.literal("W").getVisualOrderText(), centerX - 14, centerY - 4, GuildEngineTheme.TEXT_MUTED, true);
         graphics.text(font, Component.literal("E").getVisualOrderText(), centerX + 8, centerY - 4, GuildEngineTheme.TEXT_MUTED, true);

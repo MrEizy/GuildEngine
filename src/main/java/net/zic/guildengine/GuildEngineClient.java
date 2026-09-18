@@ -15,10 +15,11 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import net.neoforged.neoforge.common.NeoForge;
 import net.zic.guildengine.client.input.GuildEngineInputHandler;
 import net.zic.guildengine.client.render.OrganizationFlagBlockEntityRenderer;
-import net.zic.guildengine.content.block.ModBlockEntities;
 import net.zic.guildengine.config.ClientConfig;
+import net.zic.guildengine.content.block.ModBlockEntities;
 import net.zic.guildengine.network.handler.GuildEngineClientPayloadHandler;
 import net.zic.guildengine.network.payload.GuildMapOverlayPayload;
+import net.zic.guildengine.network.payload.GuildMapWorldIdentityPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 
@@ -50,6 +51,11 @@ public class GuildEngineClient {
             RegisterClientPayloadHandlersEvent event
     ) {
         event.register(
+                GuildMapWorldIdentityPayload.TYPE,
+                GuildEngineClientPayloadHandler::handleGuildMapWorldIdentity
+        );
+
+        event.register(
                 GuildMapOverlayPayload.TYPE,
                 GuildEngineClientPayloadHandler::handleGuildMapOverlay
         );
@@ -67,6 +73,5 @@ public class GuildEngineClient {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-
     }
 }

@@ -11,6 +11,8 @@ import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.GuildMapOverlayPayload;
 import net.zic.guildengine.network.payload.GuildMapOverlayRequestPayload;
 import net.zic.guildengine.network.payload.GuildMapWaypointActionPayload;
+import net.zic.guildengine.network.payload.GuildMapWorldIdentityPayload;
+import net.zic.guildengine.network.payload.GuildMapWorldIdentityRequestPayload;
 import net.zic.guildengine.network.payload.MissionActionPayload;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -22,7 +24,7 @@ public final class GuildEngineNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("6");
+        PayloadRegistrar registrar = event.registrar("7");
 
         registrar.playToServer(
                 RequestOrganizationDashboardPayload.TYPE,
@@ -36,11 +38,16 @@ public final class GuildEngineNetwork {
                 DashboardActionHandler::handleDashboardAction
         );
 
-
         registrar.playToServer(
                 GuildMapOverlayRequestPayload.TYPE,
                 GuildMapOverlayRequestPayload.STREAM_CODEC,
                 GuildMapRequestHandler::handle
+        );
+
+        registrar.playToServer(
+                GuildMapWorldIdentityRequestPayload.TYPE,
+                GuildMapWorldIdentityRequestPayload.STREAM_CODEC,
+                GuildMapRequestHandler::handleWorldIdentity
         );
 
         registrar.playToServer(
@@ -55,6 +62,10 @@ public final class GuildEngineNetwork {
                 MissionActionHandler::handleMissionAction
         );
 
+        registrar.playToClient(
+                GuildMapWorldIdentityPayload.TYPE,
+                GuildMapWorldIdentityPayload.STREAM_CODEC
+        );
 
         registrar.playToClient(
                 GuildMapOverlayPayload.TYPE,

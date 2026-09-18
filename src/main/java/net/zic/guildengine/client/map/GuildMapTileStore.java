@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -24,6 +25,7 @@ public final class GuildMapTileStore {
     private static final int MEMORY_TILE_LIMIT = 640;
     private static final int MISSING_TILE_LIMIT = 4096;
     private static final int MAX_SAVES_SCHEDULED_PER_TICK = 2;
+    private static final String CACHE_FORMAT_DIRECTORY = "v2";
     private static final long SAVE_DEBOUNCE_NANOS = 1_500_000_000L;
     private static final LinkedHashMap<GuildMapTileKey, int[]> MEMORY = new LinkedHashMap<>(128, 0.75F, true);
     private static final Set<GuildMapTileKey> DIRTY = new LinkedHashSet<>();
@@ -37,29 +39,31 @@ public final class GuildMapTileStore {
         thread.setDaemon(true);
         return thread;
     });
-    private static String sessionKey = "unknown";
+    private static String sessionKey = "";
 
     private GuildMapTileStore() {
     }
 
     public static synchronized void setSessionKey(String newSessionKey) {
-        String accepted = sanitize(newSessionKey == null ? "unknown" : newSessionKey);
-        if (sessionKey.equals(accepted)) {
+        String accepted = normalizeWorldId(newSessionKey);
+        if (accepted.isBlank() || sessionKey.equals(accepted)) {
             return;
         }
         flushAll();
-        MEMORY.clear();
-        DIRTY.clear();
-        SAVING.clear();
-        LOADING.clear();
-        MISSING.clear();
-        VERSIONS.clear();
-        DIRTY_SINCE.clear();
-        GuildMapTextureCache.clear();
+        clearTransientState();
         sessionKey = accepted;
     }
 
+    public static synchronized void clearSession() {
+        flushAll();
+        sessionKey = "";
+        clearTransientState();
+    }
+
     public static synchronized int[] resolve(GuildMapTileKey key) {
+        if (sessionKey.isBlank()) {
+            return null;
+        }
         int[] cached = MEMORY.get(key);
         if (cached != null) {
             return cached;
@@ -77,6 +81,9 @@ public final class GuildMapTileStore {
     }
 
     public static synchronized int[] resolveForRender(GuildMapTileKey key) {
+        if (sessionKey.isBlank()) {
+            return null;
+        }
         int[] cached = MEMORY.get(key);
         if (cached != null) {
             return cached;
@@ -106,7 +113,7 @@ public final class GuildMapTileStore {
     }
 
     public static synchronized void updateChunk(String dimensionId, int chunkX, int chunkZ, int[] chunkPixels) {
-        if (chunkPixels == null || chunkPixels.length != 256) {
+        if (sessionKey.isBlank() || chunkPixels == null || chunkPixels.length != 256) {
             return;
         }
 
@@ -162,6 +169,17 @@ public final class GuildMapTileStore {
         }
         DIRTY.clear();
         DIRTY_SINCE.clear();
+    }
+
+    private static void clearTransientState() {
+        MEMORY.clear();
+        DIRTY.clear();
+        SAVING.clear();
+        LOADING.clear();
+        MISSING.clear();
+        VERSIONS.clear();
+        DIRTY_SINCE.clear();
+        GuildMapTextureCache.clear();
     }
 
     private static void scheduleSave(GuildMapTileKey key, int[] pixels) {
@@ -372,10 +390,19 @@ public final class GuildMapTileStore {
         return Minecraft.getInstance().gameDirectory.toPath()
                 .resolve("guildengine")
                 .resolve("maps")
+                .resolve(CACHE_FORMAT_DIRECTORY)
                 .resolve(sessionKey)
                 .resolve(sanitize(key.dimensionId()))
                 .resolve("lod_" + key.lod())
                 .resolve(key.tileX() + "_" + key.tileZ() + ".png");
+    }
+
+    private static String normalizeWorldId(String value) {
+        try {
+            return UUID.fromString(value).toString();
+        } catch (IllegalArgumentException | NullPointerException ignored) {
+            return "";
+        }
     }
 
     private static String sanitize(String value) {
