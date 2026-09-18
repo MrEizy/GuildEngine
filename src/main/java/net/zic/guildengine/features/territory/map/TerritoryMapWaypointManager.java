@@ -53,12 +53,15 @@ public final class TerritoryMapWaypointManager {
     }
 
     public CreateStatus create(ServerPlayer player, BlockPos requestedPosition) {
+        return create(player, (ServerLevel) player.level(), requestedPosition);
+    }
+
+    public CreateStatus create(ServerPlayer player, ServerLevel level, BlockPos requestedPosition) {
         List<TerritoryMapWaypoint> existing = waypointsFor(player);
         if (existing.size() >= MAX_WAYPOINTS_PER_PLAYER) {
             return CreateStatus.LIMIT_REACHED;
         }
 
-        ServerLevel level = (ServerLevel) player.level();
         String dimensionId = TerritoryManager.dimensionId(level);
         int requestedChunkX = requestedPosition.getX() >> 4;
         int requestedChunkZ = requestedPosition.getZ() >> 4;

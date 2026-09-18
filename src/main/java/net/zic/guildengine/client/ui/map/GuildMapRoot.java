@@ -7,6 +7,7 @@ import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.network.chat.Component;
 import net.zic.guildengine.client.ui.widgets.GEButton;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,6 +53,7 @@ public final class GuildMapRoot extends RenderableElement {
         markersButton = toggleButton(frame, 68, "gui.guildengine.map.layer.markers", true, selected -> {
             canvas.context().setShowWaypoints(selected);
             canvas.context().setShowPois(selected);
+            canvas.context().setShowMembers(selected);
         });
         gridButton = toggleButton(frame, 48, "gui.guildengine.map.layer.grid", true,
                 selected -> canvas.context().setShowGrid(selected));
@@ -102,7 +104,9 @@ public final class GuildMapRoot extends RenderableElement {
     }
 
     private void onGlobalMouseDown(EasyEvent event) {
-        if (!(event instanceof EasyMouseEvent mouseEvent)) {
+        if (!(event instanceof EasyMouseEvent mouseEvent)
+                || mouseEvent.getMouseEvent() == null
+                || mouseEvent.getMouseEvent().button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return;
         }
         var localPoint = globalToLocalPoint((float) mouseEvent.getMouseX(), (float) mouseEvent.getMouseY());

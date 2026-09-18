@@ -32,11 +32,7 @@ public final class GuildMapOverlaySnapshotFactory {
         TerritoryManager territoryManager = services.territory();
         TerritoryMapExplorationManager explorationManager = TerritoryMapExplorationManager.get(player.level().getServer());
         Optional<Organization> viewerOrganization = services.organizations().findOrganizationForPlayer(player.getUUID());
-        List<String> availableDimensions = TerritoryMapDimensionAccess.availableDimensions(
-                player,
-                territoryManager,
-                viewerOrganization
-        );
+        List<String> availableDimensions = TerritoryMapDimensionAccess.availableDimensions(player, territoryManager, viewerOrganization);
         ServerLevel level = TerritoryMapDimensionAccess.resolve(player, request.dimensionId(), availableDimensions);
         String dimensionId = TerritoryManager.dimensionId(level);
         int radius = GuildEngineGuardrails.clampTerritoryMapRadius(request.radius());
@@ -76,9 +72,7 @@ public final class GuildMapOverlaySnapshotFactory {
                     if (!ownTerritory && !explorationManager.isExplored(player, dimensionId, chunkX, chunkZ)) {
                         continue;
                     }
-                    influencesByChunk
-                            .computeIfAbsent(chunkKey(chunkX, chunkZ), ignored -> new ArrayList<>())
-                            .add(overlay);
+                    influencesByChunk.computeIfAbsent(chunkKey(chunkX, chunkZ), ignored -> new ArrayList<>()).add(overlay);
                 }
             }
         }
@@ -94,12 +88,7 @@ public final class GuildMapOverlaySnapshotFactory {
                 .filter(overlay -> {
                     TerritoryAnchor anchor = overlay.anchor();
                     boolean own = viewerOrganizationId != null && viewerOrganizationId.equals(anchor.organizationId());
-                    return own || explorationManager.isExplored(
-                            player,
-                            dimensionId,
-                            anchor.centerChunk().x(),
-                            anchor.centerChunk().z()
-                    );
+                    return own || explorationManager.isExplored(player, dimensionId, anchor.centerChunk().x(), anchor.centerChunk().z());
                 })
                 .map(GuildMapOverlaySnapshotFactory::standardView)
                 .toList();
@@ -120,12 +109,7 @@ public final class GuildMapOverlaySnapshotFactory {
 
         TerritoryMapQuery query = new TerritoryMapQuery(player, level, centerChunkX, centerChunkZ, radius);
         List<OrganizationDashboardPayload.TerritoryMapPoiView> pois = TerritoryMapApi.collectPois(query).stream()
-                .filter(poi -> explorationManager.isExplored(
-                        player,
-                        dimensionId,
-                        poi.position().getX() >> 4,
-                        poi.position().getZ() >> 4
-                ))
+                .filter(poi -> explorationManager.isExplored(player, dimensionId, poi.position().getX() >> 4, poi.position().getZ() >> 4))
                 .map(poi -> new OrganizationDashboardPayload.TerritoryMapPoiView(
                         poi.id(),
                         poi.typeId(),
@@ -138,6 +122,39 @@ public final class GuildMapOverlaySnapshotFactory {
                         poi.color()
                 ))
                 .toList();
+
+        List<GuildMapOverlayPayload.RegionView> regions = TerritoryMapApi.collectRegions(query).stream()
+                .map(region -> new GuildMapOverlayPayload.RegionView(
+                        region.id(),
+                        region.typeId(),
+                        region.label(),
+                        region.detail(),
+                        Math.max(minimumChunkX, region.minimumChunkX()),
+                        Math.min(maximumChunkX, region.maximumChunkX()),
+                        Math.max(minimumChunkZ, region.minimumChunkZ()),
+                        Math.min(maximumChunkZ, region.maximumChunkZ()),
+                        region.fillColor(),
+                        region.fillAlpha(),
+                        region.borderColor(),
+                        region.priority()
+                ))
+                .toList();
+
+        List<GuildMapOverlayPayload.MemberView> members = viewerOrganization
+                .map(organization -> organization.members().stream()
+                        .filter(member -> !member.playerId().equals(player.getUUID()))
+                        .map(member -> player.level().getServer().getPlayerList().getPlayer(member.playerId()))
+                        .filter(online -> online != null && dimensionId.equals(TerritoryManager.dimensionId(online.level())))
+                        .map(online -> new GuildMapOverlayPayload.MemberView(
+                                online.getUUID().toString(),
+                                online.getName().getString(),
+                                online.blockPosition().getX(),
+                                online.blockPosition().getZ(),
+                                Math.round(online.getYRot()),
+                                organization.emblem().backgroundColor().argb()
+                        ))
+                        .toList())
+                .orElse(List.of());
 
         return new GuildMapOverlayPayload(
                 dimensionId,
@@ -153,7 +170,9 @@ public final class GuildMapOverlaySnapshotFactory {
                 chunks,
                 standards,
                 waypoints,
-                pois
+                pois,
+                members,
+                regions
         );
     }
 
@@ -180,11 +199,7 @@ public final class GuildMapOverlaySnapshotFactory {
         return Optional.of(new AnchorOverlay(anchor, organization.get().name(), relationship, emblem));
     }
 
-    private static GuildMapOverlayPayload.ChunkOverlayView chunkView(
-            int chunkX,
-            int chunkZ,
-            List<AnchorOverlay> influences
-    ) {
+    private static GuildMapOverlayPayload.ChunkOverlayView chunkView(int chunkX, int chunkZ, List<AnchorOverlay> influences) {
         AnchorOverlay primary = influences.getFirst();
         TerritoryAnchor anchor = primary.anchor();
         long organizationCount = influences.stream()

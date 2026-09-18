@@ -25,7 +25,7 @@ public final class GuildMapTerritoryLayer implements GuildMapLayer {
                 continue;
             }
 
-            int color = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), 38);
+            int color = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), 36);
             graphics.fill(left, top, right, bottom, color);
             if (chunk.contested()) {
                 drawContested(graphics, left, top, right, bottom);
@@ -43,18 +43,49 @@ public final class GuildMapTerritoryLayer implements GuildMapLayer {
             int right,
             int bottom
     ) {
-        int color = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), 210);
+        int base = GuildMapColors.withAlpha(GuildMapColors.territoryColor(chunk), 210);
+        int relation = GuildMapColors.withAlpha(GuildMapColors.relationColor(chunk.relationshipId()), 225);
+        boolean allied = "ALLIED".equals(chunk.relationshipId());
+        boolean foreign = "FOREIGN".equals(chunk.relationshipId());
+
         if (!sameOrganization(chunk, context.chunkAt(chunk.chunkX() - 1, chunk.chunkZ()))) {
-            graphics.fill(left, top, left + 1, bottom, color);
+            drawEdge(graphics, left, top, left + 1, bottom, base, relation, allied || foreign, true);
         }
         if (!sameOrganization(chunk, context.chunkAt(chunk.chunkX() + 1, chunk.chunkZ()))) {
-            graphics.fill(right - 1, top, right, bottom, color);
+            drawEdge(graphics, right - 1, top, right, bottom, base, relation, allied || foreign, true);
         }
         if (!sameOrganization(chunk, context.chunkAt(chunk.chunkX(), chunk.chunkZ() - 1))) {
-            graphics.fill(left, top, right, top + 1, color);
+            drawEdge(graphics, left, top, right, top + 1, base, relation, allied || foreign, false);
         }
         if (!sameOrganization(chunk, context.chunkAt(chunk.chunkX(), chunk.chunkZ() + 1))) {
-            graphics.fill(left, bottom - 1, right, bottom, color);
+            drawEdge(graphics, left, bottom - 1, right, bottom, base, relation, allied || foreign, false);
+        }
+    }
+
+    private static void drawEdge(
+            GuiGraphicsExtractor graphics,
+            int left,
+            int top,
+            int right,
+            int bottom,
+            int base,
+            int relation,
+            boolean relationshipAccent,
+            boolean vertical
+    ) {
+        graphics.fill(left, top, right, bottom, base);
+        if (!relationshipAccent) {
+            return;
+        }
+
+        if (vertical) {
+            for (int y = top; y < bottom; y += 6) {
+                graphics.fill(left, y, right, Math.min(bottom, y + 3), relation);
+            }
+        } else {
+            for (int x = left; x < right; x += 6) {
+                graphics.fill(x, top, Math.min(right, x + 3), bottom, relation);
+            }
         }
     }
 

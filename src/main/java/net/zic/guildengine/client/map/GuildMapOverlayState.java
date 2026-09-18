@@ -11,6 +11,7 @@ public final class GuildMapOverlayState {
 
     private static final long MIN_REQUEST_INTERVAL_NANOS = 750_000_000L;
     private static final long PERIODIC_REFRESH_NANOS = 10_000_000_000L;
+    private static final long MEMBER_REFRESH_NANOS = 2_000_000_000L;
     private static GuildMapOverlayPayload payload;
     private static Map<Long, GuildMapOverlayPayload.ChunkOverlayView> chunkIndex = Map.of();
     private static long nextRequestId = 1L;
@@ -70,7 +71,10 @@ public final class GuildMapOverlayState {
                 || Math.abs(centerChunkX - requestedCenterChunkX) > Math.max(2, requestedRadius / 3)
                 || Math.abs(centerChunkZ - requestedCenterChunkZ) > Math.max(2, requestedRadius / 3);
         boolean expanded = desiredRadius > requestedRadius;
-        boolean stale = now - lastRequestNanos >= PERIODIC_REFRESH_NANOS;
+        long refreshInterval = payload != null && !payload.members().isEmpty()
+                ? MEMBER_REFRESH_NANOS
+                : PERIODIC_REFRESH_NANOS;
+        boolean stale = now - lastRequestNanos >= refreshInterval;
 
         if (!(invalidated || missing || moved || expanded || stale)
                 || now - lastRequestNanos < MIN_REQUEST_INTERVAL_NANOS) {

@@ -9,12 +9,7 @@ public final class GuildMapColors {
     }
 
     public static int territoryColor(GuildMapOverlayPayload.ChunkOverlayView view) {
-        int emblem = opaque(view.emblem().toEmblem().backgroundColor().argb());
-        return switch (view.relationshipId()) {
-            case "ALLIED" -> blend(emblem, GuildEngineTheme.GOLD_MUTED, 0.30F);
-            case "FOREIGN" -> blend(emblem, GuildEngineTheme.DANGER, 0.22F);
-            default -> emblem;
-        };
+        return opaque(view.emblem().toEmblem().backgroundColor().argb());
     }
 
     public static int relationColor(String relationshipId) {

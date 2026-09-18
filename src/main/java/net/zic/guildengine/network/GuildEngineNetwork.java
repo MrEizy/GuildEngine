@@ -5,10 +5,12 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.zic.guildengine.network.handler.DashboardActionHandler;
 import net.zic.guildengine.network.handler.DashboardRequestHandler;
 import net.zic.guildengine.network.handler.GuildMapRequestHandler;
+import net.zic.guildengine.network.handler.GuildMapWaypointActionHandler;
 import net.zic.guildengine.network.handler.MissionActionHandler;
 import net.zic.guildengine.network.payload.DashboardActionPayload;
 import net.zic.guildengine.network.payload.GuildMapOverlayPayload;
 import net.zic.guildengine.network.payload.GuildMapOverlayRequestPayload;
+import net.zic.guildengine.network.payload.GuildMapWaypointActionPayload;
 import net.zic.guildengine.network.payload.MissionActionPayload;
 import net.zic.guildengine.network.payload.OpenTerritoryFlagDashboardPayload;
 import net.zic.guildengine.network.payload.OrganizationDashboardPayload;
@@ -20,7 +22,7 @@ public final class GuildEngineNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("5");
+        PayloadRegistrar registrar = event.registrar("6");
 
         registrar.playToServer(
                 RequestOrganizationDashboardPayload.TYPE,
@@ -39,6 +41,12 @@ public final class GuildEngineNetwork {
                 GuildMapOverlayRequestPayload.TYPE,
                 GuildMapOverlayRequestPayload.STREAM_CODEC,
                 GuildMapRequestHandler::handle
+        );
+
+        registrar.playToServer(
+                GuildMapWaypointActionPayload.TYPE,
+                GuildMapWaypointActionPayload.STREAM_CODEC,
+                GuildMapWaypointActionHandler::handle
         );
 
         registrar.playToServer(

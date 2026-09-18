@@ -1094,5 +1094,9 @@
   "config.guildengine.server.enableDebugCommands.tooltip": "Enable GuildEngine administrative debug commands.",
   "config.guildengine.server.debugCommandPermissionLevel.tooltip": "Minimum command permission level required to use GuildEngine debug commands.",
   "config.guildengine.server.enableProfiling.tooltip": "Enable server-side GuildEngine performance timing logs.",
-  "config.guildengine.server.profilingThresholdMillis.tooltip": "Only log profiled operations that take at least this many milliseconds."
+  "config.guildengine.server.profilingThresholdMillis.tooltip": "Only log profiled operations that take at least this many milliseconds.",
+  "gui.guildengine.map.context.create_waypoint": "Create Waypoint",
+  "gui.guildengine.map.context.delete_waypoint": "Delete %s",
+  "gui.guildengine.map.context.center_here": "Center Here",
+  "gui.guildengine.map.context.copy_coordinates": "Copy Coordinates"
 }

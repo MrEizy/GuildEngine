@@ -23,7 +23,9 @@ public record GuildMapOverlayPayload(
         List<ChunkOverlayView> chunks,
         List<StandardView> standards,
         List<OrganizationDashboardPayload.TerritoryMapWaypointView> waypoints,
-        List<OrganizationDashboardPayload.TerritoryMapPoiView> pois
+        List<OrganizationDashboardPayload.TerritoryMapPoiView> pois,
+        List<MemberView> members,
+        List<RegionView> regions
 ) implements CustomPacketPayload {
 
     public static final Type<GuildMapOverlayPayload> TYPE = new Type<>(
@@ -39,6 +41,10 @@ public record GuildMapOverlayPayload(
             OrganizationDashboardPayload.TerritoryMapWaypointView.STREAM_CODEC.apply(ByteBufCodecs.list(128));
     private static final StreamCodec<ByteBuf, List<OrganizationDashboardPayload.TerritoryMapPoiView>> POI_LIST_CODEC =
             OrganizationDashboardPayload.TerritoryMapPoiView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
+    private static final StreamCodec<ByteBuf, List<MemberView>> MEMBER_LIST_CODEC =
+            MemberView.STREAM_CODEC.apply(ByteBufCodecs.list(256));
+    private static final StreamCodec<ByteBuf, List<RegionView>> REGION_LIST_CODEC =
+            RegionView.STREAM_CODEC.apply(ByteBufCodecs.list(128));
     public static final StreamCodec<ByteBuf, GuildMapOverlayPayload> STREAM_CODEC =
             StreamCodec.ofMember(GuildMapOverlayPayload::encode, GuildMapOverlayPayload::decode);
 
@@ -50,6 +56,8 @@ public record GuildMapOverlayPayload(
         standards = standards == null ? List.of() : List.copyOf(standards);
         waypoints = waypoints == null ? List.of() : List.copyOf(waypoints);
         pois = pois == null ? List.of() : List.copyOf(pois);
+        members = members == null ? List.of() : List.copyOf(members);
+        regions = regions == null ? List.of() : List.copyOf(regions);
     }
 
     private void encode(ByteBuf buffer) {
@@ -67,6 +75,8 @@ public record GuildMapOverlayPayload(
         STANDARD_LIST_CODEC.encode(buffer, standards);
         WAYPOINT_LIST_CODEC.encode(buffer, waypoints);
         POI_LIST_CODEC.encode(buffer, pois);
+        MEMBER_LIST_CODEC.encode(buffer, members);
+        REGION_LIST_CODEC.encode(buffer, regions);
     }
 
     private static GuildMapOverlayPayload decode(ByteBuf buffer) {
@@ -84,7 +94,9 @@ public record GuildMapOverlayPayload(
                 CHUNK_LIST_CODEC.decode(buffer),
                 STANDARD_LIST_CODEC.decode(buffer),
                 WAYPOINT_LIST_CODEC.decode(buffer),
-                POI_LIST_CODEC.decode(buffer)
+                POI_LIST_CODEC.decode(buffer),
+                MEMBER_LIST_CODEC.decode(buffer),
+                REGION_LIST_CODEC.decode(buffer)
         );
     }
 
@@ -180,6 +192,88 @@ public record GuildMapOverlayPayload(
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     OrganizationDashboardPayload.EmblemView.STREAM_CODEC.decode(buffer)
+            );
+        }
+    }
+
+    public record MemberView(
+            String playerId,
+            String displayName,
+            int x,
+            int z,
+            int yaw,
+            int color
+    ) {
+        public static final StreamCodec<ByteBuf, MemberView> STREAM_CODEC =
+                StreamCodec.ofMember(MemberView::encode, MemberView::decode);
+
+        private void encode(ByteBuf buffer) {
+            ByteBufCodecs.STRING_UTF8.encode(buffer, playerId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, displayName);
+            ByteBufCodecs.VAR_INT.encode(buffer, x);
+            ByteBufCodecs.VAR_INT.encode(buffer, z);
+            ByteBufCodecs.VAR_INT.encode(buffer, yaw);
+            ByteBufCodecs.VAR_INT.encode(buffer, color);
+        }
+
+        private static MemberView decode(ByteBuf buffer) {
+            return new MemberView(
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer)
+            );
+        }
+    }
+
+    public record RegionView(
+            String id,
+            String typeId,
+            String label,
+            String detail,
+            int minimumChunkX,
+            int maximumChunkX,
+            int minimumChunkZ,
+            int maximumChunkZ,
+            int fillColor,
+            int fillAlpha,
+            int borderColor,
+            int priority
+    ) {
+        public static final StreamCodec<ByteBuf, RegionView> STREAM_CODEC =
+                StreamCodec.ofMember(RegionView::encode, RegionView::decode);
+
+        private void encode(ByteBuf buffer) {
+            ByteBufCodecs.STRING_UTF8.encode(buffer, id);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, typeId);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, label);
+            ByteBufCodecs.STRING_UTF8.encode(buffer, detail);
+            ByteBufCodecs.VAR_INT.encode(buffer, minimumChunkX);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumChunkX);
+            ByteBufCodecs.VAR_INT.encode(buffer, minimumChunkZ);
+            ByteBufCodecs.VAR_INT.encode(buffer, maximumChunkZ);
+            ByteBufCodecs.VAR_INT.encode(buffer, fillColor);
+            ByteBufCodecs.VAR_INT.encode(buffer, fillAlpha);
+            ByteBufCodecs.VAR_INT.encode(buffer, borderColor);
+            ByteBufCodecs.VAR_INT.encode(buffer, priority);
+        }
+
+        private static RegionView decode(ByteBuf buffer) {
+            return new RegionView(
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.STRING_UTF8.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer),
+                    ByteBufCodecs.VAR_INT.decode(buffer)
             );
         }
     }

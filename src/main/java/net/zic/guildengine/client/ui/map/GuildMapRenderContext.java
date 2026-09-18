@@ -16,6 +16,7 @@ public final class GuildMapRenderContext {
     private boolean showStandards = true;
     private boolean showWaypoints = true;
     private boolean showPois = true;
+    private boolean showMembers = true;
 
     public GuildMapRenderContext(GuildMapCamera camera, String dimensionId, int width, int height) {
         this.camera = camera;
@@ -129,5 +130,13 @@ public final class GuildMapRenderContext {
 
     public void setShowPois(boolean showPois) {
         this.showPois = showPois;
+    }
+
+    public boolean showMembers() {
+        return showMembers;
+    }
+
+    public void setShowMembers(boolean showMembers) {
+        this.showMembers = showMembers;
     }
 }
