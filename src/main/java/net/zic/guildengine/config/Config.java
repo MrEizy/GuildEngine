@@ -9,6 +9,8 @@ public final class Config {
 
     public static final ModConfigSpec SPEC;
 
+    public static final ModConfigSpec.BooleanValue ENABLE_TRUE_CLAIMING;
+
     public static final ModConfigSpec.ConfigValue<String> ORGANIZATION_SINGULAR;
     public static final ModConfigSpec.ConfigValue<String> ORGANIZATION_PLURAL;
     public static final ModConfigSpec.ConfigValue<String> LEADER_TITLE;
@@ -131,6 +133,14 @@ public final class Config {
                 .comment("Enable organization influence projected through placed standards.")
                 .translation("config.guildengine.server.territory")
                 .define("territory", true);
+
+        ENABLE_TRUE_CLAIMING = builder
+                .comment(
+                        "Should true claiming be on or off.",
+                        "True Claiming is so no one but your organization can break/open/place in your territory."
+                )
+                .translation("config.guildengine.server.enableTrueClaiming")
+                .define("trueClaiming", false);
 
         ENABLE_ALLIANCES = builder
                 .comment("Enable relations and alliances between organizations.")

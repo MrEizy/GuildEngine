@@ -510,6 +510,8 @@
   "gui.guildengine.nav.roles": "Roles",
   "gui.guildengine.nav.settings": "Settings",
   "gui.guildengine.nav.territory": "Influence",
+  "config.guildengine.server.enableTrueClaiming": "True Claiming",
+  "message.guildengine.territory.protected": "This territory is protected by another organization.",
   "gui.guildengine.nav.treasury": "Treasury",
   "gui.guildengine.page_count": "%s / %s",
   "gui.guildengine.pagination": "%s-%s / %s",
